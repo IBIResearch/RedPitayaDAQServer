@@ -1,0 +1,23 @@
+WORKFLOW_OPERATION simulation,dialog;
+
+DEFINE_MEMORY_TYPE sequencer_blk_mem_gen_0_MEM_DEVICE [0x00020000] 128;
+DEFINE_MEMORY_TYPE fourier_synth_standard_signal_compose_waveform_awg_blk_mem_gen_0_MEM_DEVICE [0x00008000] 32;
+DEFINE_MEMORY_TYPE fourier_synth_standard_signal_compose1_waveform_awg1_blk_mem_gen_0_MEM_DEVICE [0x00008000] 32;
+
+ADDRESS_MAP system_processing_system7_0 ARM 100 system/processing_system7_0
+   ADDRESS_SPACE sequencer_blk_mem_gen_0_ADDR_SPACE sequencer_blk_mem_gen_0_MEM_DEVICE  [0x80000000:0x8001FFFF] sequencer/axi_bram_ctrl_0
+     BUS_BLOCK
+      sequencer_blk_mem_gen_0_BUS_BLK [127:0] INPUT = "system_blk_mem_gen_0_2.mem";
+     END_BUS_BLOCK;
+   END_ADDRESS_SPACE;
+   ADDRESS_SPACE fourier_synth_standard_signal_compose_waveform_awg_blk_mem_gen_0_ADDR_SPACE fourier_synth_standard_signal_compose_waveform_awg_blk_mem_gen_0_MEM_DEVICE  [0x80020000:0x80027FFF] fourier_synth_standard/signal_compose/waveform_awg/axi_bram_ctrl_0
+     BUS_BLOCK
+      fourier_synth_standard_signal_compose_waveform_awg_blk_mem_gen_0_BUS_BLK [31:0] INPUT = "system_blk_mem_gen_0_0.mem";
+     END_BUS_BLOCK;
+   END_ADDRESS_SPACE;
+   ADDRESS_SPACE fourier_synth_standard_signal_compose1_waveform_awg1_blk_mem_gen_0_ADDR_SPACE fourier_synth_standard_signal_compose1_waveform_awg1_blk_mem_gen_0_MEM_DEVICE  [0x80028000:0x8002FFFF] fourier_synth_standard/signal_compose1/waveform_awg1/axi_bram_ctrl_0
+     BUS_BLOCK
+      fourier_synth_standard_signal_compose1_waveform_awg1_blk_mem_gen_0_BUS_BLK [31:0] INPUT = "system_blk_mem_gen_0_1.mem";
+     END_BUS_BLOCK;
+   END_ADDRESS_SPACE;
+END_ADDRESS_MAP;

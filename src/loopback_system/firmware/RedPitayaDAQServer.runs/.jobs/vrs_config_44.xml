@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<Runs Version="1" Minor="0">
+	<Run Id="new_waveform_gen_inst_4_Amp_phase_G_0_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_4_Amp_phase_G_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="new_waveform_gen_inst_1_Amp_phase_G_0_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_1_Amp_phase_G_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="new_waveform_gen_inst_2_Amp_phase_G_0_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_2_Amp_phase_G_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="new_waveform_gen_inst_5_Amp_phase_G_0_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_5_Amp_phase_G_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="new_waveform_gen_inst_3_Amp_phase_G_0_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_3_Amp_phase_G_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="new_waveform_gen_inst_0_Amp_phase_G_0_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_0_Amp_phase_G_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado">
+		<Parent Id="new_waveform_gen_inst_4_Amp_phase_G_0_0_synth_1"/>
+		<Parent Id="new_waveform_gen_inst_1_Amp_phase_G_0_0_synth_1"/>
+		<Parent Id="new_waveform_gen_inst_2_Amp_phase_G_0_0_synth_1"/>
+		<Parent Id="new_waveform_gen_inst_5_Amp_phase_G_0_0_synth_1"/>
+		<Parent Id="new_waveform_gen_inst_3_Amp_phase_G_0_0_synth_1"/>
+		<Parent Id="new_waveform_gen_inst_0_Amp_phase_G_0_0_synth_1"/>
+	</Run>
+	<Parameters>
+		<Parameter Name="runs.monitorLSFJobs" Val="true" Type="bool"/>
+		<Parameter Name="runs.enableClusterConf" Val="true" Type="bool"/>
+	</Parameters>
+</Runs>
+

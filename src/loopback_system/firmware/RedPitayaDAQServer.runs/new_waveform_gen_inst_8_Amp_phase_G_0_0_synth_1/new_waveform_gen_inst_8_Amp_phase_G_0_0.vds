@@ -1,0 +1,359 @@
+#-----------------------------------------------------------
+# Vivado v2021.2 (64-bit)
+# SW Build 3367213 on Tue Oct 19 02:48:09 MDT 2021
+# IP Build 3369179 on Thu Oct 21 08:25:16 MDT 2021
+# Start of session at: Tue Nov 24 07:25:46 2026
+# Process ID: 2976
+# Current directory: C:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_8_Amp_phase_G_0_0_synth_1
+# Command line: vivado.exe -log new_waveform_gen_inst_8_Amp_phase_G_0_0.vds -product Vivado -mode batch -messageDb vivado.pb -notrace -source new_waveform_gen_inst_8_Amp_phase_G_0_0.tcl
+# Log file: C:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_8_Amp_phase_G_0_0_synth_1/new_waveform_gen_inst_8_Amp_phase_G_0_0.vds
+# Journal file: C:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_8_Amp_phase_G_0_0_synth_1\vivado.jou
+# Running On: Milu, OS: Windows, CPU Frequency: 2695 MHz, CPU Physical cores: 16, Host memory: 14702 MB
+#-----------------------------------------------------------
+source new_waveform_gen_inst_8_Amp_phase_G_0_0.tcl -notrace
+create_project: Time (s): cpu = 00:00:05 ; elapsed = 00:00:08 . Memory (MB): peak = 1198.250 ; gain = 0.000
+INFO: [IP_Flow 19-234] Refreshing IP repositories
+INFO: [IP_Flow 19-1700] Loaded user IP repository 'c:/Vivado/xc7z020/loopback_system/cores'.
+INFO: [IP_Flow 19-2313] Loaded Vivado IP repository 'C:/Xilinx/Vivado/2021.2/data/ip'.
+Command: synth_design -top new_waveform_gen_inst_8_Amp_phase_G_0_0 -part xc7z020clg400-1 -mode out_of_context
+Starting synth_design
+Attempting to get a license for feature 'Synthesis' and/or device 'xc7z020'
+INFO: [Common 17-349] Got license for feature 'Synthesis' and/or device 'xc7z020'
+INFO: [Device 21-403] Loading part xc7z020clg400-1
+INFO: [Synth 8-7079] Multithreading enabled for synth_design using a maximum of 2 processes.
+INFO: [Synth 8-7078] Launching helper process for spawning children vivado processes
+INFO: [Synth 8-7075] Helper process launched with PID 10012
+---------------------------------------------------------------------------------
+Starting RTL Elaboration : Time (s): cpu = 00:00:07 ; elapsed = 00:00:17 . Memory (MB): peak = 1198.250 ; gain = 0.000
+---------------------------------------------------------------------------------
+INFO: [Synth 8-6157] synthesizing module 'new_waveform_gen_inst_8_Amp_phase_G_0_0' [c:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.gen/sources_1/bd/system/bd/new_waveform_gen_inst_8/ip/new_waveform_gen_inst_8_Amp_phase_G_0_0/synth/new_waveform_gen_inst_8_Amp_phase_G_0_0.v:58]
+INFO: [Synth 8-6157] synthesizing module 'Amp_phase_G' [C:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.srcs/sources_1/new/Amp_phase_G.v:2]
+INFO: [Synth 8-638] synthesizing module 'cordic_0' [c:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.gen/sources_1/ip/cordic_0/synth/cordic_0.vhd:69]
+	Parameter C_ARCHITECTURE bound to: 2 - type: integer 
+	Parameter C_CORDIC_FUNCTION bound to: 2 - type: integer 
+	Parameter C_COARSE_ROTATE bound to: 1 - type: integer 
+	Parameter C_DATA_FORMAT bound to: 0 - type: integer 
+	Parameter C_XDEVICEFAMILY bound to: zynq - type: string 
+	Parameter C_HAS_ACLKEN bound to: 0 - type: integer 
+	Parameter C_HAS_ACLK bound to: 1 - type: integer 
+	Parameter C_HAS_S_AXIS_CARTESIAN bound to: 0 - type: integer 
+	Parameter C_HAS_S_AXIS_PHASE bound to: 1 - type: integer 
+	Parameter C_HAS_ARESETN bound to: 0 - type: integer 
+	Parameter C_INPUT_WIDTH bound to: 16 - type: integer 
+	Parameter C_ITERATIONS bound to: 0 - type: integer 
+	Parameter C_OUTPUT_WIDTH bound to: 16 - type: integer 
+	Parameter C_PHASE_FORMAT bound to: 1 - type: integer 
+	Parameter C_PIPELINE_MODE bound to: -1 - type: integer 
+	Parameter C_PRECISION bound to: 0 - type: integer 
+	Parameter C_ROUND_MODE bound to: 0 - type: integer 
+	Parameter C_SCALE_COMP bound to: 0 - type: integer 
+	Parameter C_THROTTLE_SCHEME bound to: 3 - type: integer 
+	Parameter C_TLAST_RESOLUTION bound to: 0 - type: integer 
+	Parameter C_HAS_S_AXIS_PHASE_TUSER bound to: 0 - type: integer 
+	Parameter C_HAS_S_AXIS_PHASE_TLAST bound to: 0 - type: integer 
+	Parameter C_S_AXIS_PHASE_TDATA_WIDTH bound to: 16 - type: integer 
+	Parameter C_S_AXIS_PHASE_TUSER_WIDTH bound to: 1 - type: integer 
+	Parameter C_HAS_S_AXIS_CARTESIAN_TUSER bound to: 0 - type: integer 
+	Parameter C_HAS_S_AXIS_CARTESIAN_TLAST bound to: 0 - type: integer 
+	Parameter C_S_AXIS_CARTESIAN_TDATA_WIDTH bound to: 32 - type: integer 
+	Parameter C_S_AXIS_CARTESIAN_TUSER_WIDTH bound to: 1 - type: integer 
+	Parameter C_M_AXIS_DOUT_TDATA_WIDTH bound to: 32 - type: integer 
+	Parameter C_M_AXIS_DOUT_TUSER_WIDTH bound to: 1 - type: integer 
+INFO: [Synth 8-3491] module 'cordic_v6_0_17' declared at 'c:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.gen/sources_1/ip/cordic_0/hdl/cordic_v6_0_vh_rfs.vhd:10135' bound to instance 'U0' of component 'cordic_v6_0_17' [c:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.gen/sources_1/ip/cordic_0/synth/cordic_0.vhd:144]
+INFO: [Synth 8-256] done synthesizing module 'cordic_0' (21#1) [c:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.gen/sources_1/ip/cordic_0/synth/cordic_0.vhd:69]
+INFO: [Synth 8-6155] done synthesizing module 'Amp_phase_G' (22#1) [C:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.srcs/sources_1/new/Amp_phase_G.v:2]
+INFO: [Synth 8-6155] done synthesizing module 'new_waveform_gen_inst_8_Amp_phase_G_0_0' (23#1) [c:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.gen/sources_1/bd/system/bd/new_waveform_gen_inst_8/ip/new_waveform_gen_inst_8_Amp_phase_G_0_0/synth/new_waveform_gen_inst_8_Amp_phase_G_0_0.v:58]
+WARNING: [Synth 8-7129] Port round_in[3] in module cordic_round is either unconnected or has no load
+WARNING: [Synth 8-7129] Port round_in[2] in module cordic_round is either unconnected or has no load
+WARNING: [Synth 8-7129] Port round_in[1] in module cordic_round is either unconnected or has no load
+WARNING: [Synth 8-7129] Port round_in[0] in module cordic_round is either unconnected or has no load
+WARNING: [Synth 8-7129] Port SCLR in module delay_bit is either unconnected or has no load
+WARNING: [Synth 8-7129] Port WE in module delay__parameterized6 is either unconnected or has no load
+WARNING: [Synth 8-7129] Port CE in module delay__parameterized6 is either unconnected or has no load
+WARNING: [Synth 8-7129] Port SCLR in module delay__parameterized6 is either unconnected or has no load
+WARNING: [Synth 8-7129] Port CLK in module delay__parameterized6 is either unconnected or has no load
+WARNING: [Synth 8-7129] Port CE in module c_reg_fd_v12_0_6_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port AINIT in module c_reg_fd_v12_0_6_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port ACLR in module c_reg_fd_v12_0_6_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port ASET in module c_reg_fd_v12_0_6_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port SINIT in module c_reg_fd_v12_0_6_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port SCLR in module c_reg_fd_v12_0_6_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port SSET in module c_reg_fd_v12_0_6_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port c_in in module c_addsub_v12_0_14_lut6_legacy is either unconnected or has no load
+WARNING: [Synth 8-7129] Port ce in module c_addsub_v12_0_14_lut6_legacy is either unconnected or has no load
+WARNING: [Synth 8-7129] Port bypass in module c_addsub_v12_0_14_lut6_legacy is either unconnected or has no load
+WARNING: [Synth 8-7129] Port sclr in module c_addsub_v12_0_14_lut6_legacy is either unconnected or has no load
+WARNING: [Synth 8-7129] Port sset in module c_addsub_v12_0_14_lut6_legacy is either unconnected or has no load
+WARNING: [Synth 8-7129] Port sinit in module c_addsub_v12_0_14_lut6_legacy is either unconnected or has no load
+WARNING: [Synth 8-7129] Port c_in in module c_addsub_v12_0_14_legacy is either unconnected or has no load
+WARNING: [Synth 8-7129] Port b_in in module c_addsub_v12_0_14_legacy is either unconnected or has no load
+WARNING: [Synth 8-7129] Port a_signed in module c_addsub_v12_0_14_legacy is either unconnected or has no load
+WARNING: [Synth 8-7129] Port b_signed in module c_addsub_v12_0_14_legacy is either unconnected or has no load
+WARNING: [Synth 8-7129] Port C_IN in module c_addsub_v12_0_14_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port WE in module delay_bit__parameterized3 is either unconnected or has no load
+WARNING: [Synth 8-7129] Port CE in module delay_bit__parameterized3 is either unconnected or has no load
+WARNING: [Synth 8-7129] Port SCLR in module delay_bit__parameterized3 is either unconnected or has no load
+WARNING: [Synth 8-7129] Port CLK in module delay_bit__parameterized3 is either unconnected or has no load
+WARNING: [Synth 8-7129] Port aclr in module cordic_out_config is either unconnected or has no load
+WARNING: [Synth 8-7129] Port aclr in module cordic_ctrl_slice_par is either unconnected or has no load
+WARNING: [Synth 8-7129] Port nd_in in module cordic_eng is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[15] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[14] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[13] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[12] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[11] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[10] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[9] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[8] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[7] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[6] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[5] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[4] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[3] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[2] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[1] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port X_IN[0] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[15] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[14] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[13] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[12] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[11] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[10] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[9] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[8] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[7] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[6] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[5] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[4] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[3] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[2] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[1] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port Y_IN[0] in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port ND in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port CE in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port SCLR in module cordic_v6_0_17_synth is either unconnected or has no load
+WARNING: [Synth 8-7129] Port SCLR in module xbip_pipe_v3_0_6_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port SSET in module xbip_pipe_v3_0_6_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port SINIT in module xbip_pipe_v3_0_6_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port aclken in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port aresetn in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_phase_tuser[0] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_phase_tlast in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tvalid in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tuser[0] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tlast in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[31] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[30] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[29] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[28] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[27] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[26] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[25] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[24] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[23] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[22] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[21] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[20] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[19] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[18] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[17] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port s_axis_cartesian_tdata[16] in module cordic_v6_0_17_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port m_axis_dout_tready in module cordic_v6_0_17_viv is either unconnected or has no load
+---------------------------------------------------------------------------------
+Finished RTL Elaboration : Time (s): cpu = 00:00:22 ; elapsed = 00:00:37 . Memory (MB): peak = 1207.480 ; gain = 9.230
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Handling Custom Attributes
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Handling Custom Attributes : Time (s): cpu = 00:00:22 ; elapsed = 00:00:38 . Memory (MB): peak = 1207.480 ; gain = 9.230
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished RTL Optimization Phase 1 : Time (s): cpu = 00:00:22 ; elapsed = 00:00:38 . Memory (MB): peak = 1207.480 ; gain = 9.230
+---------------------------------------------------------------------------------
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.105 . Memory (MB): peak = 1207.480 ; gain = 0.000
+INFO: [Netlist 29-17] Analyzing 1968 Unisim elements for replacement
+INFO: [Netlist 29-28] Unisim Transformation completed in 0 CPU seconds
+INFO: [Project 1-570] Preparing netlist for logic optimization
+
+Processing XDC Constraints
+Initializing timing engine
+Parsing XDC File [c:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.gen/sources_1/bd/system/bd/new_waveform_gen_inst_8/ip/new_waveform_gen_inst_8_Amp_phase_G_0_0/new_waveform_gen_inst_8_Amp_phase_G_0_0_ooc.xdc] for cell 'inst'
+Finished Parsing XDC File [c:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.gen/sources_1/bd/system/bd/new_waveform_gen_inst_8/ip/new_waveform_gen_inst_8_Amp_phase_G_0_0/new_waveform_gen_inst_8_Amp_phase_G_0_0_ooc.xdc] for cell 'inst'
+Parsing XDC File [C:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_8_Amp_phase_G_0_0_synth_1/dont_touch.xdc]
+Finished Parsing XDC File [C:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_8_Amp_phase_G_0_0_synth_1/dont_touch.xdc]
+Completed Processing XDC Constraints
+
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.002 . Memory (MB): peak = 1265.395 ; gain = 0.000
+INFO: [Project 1-111] Unisim Transformation Summary:
+No Unisim elements were transformed.
+
+Constraint Validation Runtime : Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.120 . Memory (MB): peak = 1272.168 ; gain = 6.773
+---------------------------------------------------------------------------------
+Finished Constraint Validation : Time (s): cpu = 00:00:32 ; elapsed = 00:00:56 . Memory (MB): peak = 1272.168 ; gain = 73.918
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Loading Part and Timing Information
+---------------------------------------------------------------------------------
+Loading part: xc7z020clg400-1
+---------------------------------------------------------------------------------
+Finished Loading Part and Timing Information : Time (s): cpu = 00:00:32 ; elapsed = 00:00:56 . Memory (MB): peak = 1272.168 ; gain = 73.918
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Applying 'set_property' XDC Constraints
+---------------------------------------------------------------------------------
+Applied set_property KEEP_HIERARCHY = SOFT for inst. (constraint file  C:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_8_Amp_phase_G_0_0_synth_1/dont_touch.xdc, line 12).
+Applied set_property KEEP_HIERARCHY = SOFT for inst/cordic_i. (constraint file  auto generated constraint).
+---------------------------------------------------------------------------------
+Finished applying 'set_property' XDC Constraints : Time (s): cpu = 00:00:32 ; elapsed = 00:00:56 . Memory (MB): peak = 1272.168 ; gain = 73.918
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished RTL Optimization Phase 2 : Time (s): cpu = 00:00:33 ; elapsed = 00:00:57 . Memory (MB): peak = 1272.168 ; gain = 73.918
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start RTL Component Statistics 
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished RTL Component Statistics 
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Part Resource Summary
+---------------------------------------------------------------------------------
+Part Resources:
+DSPs: 220 (col length:60)
+BRAMs: 280 (col length: RAMB18 60 RAMB36 30)
+---------------------------------------------------------------------------------
+Finished Part Resource Summary
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Cross Boundary and Area Optimization
+---------------------------------------------------------------------------------
+WARNING: [Synth 8-7080] Parallel synthesis criteria is not met
+WARNING: [Synth 8-7129] Port C_IN in module c_addsub_v12_0_14_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port CE in module c_addsub_v12_0_14_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port BYPASS in module c_addsub_v12_0_14_viv is either unconnected or has no load
+WARNING: [Synth 8-7129] Port SCLR in module c_addsub_v12_0_14_viv is either unconnected or has no load
+INFO: [Common 17-14] Message 'Synth 8-7129' appears 100 times and further instances of the messages will be disabled. Use the Tcl command set_msg_config to change the current settings.
+---------------------------------------------------------------------------------
+Finished Cross Boundary and Area Optimization : Time (s): cpu = 00:00:36 ; elapsed = 00:01:00 . Memory (MB): peak = 1272.168 ; gain = 73.918
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Applying XDC Timing Constraints
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Applying XDC Timing Constraints : Time (s): cpu = 00:00:45 ; elapsed = 00:01:10 . Memory (MB): peak = 1272.168 ; gain = 73.918
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Timing Optimization
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Timing Optimization : Time (s): cpu = 00:00:45 ; elapsed = 00:01:10 . Memory (MB): peak = 1274.523 ; gain = 76.273
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Technology Mapping
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Technology Mapping : Time (s): cpu = 00:00:47 ; elapsed = 00:01:12 . Memory (MB): peak = 1285.562 ; gain = 87.312
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Flattening Before IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Flattening Before IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Final Netlist Cleanup
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Final Netlist Cleanup
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished IO Insertion : Time (s): cpu = 00:00:52 ; elapsed = 00:01:18 . Memory (MB): peak = 1291.312 ; gain = 93.062
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Instances
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Instances : Time (s): cpu = 00:00:52 ; elapsed = 00:01:18 . Memory (MB): peak = 1291.312 ; gain = 93.062
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Rebuilding User Hierarchy
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Rebuilding User Hierarchy : Time (s): cpu = 00:00:53 ; elapsed = 00:01:18 . Memory (MB): peak = 1291.312 ; gain = 93.062
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Ports
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Ports : Time (s): cpu = 00:00:53 ; elapsed = 00:01:18 . Memory (MB): peak = 1291.312 ; gain = 93.062
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Handling Custom Attributes
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Handling Custom Attributes : Time (s): cpu = 00:00:53 ; elapsed = 00:01:18 . Memory (MB): peak = 1291.312 ; gain = 93.062
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Nets
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Nets : Time (s): cpu = 00:00:53 ; elapsed = 00:01:18 . Memory (MB): peak = 1291.312 ; gain = 93.062
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Writing Synthesis Report
+---------------------------------------------------------------------------------
+
+Report BlackBoxes: 
++-+--------------+----------+
+| |BlackBox name |Instances |
++-+--------------+----------+
++-+--------------+----------+
+
+Report Cell Usage: 
++------+--------+------+
+|      |Cell    |Count |
++------+--------+------+
+|1     |CARRY4  |    12|
+|2     |DSP48E1 |     2|
+|3     |LUT1    |   109|
+|4     |LUT2    |   353|
+|5     |LUT3    |   586|
+|6     |LUT4    |     4|
+|7     |LUT5    |     3|
+|8     |LUT6    |    13|
+|9     |MUXCY   |   893|
+|10    |SRL16E  |     5|
+|11    |SRLC32E |    17|
+|12    |XORCY   |   875|
+|13    |FDRE    |  1047|
++------+--------+------+
+---------------------------------------------------------------------------------
+Finished Writing Synthesis Report : Time (s): cpu = 00:00:53 ; elapsed = 00:01:18 . Memory (MB): peak = 1291.312 ; gain = 93.062
+---------------------------------------------------------------------------------
+Synthesis finished with 0 errors, 0 critical warnings and 331 warnings.
+Synthesis Optimization Runtime : Time (s): cpu = 00:00:27 ; elapsed = 00:01:07 . Memory (MB): peak = 1291.312 ; gain = 28.375
+Synthesis Optimization Complete : Time (s): cpu = 00:00:53 ; elapsed = 00:01:19 . Memory (MB): peak = 1291.312 ; gain = 93.062
+INFO: [Project 1-571] Translating synthesized netlist
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.067 . Memory (MB): peak = 1291.312 ; gain = 0.000
+INFO: [Netlist 29-17] Analyzing 1782 Unisim elements for replacement
+INFO: [Netlist 29-28] Unisim Transformation completed in 0 CPU seconds
+INFO: [Project 1-570] Preparing netlist for logic optimization
+INFO: [Opt 31-138] Pushed 0 inverter(s) to 0 load pin(s).
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 1307.090 ; gain = 0.000
+INFO: [Project 1-111] Unisim Transformation Summary:
+  A total of 235 instances were transformed.
+  (MUXCY,XORCY) => CARRY4: 235 instances
+
+Synth Design complete, checksum: aad9cb0
+INFO: [Common 17-83] Releasing license: Synthesis
+27 Infos, 101 Warnings, 0 Critical Warnings and 0 Errors encountered.
+synth_design completed successfully
+synth_design: Time (s): cpu = 00:01:00 ; elapsed = 00:01:34 . Memory (MB): peak = 1307.090 ; gain = 108.840
+INFO: [Coretcl 2-1174] Renamed 347 cell refs.
+INFO: [Common 17-1381] The checkpoint 'C:/Vivado/xc7z020/loopback_system/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_8_Amp_phase_G_0_0_synth_1/new_waveform_gen_inst_8_Amp_phase_G_0_0.dcp' has been generated.
+INFO: [runtcl-4] Executing : report_utilization -file new_waveform_gen_inst_8_Amp_phase_G_0_0_utilization_synth.rpt -pb new_waveform_gen_inst_8_Amp_phase_G_0_0_utilization_synth.pb
+INFO: [Common 17-206] Exiting Vivado at Tue Nov 24 07:28:31 2026...

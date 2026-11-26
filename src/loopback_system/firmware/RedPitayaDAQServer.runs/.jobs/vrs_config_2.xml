@@ -1,0 +1,78 @@
+<?xml version="1.0"?>
+<Runs Version="1" Minor="0">
+	<Run Id="system_rp_iobuf_4_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_rp_iobuf_4_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_rp_iobuf_6_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_rp_iobuf_6_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_rp_iobuf_8_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_rp_iobuf_8_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_rp_iobuf_9_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_rp_iobuf_9_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_sequence_stepper_0_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_sequence_stepper_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_util_vector_logic_3_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_util_vector_logic_3_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_util_vector_logic_4_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_util_vector_logic_4_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="system_util_vector_logic_3_0_synth_1"/>
+	</Run>
+	<Run Id="system_util_vector_logic_5_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_util_vector_logic_5_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="system_util_vector_logic_3_0_synth_1"/>
+	</Run>
+	<Run Id="system_clk_wiz_0_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_clk_wiz_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="signal_calib_inst_0_c_addsub_1_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/signal_calib_inst_0_c_addsub_1_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="signal_calib_inst_0_signal_limit_0_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/signal_calib_inst_0_signal_limit_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="signal_ramp_inst_0_axis_variable_0_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/signal_ramp_inst_0_axis_variable_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="signal_ramp_inst_0_mult_gen_0_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/signal_ramp_inst_0_mult_gen_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="signal_calib_inst_1_c_addsub_1_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/signal_calib_inst_1_c_addsub_1_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="signal_calib_inst_0_c_addsub_1_0_synth_1"/>
+	</Run>
+	<Run Id="signal_ramp_inst_1_mult_gen_0_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/signal_ramp_inst_1_mult_gen_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="signal_ramp_inst_0_mult_gen_0_0_synth_1"/>
+	</Run>
+	<Run Id="waveform_gen_inst_4_util_vector_logic_0_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/waveform_gen_inst_4_util_vector_logic_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="waveform_gen_inst_5_axis_variable_A_channel_1_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/waveform_gen_inst_5_axis_variable_A_channel_1_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="waveform_gen_inst_5_dds_compiler_A_channel_1_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/waveform_gen_inst_5_dds_compiler_A_channel_1_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="waveform_gen_inst_5_signal_generator_0_0_synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/waveform_gen_inst_5_signal_generator_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="synth_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado">
+		<Parent Id="system_rp_iobuf_4_0_synth_1"/>
+		<Parent Id="system_rp_iobuf_6_0_synth_1"/>
+		<Parent Id="system_rp_iobuf_8_0_synth_1"/>
+		<Parent Id="system_rp_iobuf_9_0_synth_1"/>
+		<Parent Id="system_sequence_stepper_0_0_synth_1"/>
+		<Parent Id="system_util_vector_logic_3_0_synth_1"/>
+		<Parent Id="system_util_vector_logic_4_0_synth_1"/>
+		<Parent Id="system_util_vector_logic_5_0_synth_1"/>
+		<Parent Id="system_clk_wiz_0_0_synth_1"/>
+		<Parent Id="signal_calib_inst_0_c_addsub_1_0_synth_1"/>
+		<Parent Id="signal_calib_inst_0_signal_limit_0_0_synth_1"/>
+		<Parent Id="signal_ramp_inst_0_axis_variable_0_0_synth_1"/>
+		<Parent Id="signal_ramp_inst_0_mult_gen_0_0_synth_1"/>
+		<Parent Id="signal_calib_inst_1_c_addsub_1_0_synth_1"/>
+		<Parent Id="signal_ramp_inst_1_mult_gen_0_0_synth_1"/>
+		<Parent Id="waveform_gen_inst_4_util_vector_logic_0_0_synth_1"/>
+		<Parent Id="waveform_gen_inst_5_axis_variable_A_channel_1_0_synth_1"/>
+		<Parent Id="waveform_gen_inst_5_dds_compiler_A_channel_1_0_synth_1"/>
+		<Parent Id="waveform_gen_inst_5_signal_generator_0_0_synth_1"/>
+	</Run>
+	<Run Id="impl_1" LaunchDir="/home/milna/RedPitayaDAQServer/build/fpga/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/impl_1" FlowId="Vivado_Implementation" FromStepId="init_design" ToStepId="write_bitstream">
+		<Parent Id="synth_1"/>
+		<Parent Id="system_rp_iobuf_4_0_synth_1"/>
+		<Parent Id="system_rp_iobuf_6_0_synth_1"/>
+		<Parent Id="system_rp_iobuf_8_0_synth_1"/>
+		<Parent Id="system_rp_iobuf_9_0_synth_1"/>
+		<Parent Id="system_sequence_stepper_0_0_synth_1"/>
+		<Parent Id="system_util_vector_logic_3_0_synth_1"/>
+		<Parent Id="system_util_vector_logic_4_0_synth_1"/>
+		<Parent Id="system_util_vector_logic_5_0_synth_1"/>
+		<Parent Id="system_clk_wiz_0_0_synth_1"/>
+		<Parent Id="signal_calib_inst_0_c_addsub_1_0_synth_1"/>
+		<Parent Id="signal_calib_inst_0_signal_limit_0_0_synth_1"/>
+		<Parent Id="signal_ramp_inst_0_axis_variable_0_0_synth_1"/>
+		<Parent Id="signal_ramp_inst_0_mult_gen_0_0_synth_1"/>
+		<Parent Id="signal_calib_inst_1_c_addsub_1_0_synth_1"/>
+		<Parent Id="signal_ramp_inst_1_mult_gen_0_0_synth_1"/>
+		<Parent Id="waveform_gen_inst_4_util_vector_logic_0_0_synth_1"/>
+		<Parent Id="waveform_gen_inst_5_axis_variable_A_channel_1_0_synth_1"/>
+		<Parent Id="waveform_gen_inst_5_dds_compiler_A_channel_1_0_synth_1"/>
+		<Parent Id="waveform_gen_inst_5_signal_generator_0_0_synth_1"/>
+	</Run>
+	<Parameters>
+		<Parameter Name="runs.monitorLSFJobs" Val="true" Type="bool"/>
+		<Parameter Name="runs.enableClusterConf" Val="true" Type="bool"/>
+	</Parameters>
+</Runs>
+

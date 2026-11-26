@@ -1,0 +1,85 @@
+{
+   "ActiveEmotionalView":"Default View",
+   "Default View_ScaleFactor":"0.565277",
+   "Default View_TopLeft":"1143,-76",
+   "ExpandedHierarchyInLayout":"",
+   "guistr":"# # String gsaved with Nlview 7.0r6  2020-01-29 bk=1.5227 VDI=41 GEI=36 GUI=JA:10.0 non-TLS
+#  -string -flagsOSRD
+preplace port S_AXIS_REF_0_0 -pg 1 -lvl 0 -x 0 -y 410 -defaultsOSRD
+preplace port m_axi -pg 1 -lvl 10 -x 3330 -y 570 -defaultsOSRD
+preplace port port-id_aclk -pg 1 -lvl 0 -x 0 -y 450 -defaultsOSRD
+preplace port port-id_aresetn -pg 1 -lvl 0 -x 0 -y 470 -defaultsOSRD
+preplace port port-id_enableFIR -pg 1 -lvl 0 -x 0 -y 430 -defaultsOSRD
+preplace port port-id_keep_alive_aresetn -pg 1 -lvl 0 -x 0 -y 790 -defaultsOSRD
+preplace port port-id_s_axis_data_tvalid -pg 1 -lvl 0 -x 0 -y 130 -defaultsOSRD
+preplace portBus Din -pg 1 -lvl 0 -x 0 -y 70 -defaultsOSRD
+preplace portBus adc_out_A -pg 1 -lvl 10 -x 3330 -y 220 -defaultsOSRD
+preplace portBus adc_out_B -pg 1 -lvl 10 -x 3330 -y 320 -defaultsOSRD
+preplace portBus decimation -pg 1 -lvl 0 -x 0 -y 540 -defaultsOSRD
+preplace portBus iq_sts -pg 1 -lvl 10 -x 3330 -y 440 -defaultsOSRD
+preplace portBus sts_data -pg 1 -lvl 10 -x 3330 -y 610 -defaultsOSRD
+preplace inst axis_dwidth_converter_0 -pg 1 -lvl 8 -x 2800 -y 220 -defaultsOSRD
+preplace inst axis_ram_writer_1 -pg 1 -lvl 9 -x 3169 -y 590 -defaultsOSRD
+preplace inst axis_subset_converter_0 -pg 1 -lvl 7 -x 2280 -y 690 -defaultsOSRD
+preplace inst axis_variable_decimation_A -pg 1 -lvl 2 -x 380 -y 660 -defaultsOSRD
+preplace inst axis_variable_decimation_B -pg 1 -lvl 2 -x 380 -y 520 -defaultsOSRD
+preplace inst bypass_multiplexer_0 -pg 1 -lvl 7 -x 2280 -y 510 -defaultsOSRD
+preplace inst bypass_multiplexer_1 -pg 1 -lvl 7 -x 2280 -y 290 -defaultsOSRD
+preplace inst cic_compiler_A -pg 1 -lvl 3 -x 760 -y 100 -defaultsOSRD
+preplace inst cic_compiler_B -pg 1 -lvl 3 -x 760 -y 300 -defaultsOSRD
+preplace inst fir_compiler_1 -pg 1 -lvl 5 -x 1530 -y 510 -defaultsOSRD
+preplace inst fir_out_sat_0 -pg 1 -lvl 6 -x 1890 -y 530 -defaultsOSRD
+preplace inst iq_demod_0 -pg 1 -lvl 8 -x 2800 -y 420 -defaultsOSRD
+preplace inst iq_result_hold_0 -pg 1 -lvl 9 -x 3169 -y 440 -defaultsOSRD
+preplace inst sign_extend_A -pg 1 -lvl 2 -x 380 -y 70 -defaultsOSRD
+preplace inst sign_extend_B -pg 1 -lvl 2 -x 380 -y 270 -defaultsOSRD
+preplace inst util_vector_logic_0 -pg 1 -lvl 4 -x 1140 -y 310 -defaultsOSRD
+preplace inst util_vector_logic_1 -pg 1 -lvl 8 -x 2800 -y 600 -defaultsOSRD
+preplace inst xlconcat_1 -pg 1 -lvl 4 -x 1140 -y 190 -defaultsOSRD
+preplace inst xlconstant_2 -pg 1 -lvl 8 -x 2800 -y 716 -defaultsOSRD
+preplace inst xlslice_A -pg 1 -lvl 1 -x 130 -y 70 -defaultsOSRD
+preplace inst xlslice_B -pg 1 -lvl 1 -x 130 -y 270 -defaultsOSRD
+preplace inst xlslice_out_A -pg 1 -lvl 9 -x 3169 -y 220 -defaultsOSRD
+preplace inst xlslice_out_B -pg 1 -lvl 9 -x 3169 -y 320 -defaultsOSRD
+preplace inst dc_block_0 -pg 1 -lvl 5 -x 1530 -y 70 -defaultsOSRD
+preplace netloc In0_1 1 1 1 NJ 70
+preplace netloc aresetn3_1 1 0 8 NJ 790 NJ 790 NJ 790 NJ 790 NJ 790 NJ 790 NJ 790 2500J
+preplace netloc axis_ram_writer_1_sts_total_data 1 9 1 NJ 610
+preplace netloc axis_red_pitaya_adc_1_m_axis_tdata 1 0 1 20 70n
+preplace netloc axis_red_pitaya_adc_1_m_axis_tvalid 1 0 3 NJ 130 NJ 130 510
+preplace netloc bypass_multiplexer_1_outsignal 1 7 1 2480 200n
+preplace netloc cic_compiler_A_m_axis_data_tdata 1 3 1 980 100n
+preplace netloc cic_compiler_A_m_axis_data_tvalid 1 3 1 970 120n
+preplace netloc cic_compiler_B_m_axis_data_tdata 1 3 1 960 200n
+preplace netloc cic_compiler_B_m_axis_data_tvalid 1 3 1 N 320
+preplace netloc clk_wiz_0_clk_internal 1 0 9 NJ 450 240 420 520 420 NJ 420 1300 350 NJ 350 2060 400 2520 330 2980
+preplace netloc decimation_1 1 0 2 NJ 540 230
+preplace netloc enableFIR_1 1 0 7 NJ 430 NJ 430 NJ 430 980J 410 NJ 410 NJ 410 2040
+preplace netloc fir_compiler_1_m_axis_data_tdata 1 5 2 1740 670 N
+preplace netloc fir_compiler_1_m_axis_data_tvalid 1 5 2 1730J 620 2020
+preplace netloc fir_out_sat_0_dout 1 6 1 2030J 470n
+preplace netloc iq_result_hold_0_sts_data 1 9 1 NJ 440
+preplace netloc rst_ps7_0_125M_peripheral_aresetn 1 0 9 NJ 470 250 440 540 440 NJ 440 1310 360 NJ 360 2070 390 2490 120 3010
+preplace netloc sign_extend_A_dout 1 2 1 NJ 70
+preplace netloc sign_extend_B_dout 1 2 1 NJ 270
+preplace netloc util_vector_logic_0_Res 1 4 3 1320 270 NJ 270 NJ
+preplace netloc util_vector_logic_1_Res 1 8 1 N 600
+preplace netloc xlconcat_1_dout 1 4 3 1290 610 NJ 610 2080J
+preplace netloc xlconcat_3_dout 1 7 2 2500 320 3000
+preplace netloc xlconstant_2_dout 1 8 1 3000 620n
+preplace netloc xlslice_B_Dout 1 1 1 NJ 270
+preplace netloc xlslice_out_A_Dout 1 9 1 NJ 220
+preplace netloc xlslice_out_B_Dout 1 9 1 NJ 320
+preplace netloc Conn1 1 0 8 NJ 410 NJ 410 NJ 410 960J 400 NJ 400 NJ 400 2050J 410 NJ
+preplace netloc axis_dwidth_converter_0_M_AXIS 1 8 1 2990 220n
+preplace netloc axis_ram_writer_1_M_AXI 1 9 1 NJ 570
+preplace netloc axis_variable_2_M_AXIS 1 2 1 500 110n
+preplace netloc axis_variable_decimation_B_M_AXIS 1 2 1 530 310n
+preplace netloc iq_demod_0_M_AXIS_DOUT_0 1 8 1 N 420
+preplace netloc axis_subset_converter_0_M_AXIS 1 4 4 1320 150 N 150 N 150 2470
+preplace netloc dc_block_0_m_axis 1 5 3 N 70 N 70 2510
+levelinfo -pg 1 0 130 380 760 1140 1530 1890 2280 2800 3169 3330
+pagesize -pg 1 -db -bbox -sgen -180 -50 3490 1030
+"
+}
+0
