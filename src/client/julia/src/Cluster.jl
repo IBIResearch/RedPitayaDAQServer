@@ -423,3 +423,63 @@ function execute!(f::Function, rp::Union{RedPitaya, RedPitayaCluster})
   end
   return execute!(rp, scpiBatch)
 end
+
+export waitSequenceStopped, stopSequence!
+
+"""
+    waitSequenceStopped(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
+
+Wait until no `RedPitaya` in `rpu` reports a running sequence. Throw an error naming the
+`RedPitaya` if its sequence is still running after `timeout` seconds.
+
+After the trigger goes off, the server notices it only on the next pass of its control loop
+and rejects sequence commands until then. Call this function before configuring the next
+sequence after a trigger window that ended with an external trigger.
+"""
+function waitSequenceStopped(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
+  deadline = time() + timeout
+  for rp in rpu
+    while serverStatus(rp).dacEnabled
+      if time() > deadline
+        error("RP $(rp.host) still reports a running sequence $timeout s after the stop was requested")
+      end
+      sleep(0.01)
+    end
+  end
+  return nothing
+end
+
+"""
+    stopSequence!(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
+
+Stop a running sequence with a ramp: start the ramp-down on every channel with ramping enabled,
+wait until it is done, switch the master trigger off and wait until no `RedPitaya` reports a
+running sequence.
+
+The master trigger is switched off even if the ramp-down does not finish within the ramping time
+plus `timeout` seconds; the function then throws an error. Channels without ramping stop at once
+when the trigger goes off. Use [`masterTrigger!`](@ref) with `false` for an immediate stop.
+"""
+function stopSequence!(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
+  if masterTrigger(rpu)
+    rampingChannels = [(rp, ch) for rp in rpu for ch in 1:2 if enableRamping(rp, ch)]
+    try
+      if !isempty(rampingChannels)
+        for (rp, ch) in rampingChannels
+          startRampDown!(rp, ch)
+        end
+        deadline = time() + maximum(rampingDAC(rp, ch) for (rp, ch) in rampingChannels) + timeout
+        while !all(rampDownDone(rp) for rp in rpu)
+          if time() > deadline
+            error("The ramp-down did not finish in time; the master trigger was switched off without it")
+          end
+          sleep(0.01)
+        end
+      end
+    finally
+      masterTrigger!(rpu, false)
+    end
+  end
+  waitSequenceStopped(rpu; timeout)
+  return nothing
+end

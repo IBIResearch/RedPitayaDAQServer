@@ -348,6 +348,10 @@ end
 
 Set the mode of the server.
 
+Switching to `CONFIGURATION` returns only after the server no longer reports a running
+sequence (see [`waitSequenceStopped`](@ref)); it throws an error if the sequence is still
+running after [`getTimeout()`](@ref) seconds, for example because the trigger is still on.
+
 # Examples
 ```julia
 julia> serverMode!(rp, ACQUISITION);
@@ -358,7 +362,11 @@ ACQUISITION
 ```
 """
 function serverMode!(rp::RedPitaya, mode::ServerMode)
-  return query(rp, scpiCommand(serverMode!, mode), scpiReturn(serverMode!))
+  result = query(rp, scpiCommand(serverMode!, mode), scpiReturn(serverMode!))
+  if result && mode == CONFIGURATION
+    waitSequenceStopped(rp)
+  end
+  return result
 end
 scpiCommand(::typeof(serverMode!), mode) = string("RP:MODe ", string(mode))
 scpiReturn(::typeof(serverMode!)) = Bool

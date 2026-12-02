@@ -5,6 +5,8 @@
 ### Client
 - **Changed behavior:** after a reply does not arrive within the timeout, every further command on that `RedPitaya` throws an error until `connect(rp)` is called. Before, a late reply was taken as the reply to the next command.
 - `readSamples` throws an error when the write pointer stops before the requested start is reached, and accepts a `cancel` flag that ends the wait.
+- New `stopSequence!` stops a running sequence with a ramp-down before switching the trigger off; new `waitSequenceStopped` waits until the server no longer reports a running sequence.
+- **Changed behavior:** `serverMode!(rp, CONFIGURATION)` returns only after the sequence has stopped and throws an error if it is still running after the timeout.
 
 ## 0.11.3
 
