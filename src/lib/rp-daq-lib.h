@@ -218,6 +218,7 @@ extern int getTriggerStatus();
 extern int getWatchdogStatus();
 extern int getInstantResetStatus();
 extern void stopTx();
+extern void stopTxImmediately();
 
 // Calibration
 

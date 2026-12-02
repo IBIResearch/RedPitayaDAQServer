@@ -194,7 +194,7 @@ int init() {
 	setInstantResetMode(OFF);
 	setCounterSamplesPerStep(0);
 
-	stopTx();
+	stopTxImmediately();
 
 	setPhase(0, 0, 0);
 	setPhase(0, 0, 1);
@@ -1420,7 +1420,55 @@ int getDIO(const char* pin) {
 	return ((register_value & (0x1 << (pinInternal))) >> (pinInternal));
 }
 
+// Ramping state of a fast DAC channel in getRampingState(): 2 bits per channel (signal_ramper.v)
+#define RAMPING_STATE_DONE 1
+
+static bool rampDownDone(const bool ramping[2]) {
+	uint8_t status = getRampingState();
+	for (int ch = 0; ch < 2; ch++) {
+		if (ramping[ch] && ((status >> (4 * ch + 1)) & 0x3) != RAMPING_STATE_DONE) {
+			return false;
+		}
+	}
+	return true;
+}
+
 void stopTx() {
+	// With the trigger on, channels with ramping enabled ramp down before their outputs are
+	// set to zero. With the trigger off, the FPGA has stopped the output already.
+	if (getMasterTrigger() == ON) {
+		bool ramping[2] = {false, false};
+		double timeout = 0.1; // seconds, added to the longest ramp time
+		double longestRamp = 0.0;
+		for (int ch = 0; ch < 2; ch++) {
+			if (getEnableRamping(ch) == ON) {
+				ramping[ch] = true;
+				double frequency = getRampingFrequency(ch);
+				if (frequency > 0) {
+					longestRamp = fmax(longestRamp, 1.0 / frequency);
+				}
+				setEnableRampDown(ON, ch);
+			}
+		}
+		timeout += longestRamp;
+
+		struct timespec start, now;
+		clock_gettime(CLOCK_MONOTONIC, &start);
+		while (!rampDownDone(ramping)) {
+			clock_gettime(CLOCK_MONOTONIC, &now);
+			if ((now.tv_sec - start.tv_sec) + (now.tv_nsec - start.tv_nsec) * 1e-9 > timeout) {
+				printf("Ramp-down did not finish within %f s, stopping without it\n", timeout);
+				break;
+			}
+			usleep(1000);
+		}
+	}
+	stopTxImmediately();
+	setEnableRampDown(OFF, 0);
+	setEnableRampDown(OFF, 1);
+}
+
+void stopTxImmediately() {
 	// Stop Fast
 	setAmplitude(0, 0, 0);
 	setAmplitude(0, 0, 1);
@@ -1686,7 +1734,7 @@ int calib_apply() {
 	setCalibDACUpperLimit(calib.dac_ch2_upper, 1);
 
 	// set every output to zero to avoid values written to the registers with old scale factors
-	stopTx();
+	stopTxImmediately();
 	setOffset(0, 0);
 	setOffset(0, 1);
 	

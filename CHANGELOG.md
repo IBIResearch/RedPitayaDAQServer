@@ -8,6 +8,9 @@
 - New `stopSequence!` stops a running sequence with a ramp-down before switching the trigger off; new `waitSequenceStopped` waits until the server no longer reports a running sequence.
 - **Changed behavior:** `serverMode!(rp, CONFIGURATION)` returns only after the sequence has stopped and throws an error if it is still running after the timeout.
 
+### Server
+- **Changed behavior:** when the server stops the output itself (client disconnects, a second client connects, end of a sequence), channels with ramping enabled ramp down first. Stopping with the trigger stays immediate.
+
 ## 0.11.3
 
 This release tries to fix as many different sources of potential hangs or crashes as possible, aiming at improving stability without major FPGA changes.
