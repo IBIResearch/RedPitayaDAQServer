@@ -11,6 +11,7 @@
 - New script `scripts/build_fpga.tcl` builds the bitfile for one FPGA variant on Linux or Windows and stops with an error if timing is not met.
 
 ### Fixes
+- Fix in the FPGA arbitrary waveform generator: at every second sample, the output briefly (one 125 MHz cycle, 8 ns) went back to the sample before the previous one.
 - Fix `serverStatus`, which failed to parse the reply.
 - Commands sent from several tasks to the same `RedPitaya` no longer receive each other's replies.
 - Fix `execute!` on a `RedPitayaCluster` for commands whose result is not of the declared reply type, such as `rampingStatus` and `masterTrigger`.
