@@ -7,6 +7,7 @@ module pdm #
   parameter NBITS = 11
 )
 (
+  input wire                      aclk,
   input wire                      clk,
   input wire [NBITS-1:0]          din,
   input wire                      aresetn,
@@ -16,14 +17,25 @@ module pdm #
 );
  
   localparam integer MAX = 2**NBITS - 1;
+  // din and aresetn are synchronous to aclk, a slower clock derived from the
+  // same source as clk. Registering them in the aclk domain first gives the
+  // route from their source a full aclk cycle; only a short hop into clk
+  // remains.
+  reg aresetn_aclk;
   reg aresetn_reg;
+  reg [NBITS-1:0] din_aclk;
   reg [NBITS-1:0] din_reg;
   reg [NBITS-1:0] error_0;
   reg [NBITS-1:0] error_1;
   
+  always @(posedge aclk) begin
+    aresetn_aclk <= aresetn;
+    din_aclk <= din;
+  end
+
   always @(posedge clk) begin
-    aresetn_reg <= aresetn;
-    din_reg <= din;
+    aresetn_reg <= aresetn_aclk;
+    din_reg <= din_aclk;
     error_1 <= error + MAX - din_reg;
     error_0 <= error - din_reg;
   end

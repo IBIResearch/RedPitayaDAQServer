@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### FPGA
+- The FPGA images are built with Vivado 2025.1. Building them requires Vivado 2025.1; the Linux image is unchanged.
+- Fixes in the FPGA timing: the clock from the master in a daisy chain is now constrained, and the implementation settings close or nearly close timing on both FPGA variants.
+- The PDM outputs follow a new value one 125 MHz cycle (8 ns) later than before.
+- New script `scripts/build_fpga.tcl` builds the bitfile for one FPGA variant on Linux or Windows and stops with an error if timing is not met.
+
 ### Fixes
 - Fix `serverStatus`, which failed to parse the reply.
 - Commands sent from several tasks to the same `RedPitaya` no longer receive each other's replies.

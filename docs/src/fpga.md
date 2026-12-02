@@ -4,11 +4,17 @@ There may be needs to change the FPGA image. The following explains how this can
 
 ## Preparation
 
-If you want to make changes to the FPGA design, you need to install [Vivado 2021.2](https://www.xilinx.com/support/download/index.html/content/xilinx/en/downloadNav/vivado-design-tools/archive.html). More infos for setting up a development machine we refer to the following [resource](http://pavel-demin.github.io/red-pitaya-notes/development-machine/) and [here](installation.md#linux-image-and-fpga-images).
+If you want to make changes to the FPGA design, you need to install [Vivado 2025.1](https://www.xilinx.com/support/download/index.html/content/xilinx/en/downloadNav/vivado-design-tools/archive.html). More infos for setting up a development machine we refer to the following [resource](http://pavel-demin.github.io/red-pitaya-notes/development-machine/) and [here](installation.md#linux-image-and-fpga-images).
 
 After following the installation steps, you need to clone the repository into a directory of your choice and then regenerate the IP cores and the project by running
 
 `make daq_bitfiles`.
+
+Alternatively, `scripts/build_fpga.tcl` builds the bitfile for one FPGA in a single Vivado session, on Linux or Windows:
+
+`vivado -mode batch -nolog -nojournal -source scripts/build_fpga.tcl -tclargs <xc7z010clg400-1,xc7z020clg400-1>`
+
+It writes `bitfiles/daq_<part>.bit` and timing and utilization reports to `build/fpga/<part>/reports/`, and stops with an error if timing is not met. On Windows, keep the repository in a short path, since Vivado's generated file paths can exceed the 260-character limit.
 
 Afterwards you can start Vivado and open the recreated project in `./build/fpga/<xc7z010clg400-1,xc7z020clg400-1>/firmware/RedPitayaDAQServer.xpr`. Apply the changes you need and then create the bitfile by using 'Flow -> Generate Bitstream'. This runs the synthesis and implementation steps and output the Bitfile to `./build/fpga/firmware/RedPitayaDAQServer.runs/impl_1/system_wrapper.bit`.
 

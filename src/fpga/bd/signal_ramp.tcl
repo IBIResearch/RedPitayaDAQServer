@@ -20,12 +20,18 @@ set script_folder [_tcl::get_script_folder]
 ################################################################
 # Check if script is running in correct Vivado version.
 ################################################################
-set scripts_vivado_version 2021.2
+set scripts_vivado_version 2025.1
 set current_vivado_version [version -short]
 
 if { [string first $scripts_vivado_version $current_vivado_version] == -1 } {
    puts ""
-   catch {common::send_gid_msg -ssname BD::TCL -id 2041 -severity "ERROR" "This script was generated using Vivado <$scripts_vivado_version> and is being run in <$current_vivado_version> of Vivado. Please run the script in Vivado <$scripts_vivado_version> then open the design in Vivado <$current_vivado_version>. Upgrade the design by running \"Tools => Report => Report IP Status...\", then run write_bd_tcl to create an updated script."}
+   if { [string compare $scripts_vivado_version $current_vivado_version] > 0 } {
+      catch {common::send_gid_msg -ssname BD::TCL -id 2042 -severity "ERROR" " This script was generated using Vivado <$scripts_vivado_version> and is being run in <$current_vivado_version> of Vivado. Sourcing the script failed since it was created with a future version of Vivado."}
+
+   } else {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2041 -severity "ERROR" "This script was generated using Vivado <$scripts_vivado_version> and is being run in <$current_vivado_version> of Vivado. Please run the script in Vivado <$scripts_vivado_version> then open the design in Vivado <$current_vivado_version>. Upgrade the design by running \"Tools => Report => Report IP Status...\", then run write_bd_tcl to create an updated script."}
+
+   }
 
    return 1
 }
@@ -239,46 +245,47 @@ proc create_root_design { parentCell } {
 
   # Create instance: axis_variable_0, and set properties
   set axis_variable_0 [ create_bd_cell -type ip -vlnv pavel-demin:user:axis_variable:1.0 axis_variable_0 ]
-  set_property -dict [ list \
-   CONFIG.AXIS_TDATA_WIDTH {48} \
- ] $axis_variable_0
+  set_property CONFIG.AXIS_TDATA_WIDTH {48} $axis_variable_0
+
 
   # Create instance: dds_compiler_0, and set properties
   set dds_compiler_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:dds_compiler:6.0 dds_compiler_0 ]
-  set_property -dict [ list \
-   CONFIG.DATA_Has_TLAST {Not_Required} \
-   CONFIG.DDS_Clock_Rate {125} \
-   CONFIG.Frequency_Resolution {0.4} \
-   CONFIG.Has_ARESETn {true} \
-   CONFIG.Has_Phase_Out {true} \
-   CONFIG.Has_TREADY {false} \
-   CONFIG.Latency {1} \
-   CONFIG.M_DATA_Has_TUSER {Not_Required} \
-   CONFIG.Noise_Shaping {None} \
-   CONFIG.Output_Frequency1 {0} \
-   CONFIG.Output_Width {3} \
-   CONFIG.PINC1 {0} \
-   CONFIG.Parameter_Entry {Hardware_Parameters} \
-   CONFIG.PartsPresent {Phase_Generator_only} \
-   CONFIG.Phase_Increment {Programmable} \
-   CONFIG.Phase_Width {48} \
-   CONFIG.Phase_offset {None} \
-   CONFIG.S_PHASE_Has_TUSER {Not_Required} \
- ] $dds_compiler_0
+  set_property -dict [list \
+    CONFIG.DATA_Has_TLAST {Not_Required} \
+    CONFIG.DDS_Clock_Rate {125} \
+    CONFIG.Frequency_Resolution {0.4} \
+    CONFIG.Has_ARESETn {true} \
+    CONFIG.Has_Phase_Out {true} \
+    CONFIG.Has_TREADY {false} \
+    CONFIG.Latency {1} \
+    CONFIG.M_DATA_Has_TUSER {Not_Required} \
+    CONFIG.Noise_Shaping {None} \
+    CONFIG.Output_Frequency1 {0} \
+    CONFIG.Output_Width {3} \
+    CONFIG.PINC1 {0} \
+    CONFIG.Parameter_Entry {Hardware_Parameters} \
+    CONFIG.PartsPresent {Phase_Generator_only} \
+    CONFIG.Phase_Increment {Programmable} \
+    CONFIG.Phase_Width {48} \
+    CONFIG.Phase_offset {None} \
+    CONFIG.S_PHASE_Has_TUSER {Not_Required} \
+  ] $dds_compiler_0
+
 
   # Create instance: mult_gen_0, and set properties
   set mult_gen_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:mult_gen:12.0 mult_gen_0 ]
-  set_property -dict [ list \
-   CONFIG.Multiplier_Construction {Use_Mults} \
-   CONFIG.OutputWidthHigh {31} \
-   CONFIG.OutputWidthLow {13} \
-   CONFIG.PipeStages {3} \
-   CONFIG.PortAType {Signed} \
-   CONFIG.PortAWidth {19} \
-   CONFIG.PortBType {Signed} \
-   CONFIG.PortBWidth {16} \
-   CONFIG.Use_Custom_Output_Width {true} \
- ] $mult_gen_0
+  set_property -dict [list \
+    CONFIG.Multiplier_Construction {Use_Mults} \
+    CONFIG.OutputWidthHigh {31} \
+    CONFIG.OutputWidthLow {13} \
+    CONFIG.PipeStages {3} \
+    CONFIG.PortAType {Signed} \
+    CONFIG.PortAWidth {19} \
+    CONFIG.PortBType {Signed} \
+    CONFIG.PortBWidth {16} \
+    CONFIG.Use_Custom_Output_Width {true} \
+  ] $mult_gen_0
+
 
   # Create instance: signal_ramper_0, and set properties
   set block_name signal_ramper
@@ -293,35 +300,52 @@ proc create_root_design { parentCell } {
   
   # Create instance: util_vector_logic_0, and set properties
   set util_vector_logic_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 util_vector_logic_0 ]
-  set_property -dict [ list \
-   CONFIG.C_SIZE {1} \
- ] $util_vector_logic_0
+  set_property CONFIG.C_SIZE {1} $util_vector_logic_0
+
 
   # Create instance: xlslice_0, and set properties
   set xlslice_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_0 ]
-  set_property -dict [ list \
-   CONFIG.DIN_FROM {1} \
-   CONFIG.DIN_TO {1} \
-   CONFIG.DIN_WIDTH {2} \
-   CONFIG.DOUT_WIDTH {1} \
- ] $xlslice_0
+  set_property -dict [list \
+    CONFIG.DIN_FROM {1} \
+    CONFIG.DIN_TO {1} \
+    CONFIG.DIN_WIDTH {2} \
+    CONFIG.DOUT_WIDTH {1} \
+  ] $xlslice_0
+
 
   # Create interface connections
   connect_bd_intf_net -intf_net axis_variable_0_M_AXIS [get_bd_intf_pins axis_variable_0/M_AXIS] [get_bd_intf_pins dds_compiler_0/S_AXIS_CONFIG]
   connect_bd_intf_net -intf_net dds_compiler_0_M_AXIS_PHASE [get_bd_intf_pins dds_compiler_0/M_AXIS_PHASE] [get_bd_intf_pins signal_ramper_0/s_axis_phase]
 
   # Create port connections
-  connect_bd_net -net aclk_1 [get_bd_ports aclk] [get_bd_pins axis_variable_0/aclk] [get_bd_pins dds_compiler_0/aclk] [get_bd_pins mult_gen_0/CLK] [get_bd_pins signal_ramper_0/clk]
-  connect_bd_net -net aresetn_1 [get_bd_ports aresetn] [get_bd_pins axis_variable_0/aresetn] [get_bd_pins signal_ramper_0/aresetn] [get_bd_pins util_vector_logic_0/Op1]
-  connect_bd_net -net enableRamping_1 [get_bd_ports enableRamping] [get_bd_pins signal_ramper_0/enableRamping]
-  connect_bd_net -net freq_1 [get_bd_ports freq] [get_bd_pins axis_variable_0/cfg_data]
-  connect_bd_net -net signal_in_1 [get_bd_ports signal_in] [get_bd_pins mult_gen_0/A]
-  connect_bd_net -net signal_ramper_0_ramp [get_bd_pins mult_gen_0/B] [get_bd_pins signal_ramper_0/ramp]
-  connect_bd_net -net signal_ramper_0_rampState [get_bd_ports signal_out] [get_bd_pins mult_gen_0/P]
-  connect_bd_net -net signal_ramper_0_rampState1 [get_bd_ports ramp_state] [get_bd_pins signal_ramper_0/rampState] [get_bd_pins xlslice_0/Din]
-  connect_bd_net -net startRampDown_1 [get_bd_ports startRampDown] [get_bd_pins signal_ramper_0/startRampDown]
-  connect_bd_net -net util_vector_logic_0_Res [get_bd_pins dds_compiler_0/aresetn] [get_bd_pins util_vector_logic_0/Res]
-  connect_bd_net -net xlslice_0_Dout [get_bd_pins util_vector_logic_0/Op2] [get_bd_pins xlslice_0/Dout]
+  connect_bd_net -net aclk_1  [get_bd_ports aclk] \
+  [get_bd_pins axis_variable_0/aclk] \
+  [get_bd_pins dds_compiler_0/aclk] \
+  [get_bd_pins mult_gen_0/CLK] \
+  [get_bd_pins signal_ramper_0/clk]
+  connect_bd_net -net aresetn_1  [get_bd_ports aresetn] \
+  [get_bd_pins axis_variable_0/aresetn] \
+  [get_bd_pins signal_ramper_0/aresetn] \
+  [get_bd_pins util_vector_logic_0/Op1]
+  connect_bd_net -net enableRamping_1  [get_bd_ports enableRamping] \
+  [get_bd_pins signal_ramper_0/enableRamping]
+  connect_bd_net -net freq_1  [get_bd_ports freq] \
+  [get_bd_pins axis_variable_0/cfg_data]
+  connect_bd_net -net signal_in_1  [get_bd_ports signal_in] \
+  [get_bd_pins mult_gen_0/A]
+  connect_bd_net -net signal_ramper_0_ramp  [get_bd_pins signal_ramper_0/ramp] \
+  [get_bd_pins mult_gen_0/B]
+  connect_bd_net -net signal_ramper_0_rampState  [get_bd_pins mult_gen_0/P] \
+  [get_bd_ports signal_out]
+  connect_bd_net -net signal_ramper_0_rampState1  [get_bd_pins signal_ramper_0/rampState] \
+  [get_bd_ports ramp_state] \
+  [get_bd_pins xlslice_0/Din]
+  connect_bd_net -net startRampDown_1  [get_bd_ports startRampDown] \
+  [get_bd_pins signal_ramper_0/startRampDown]
+  connect_bd_net -net util_vector_logic_0_Res  [get_bd_pins util_vector_logic_0/Res] \
+  [get_bd_pins dds_compiler_0/aresetn]
+  connect_bd_net -net xlslice_0_Dout  [get_bd_pins xlslice_0/Dout] \
+  [get_bd_pins util_vector_logic_0/Op2]
 
   # Create address segments
 
