@@ -224,25 +224,25 @@ proc create_root_design { parentCell } {
     CONFIG.Amplitude_Mode {Unit_Circle} \
     CONFIG.DATA_Has_TLAST {Not_Required} \
     CONFIG.DDS_Clock_Rate {125} \
-    CONFIG.DSP48_Use {Maximal} \
-    CONFIG.Frequency_Resolution {4.440893e-7} \
+    CONFIG.DSP48_Use {Minimal} \
+    CONFIG.Frequency_Resolution {0.4} \
     CONFIG.Has_ACLKEN {false} \
     CONFIG.Has_ARESETn {true} \
     CONFIG.Has_Phase_Out {true} \
     CONFIG.Has_TREADY {false} \
     CONFIG.Latency {8} \
-    CONFIG.Latency_Configuration {Auto} \
+    CONFIG.Latency_Configuration {Configurable} \
     CONFIG.M_DATA_Has_TUSER {Not_Required} \
     CONFIG.M_PHASE_Has_TUSER {Not_Required} \
-    CONFIG.Memory_Type {Distributed_ROM} \
-    CONFIG.Noise_Shaping {Auto} \
+    CONFIG.Memory_Type {Block_ROM} \
+    CONFIG.Noise_Shaping {Taylor_Series_Corrected} \
     CONFIG.Optimization_Goal {Auto} \
     CONFIG.Output_Frequency1 {0} \
     CONFIG.Output_Selection {Sine} \
     CONFIG.Output_Width {16} \
     CONFIG.PINC1 {0} \
     CONFIG.POFF1 {0} \
-    CONFIG.Parameter_Entry {System_Parameters} \
+    CONFIG.Parameter_Entry {Hardware_Parameters} \
     CONFIG.PartsPresent {Phase_Generator_and_SIN_COS_LUT} \
     CONFIG.Phase_Increment {Programmable} \
     CONFIG.Phase_Offset_Angles1 {0} \
@@ -250,7 +250,7 @@ proc create_root_design { parentCell } {
     CONFIG.Phase_offset {Programmable} \
     CONFIG.Resync {false} \
     CONFIG.S_PHASE_Has_TUSER {Not_Required} \
-    CONFIG.Spurious_Free_Dynamic_Range {96} \
+    CONFIG.Spurious_Free_Dynamic_Range {45} \
   ] $dds_compiler_A_channel_1
 
 

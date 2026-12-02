@@ -45,36 +45,36 @@ always @*
 begin
     case(state)
         stateDone : begin 
-            rampTemp0 <= 0;
-            stateNext <= stateDone;
+            rampTemp0 = 0;
+            stateNext = stateDone;
         end
         stateRampUp : begin 
             if (~phaseRising) begin
-                rampTemp0 <= 8192;
-                stateNext <= stateNormal; 
+                rampTemp0 = 8192;
+                stateNext = stateNormal; 
             end
             else begin
-                rampTemp0 <= phase;
-                stateNext <= stateRampUp;
+                rampTemp0 = phase;
+                stateNext = stateRampUp;
             end
         end
         stateNormal : begin
-            rampTemp0 <= 8192;
+            rampTemp0 = 8192;
             if (startRampDown) begin
-                stateNext <= stateRampDown;
+                stateNext = stateRampDown;
             end
             else begin
-                stateNext <= stateNormal;
+                stateNext = stateNormal;
             end
         end
         stateRampDown : begin
             if (~phaseRising) begin
-                rampTemp0 <= 0; // Otherwise last bit of rampDown would be 8191 - 0
-                stateNext <= stateDone;
+                rampTemp0 = 0; // Otherwise last bit of rampDown would be 8191 - 0
+                stateNext = stateDone;
             end
             else begin
-                rampTemp0 <= 8191 - phase;
-                stateNext <= stateRampDown;
+                rampTemp0 = 8191 - phase;
+                stateNext = stateRampDown;
             end
         end
     endcase
@@ -84,9 +84,9 @@ always @*
 begin
     if (enableRamping)
     begin
-        rampTemp1 <= rampTemp0;
+        rampTemp1 = rampTemp0;
     end else begin
-        rampTemp1 <= 8192;
+        rampTemp1 = 8192;
     end
 end
 

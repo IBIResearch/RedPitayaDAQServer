@@ -5,6 +5,8 @@
 ### FPGA
 - The FPGA images are built with Vivado 2025.1. Building them requires Vivado 2025.1; the Linux image is unchanged.
 - Fixes in the FPGA timing: the clock from the master in a daisy chain is now constrained, and the implementation settings close or nearly close timing on both FPGA variants.
+- The sine components of the DAC signals use Taylor-series correction instead of phase dithering. The sine deviates from an ideal sine by at most 1 LSB of the internal 16-bit value instead of up to 3.6 LSB and no longer carries dither noise.
+- The FPGA design uses about 35 % fewer LUTs. Unused cores and sources were removed from `src/fpga`.
 - The PDM outputs follow a new value one 125 MHz cycle (8 ns) later than before.
 - New script `scripts/build_fpga.tcl` builds the bitfile for one FPGA variant on Linux or Windows and stops with an error if timing is not met.
 

@@ -7,7 +7,7 @@ module sequence_stepper(
     output [31:0] step_counter 
 );
 
-reg [63:0] step_counter_local, step_counter_local_next;
+reg [31:0] step_counter_local, step_counter_local_next;
 reg [31:0] step_counter_reg, step_counter_next;
 reg [31:0] step_size_local;
 

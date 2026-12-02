@@ -47,7 +47,7 @@ set_property IS_ENABLED false [get_files -all -of_objects [get_files system.bd] 
 set_property USED_IN_SYNTHESIS false [get_files clk_wiz_impl.xdc]
 
 # The default implementation leaves setup and hold violations on clock
-# crossings and on xc7z010, where the design fills nearly all slices.
+# crossings and on xc7z010, where the design fills most slices.
 # Explore directives, post-route optimization with hold fixing and the
 # rerouting in post_route.tcl resolve most of them.
 set_property strategy Performance_ExplorePostRoutePhysOpt [get_runs impl_1]
