@@ -27,6 +27,9 @@
 #include "../server/daq_server_scpi.h"
 #include "logger.h"
 
+// Longest wait for the control thread to stop a sequence after the trigger went off.
+#define SEQUENCE_STOP_TIMEOUT_MS 1000
+
 scpi_choice_def_t onoff_modes[] = {
 	{"OFF", OFF},
 	{"ON", ON},
@@ -119,6 +122,11 @@ static scpi_result_t RP_SetServerMode(scpi_t * context) {
 
 	serverMode_t current = getServerMode();
 	if (current != TRANSMISSION && (tmpMode == CONFIGURATION || tmpMode == ACQUISITION)) {
+		// Configuration mode implies a stopped sequence. With an external trigger the
+		// sequence stops on the control thread's next pass after the trigger goes off.
+		if (tmpMode == CONFIGURATION && !waitSequenceStopped(SEQUENCE_STOP_TIMEOUT_MS)) {
+			return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
+		}
 		setServerMode((serverMode_t) tmpMode);
 		return returnSCPIStatus(context, SUCCESS);
 	}
@@ -907,6 +915,11 @@ static scpi_result_t RP_SetMasterTrigger(scpi_t * context) {
 	}
 	if (result < 0) {
 		return returnSCPIStatus(context, result);
+	}
+	// Reply only after the control thread has stopped the sequence, so the client can
+	// configure the next sequence right away.
+	if (master_trigger_selection == OFF && !waitSequenceStopped(SEQUENCE_STOP_TIMEOUT_MS)) {
+		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
 	}
 
 	return returnSCPIStatus(context, SUCCESS);

@@ -420,6 +420,18 @@ void *controlThread(void *ch) {
 	printf("Control thread finished\n");
 }
 
+// Wait until the control thread has left RUNNING; it notices a stopped trigger on its next
+// pass. Return false if the sequence is still running after timeoutMs milliseconds.
+bool waitSequenceStopped(int timeoutMs) {
+	for (int waited = 0; seqState == RUNNING; waited++) {
+		if (waited >= timeoutMs) {
+			return false;
+		}
+		usleep(1000);
+	}
+	return true;
+}
+
 void joinControlThread() {
 	controlThreadRunning = false;
 	pthread_join(pControl, NULL);

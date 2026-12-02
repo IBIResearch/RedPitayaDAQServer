@@ -65,7 +65,7 @@ During an active trigger the buffer is periodically updated by the server. If th
 ## Acquisition and Transmission
 | Command | Arguments | Description | Mode | Example |
 | :--- | :--- | :--- | :---: | :--- |
-| RP:TRIGger | trigger status (OFF, ON) | Set the internal trigger status | A | RP:TRIG ON |
+| RP:TRIGger | trigger status (OFF, ON) | Set the internal trigger status. With OFF, the reply comes after the sequence has stopped; it is `false` if the sequence is still running after 1 s | A | RP:TRIG ON |
 | RP:TRIGger? |  | Return the trigger status | Any | RP:TRIG? |
 | RP:TRIGger:ALiVe | keep alive status (OFF, ON) | Set the keep alive bypass | A | RP:TRIG:ALV OFF |
 | RP:TRIGger:ALiVe? |  | Return the keep alive status | Any | RP:TRIG:ALV? |

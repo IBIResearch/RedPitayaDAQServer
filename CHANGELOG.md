@@ -10,6 +10,7 @@
 
 ### Server
 - **Changed behavior:** when the server stops the output itself (client disconnects, a second client connects, end of a sequence), channels with ramping enabled ramp down first. Stopping with the trigger stays immediate.
+- **Changed behavior:** `RP:TRIGger OFF` and `RP:MODe CONFIGURATION` reply only after the sequence has stopped; the reply is `false` if it is still running after 1 s.
 
 ## 0.11.3
 
