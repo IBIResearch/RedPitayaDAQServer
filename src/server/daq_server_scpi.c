@@ -49,6 +49,7 @@
 #include <sys/types.h> 
 #include <sys/select.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <pthread.h>
 #include <sched.h>
 #include <sched.h>
@@ -274,6 +275,10 @@ int main(int argc, char** argv) {
 		int clifdTmp = accept(listenfd, (struct sockaddr *) &cliaddr, &clilen);
 		if (clifdTmp >= 0) {
 			LOG_INFO("Connection established %s\r\n", inet_ntoa(cliaddr.sin_addr));
+			// The SCPI library writes a reply in several small writes (value, then line end);
+			// with Nagle's algorithm the later ones wait for the client's delayed ACK (~40 ms).
+			int one = 1;
+			setsockopt(clifdTmp, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
 
 			// if comm thread still running -> join it
 			if(commThreadRunning) {
