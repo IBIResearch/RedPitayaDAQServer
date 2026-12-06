@@ -404,11 +404,11 @@ void* communicationThread(void* p) {
 	printf("Entering communication loop\n");
 	while(true) {
 
-		// Loop exit
+		// Loop exit; the main thread joins this thread and the control thread
 		if(!commThreadRunning) {
 			stopTx();
 			//setMasterTrigger(OFF);
-			joinControlThread();
+			controlThreadRunning = false;
 			break;
 		}
 
@@ -419,9 +419,10 @@ void* communicationThread(void* p) {
 			SCPI_Input(&scpi_context, NULL, 0);
 			usleep(1000);
 		}
-		else if (rc < 0) {/* failed */
+		else if (rc < 0) {/* failed, e.g. the keepalive found the client gone */
 			perror("  recv() failed");
-			break;
+			LOG_INFO("Connection lost");
+			commThreadRunning = false;
 		}
 		else if (rc > 0) { /* something to handle */
 			SCPI_Input(&scpi_context, smbuffer, rc);

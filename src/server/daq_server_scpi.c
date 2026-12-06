@@ -102,8 +102,14 @@ uint8_t maxDeltaSet = 0;
 int64_t channel;
 
 bool initialized = false;
-bool controlThreadRunning = false;
-bool commThreadRunning = false;
+// Run flags of the control and communication threads (read in their loops from other threads)
+volatile bool controlThreadRunning = false;
+volatile bool commThreadRunning = false;
+// Whether pControl / pComm hold a thread that has not been joined yet. Only the main thread
+// creates and joins them, so a new connection never runs alongside the previous one's threads
+// (they share the SCPI context, the socket variables and the transfer buffer).
+static bool controlThreadStarted = false;
+static bool commThreadStarted = false;
 
 bool slowDACInterpolation = false;
 float *slowADCBuffer = NULL;
@@ -170,9 +176,34 @@ void clearLostStepsStatus() {
 	err.lostSteps = 0;
 }
 
+// Detect a client that disappeared without closing its connections (e.g. network cable pulled)
+// within about 10 s: the communication thread then sees a receive error and ends.
+static void setKeepAlive(int fd) {
+	int on = 1, idle = 4, intvl = 2, cnt = 3;
+	setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
+	setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+	setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
+	setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
+}
+
+void joinThreads() {
+	if (commThreadStarted) {
+		commThreadRunning = false;
+		pthread_join(pComm, NULL);
+		commThreadStarted = false;
+	}
+	if (controlThreadStarted) {
+		controlThreadRunning = false;
+		pthread_join(pControl, NULL);
+		controlThreadStarted = false;
+	}
+}
+
 void createThreads() {
 	controlThreadRunning = true;
 	commThreadRunning = true;
+	controlThreadStarted = true;
+	commThreadStarted = true;
 
 	struct sched_param scheduleControl;
 	pthread_attr_t attrControl;
@@ -279,19 +310,35 @@ int main(int argc, char** argv) {
 			// with Nagle's algorithm the later ones wait for the client's delayed ACK (~40 ms).
 			int one = 1;
 			setsockopt(clifdTmp, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+			setKeepAlive(clifdTmp);
 
-			// if comm thread still running -> join it
-			if(commThreadRunning) {
-				commThreadRunning = false;
-				pthread_join(pComm, NULL);
+			// The previous connection's threads end before anything of the new one is set up,
+			// also when they are still cleaning up after their client closed the connection.
+			joinThreads();
+
+			// A client connects to the command port, then to the data port. Wait for the data
+			// connection only a short time: a bare probe of the command port (or a client that
+			// gave up) must not pair the next client's data connection with this one.
+			fd_set rd;
+			FD_ZERO(&rd);
+			FD_SET(datasockfd, &rd);
+			struct timeval tv = { .tv_sec = 3, .tv_usec = 0 };
+			if (select(datasockfd + 1, &rd, NULL, NULL, &tv) <= 0) {
+				LOG_INFO("No data connection after the command connection: closed\r\n");
+				close(clifdTmp);
+				continue;
+			}
+			// A command connection that is already closed (a probe) leaves the waiting data
+			// connection to the next command connection in the queue.
+			char peek;
+			if (recv(clifdTmp, &peek, 1, MSG_PEEK | MSG_DONTWAIT) == 0) {
+				LOG_INFO("Command connection closed before its data connection: skipped\r\n");
+				close(clifdTmp);
+				continue;
 			}
 
 			clifd = clifdTmp;
 			scpi_context.user_context = &clifd;
-
-			if(controlThreadRunning) {
-				joinControlThread();
-			}
 
 			if(!initialized) {
 				init();
@@ -300,12 +347,23 @@ int main(int argc, char** argv) {
 
 			newdatasocklen = sizeof(newdatasockaddr);
 			newdatasockfd = accept(datasockfd, (struct sockaddr *) &newdatasockaddr, &newdatasocklen);
+			// data and command connection come from the same client; a leftover data connection
+			// of another host is dropped
+			if (newdatasockfd >= 0 && newdatasockaddr.sin_addr.s_addr != cliaddr.sin_addr.s_addr) {
+				LOG_INFO("Data connection from %s does not match the command connection: dropped\r\n",
+				         inet_ntoa(newdatasockaddr.sin_addr));
+				close(newdatasockfd);
+				newdatasockfd = 0;
+				close(clifdTmp);
+				continue;
+			}
 
 			if (newdatasockfd < 0) {
 				printf("Error accepting data socket: %s\n", strerror(errno));
 				close(clifdTmp);
 			}
 			else {
+				setKeepAlive(newdatasockfd);
 				createThreads();
 				printf("Created threads\n");
 			}
