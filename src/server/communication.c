@@ -30,7 +30,7 @@
 
 	static int clifd;
 	static int rc;
-	static char smbuffer[4096];
+	static char smbuffer[32];
 
 size_t SCPI_Write(scpi_t * context, const char * data, size_t len) {
 	(void) context;
