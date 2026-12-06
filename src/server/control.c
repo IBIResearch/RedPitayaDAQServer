@@ -320,7 +320,7 @@ bool prepareSequence() {
 }
 
 static void handleLostSlowDACSteps(uint64_t oldSlowDACStep, uint64_t currentSlowDACStep) {
-	LOG_WARN("WARNING: We lost a slow DAC step! oldSlowDACStep %lld newSlowDACStep %lld size=%lld\n",
+	LOG_RATE_LIMITED(LogLevel_WARN, "We lost a slow DAC step! oldSlowDACStep %lld newSlowDACStep %lld size=%lld",
 			oldSlowDACStep, currentSlowDACStep, currentSlowDACStep - oldSlowDACStep);
 	err.lostSteps = 1;
 	numSlowDACLostSteps += 1;

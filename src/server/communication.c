@@ -51,7 +51,7 @@ scpi_result_t SCPI_Flush(scpi_t * context) {
 int SCPI_Error(scpi_t * context, int_fast16_t err) {
 	(void) context;
 	/* BEEP */
-	LOG_ERROR("**ERROR: %d, \"%s\"\r\n", (int16_t) err, SCPI_ErrorTranslate(err));
+	LOG_RATE_LIMITED(LogLevel_ERROR, "**ERROR: %d, \"%s\"", (int16_t) err, SCPI_ErrorTranslate(err));
 	return 0;
 }
 
@@ -235,7 +235,7 @@ static bool sendBufferedSamplesToClient(uint64_t wpTotal, uint64_t numSamples) {
 		//Send samples to client
 		n = writeAll(newdatasockfd, userspaceBuffer, copiedBytes);
 		if (n < 0) {
-			LOG_ERROR("Error in writeSamplesChunked.writeAll");
+			LOG_RATE_LIMITED(LogLevel_ERROR, "Error in writeSamplesChunked.writeAll");
 		}
 		sendSamples += samplesToCopy;
 	}
@@ -258,7 +258,7 @@ void sendDataToClient(uint64_t wpTotal, uint64_t numSamples, bool clearFlagsAndP
 
 	if (deltaRead > ADC_BUFF_SIZE && daqTotal > wpTotal) {
 		err.overwritten = 1;  	
-		LOG_WARN("%lli Requested data was overwritten", wpTotal);	
+		LOG_RATE_LIMITED(LogLevel_WARN, "%lli Requested data was overwritten", wpTotal);	
 	} 
 
 	// Send Data
@@ -372,7 +372,7 @@ void sendADCPerformanceDataToClient() {
 	int n = 0;
 	n = writeAll(newdatasockfd, deltas, sizeof(uint64_t) *2);
 	if (n < 0) {
-		LOG_WARN("Error while sending ADC performance data");
+		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending ADC performance data");
 	}
 }
 
@@ -382,7 +382,7 @@ void sendDACPerformanceDataToClient() {
 	int n = 0;
 	n = writeAll(newdatasockfd, perfValues, sizeof(uint8_t) * 4);
 	if (n < 0) {
-		LOG_WARN("Error while sending DAC performance data");
+		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending DAC performance data");
 	}
 	minDeltaControl = 0xFF; //Race condition
 	maxDeltaSet = 0x00; 
@@ -392,7 +392,7 @@ void sendStatusToClient() {
 	uint8_t status = getStatus();
 	int n = writeAll(newdatasockfd, &status, sizeof(uint8_t) * 1);
 	if (n < 0) {
-		LOG_WARN("Error while sending status");
+		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending status");
 	}
 }
 

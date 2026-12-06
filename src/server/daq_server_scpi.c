@@ -255,8 +255,9 @@ FILE* getLogFile() {
 int main(int argc, char** argv) {
 
 	logger_initFileLogger("/media/mmcblk0p1/apps/RedPitayaDAQServer/log.txt", 1024 * 1024 * 1024, 5);
-	logger_setLevel(LogLevel_DEBUG);
-	logger_autoFlush(1);
+	// INFO and above; lines reach the SD card at the loops' logger_flush() or once a second, not one by one
+	logger_setLevel(LogLevel_INFO);
+	logger_autoFlush(1000);
 
 	LOG_INFO("Starting RedPitayaDAQServer");
 
