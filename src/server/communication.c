@@ -6,6 +6,7 @@
 #include <sys/param.h>
 #include <inttypes.h>
 #include <sys/sendfile.h>
+#include <poll.h>
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
@@ -29,7 +30,7 @@
 
 	static int clifd;
 	static int rc;
-	static char smbuffer[32];
+	static char smbuffer[4096];
 
 size_t SCPI_Write(scpi_t * context, const char * data, size_t len) {
 	(void) context;
@@ -412,12 +413,14 @@ void* communicationThread(void* p) {
 			break;
 		}
 
-		// Flag used for non-blocking operation s.t. thread can be joined
+		// Block until a command arrives, so it is handled at once; the 10 ms limit lets the loop
+		// notice commThreadRunning.
+		struct pollfd pfd = { .fd = clifd, .events = POLLIN, .revents = 0 };
+		poll(&pfd, 1, 10);
 		rc = recv(clifd, smbuffer, sizeof (smbuffer), MSG_DONTWAIT);
-		
+
 		if (rc < 0 && (errno == EWOULDBLOCK || errno == EAGAIN)) { /* timeout */
 			SCPI_Input(&scpi_context, NULL, 0);
-			usleep(1000);
 		}
 		else if (rc < 0) {/* failed, e.g. the keepalive found the client gone */
 			perror("  recv() failed");
