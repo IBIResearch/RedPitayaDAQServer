@@ -138,7 +138,7 @@ int createServer(int port) {
 	}
 
 	/* Listen on socket */
-	listen(fd, 1);
+	listen(fd, 8);      // room for a few clients (and probes) while one connection is set up
 	if (rc < 0) {
 		perror("listen() failed");
 		close(fd);

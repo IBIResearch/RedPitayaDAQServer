@@ -319,20 +319,33 @@ int main(int argc, char** argv) {
 			// A client connects to the command port, then to the data port. Wait for the data
 			// connection only a short time: a bare probe of the command port (or a client that
 			// gave up) must not pair the next client's data connection with this one.
-			fd_set rd;
-			FD_ZERO(&rd);
-			FD_SET(datasockfd, &rd);
-			struct timeval tv = { .tv_sec = 3, .tv_usec = 0 };
-			if (select(datasockfd + 1, &rd, NULL, NULL, &tv) <= 0) {
-				LOG_INFO("No data connection after the command connection: closed\r\n");
-				close(clifdTmp);
-				continue;
+			// Wait up to 3 s for the data connection, and notice at once when the command
+			// connection closes meanwhile (a bare probe of the port): its waiting time would block
+			// the next client.
+			bool closedEarly = false, gotData = false;
+			struct timespec start, nowTs;
+			clock_gettime(CLOCK_MONOTONIC, &start);
+			while (!gotData && !closedEarly) {
+				clock_gettime(CLOCK_MONOTONIC, &nowTs);
+				if (nowTs.tv_sec - start.tv_sec >= 3) break;
+				fd_set rd;
+				FD_ZERO(&rd);
+				FD_SET(datasockfd, &rd);
+				FD_SET(clifdTmp, &rd);
+				struct timeval tv = { .tv_sec = 0, .tv_usec = 100000 };
+				if (select(MAX(datasockfd, clifdTmp) + 1, &rd, NULL, NULL, &tv) > 0) {
+					char peek;
+					if (FD_ISSET(clifdTmp, &rd) && recv(clifdTmp, &peek, 1, MSG_PEEK | MSG_DONTWAIT) == 0)
+						closedEarly = true;
+					else if (FD_ISSET(datasockfd, &rd))
+						gotData = true;
+					else
+						usleep(10000);               // commands already sent: wait for the data connection
+				}
 			}
-			// A command connection that is already closed (a probe) leaves the waiting data
-			// connection to the next command connection in the queue.
-			char peek;
-			if (recv(clifdTmp, &peek, 1, MSG_PEEK | MSG_DONTWAIT) == 0) {
-				LOG_INFO("Command connection closed before its data connection: skipped\r\n");
+			if (!gotData || closedEarly) {
+				LOG_INFO(closedEarly ? "Command connection closed before its data connection: skipped\r\n"
+				                     : "No data connection after the command connection: closed\r\n");
 				close(clifdTmp);
 				continue;
 			}
