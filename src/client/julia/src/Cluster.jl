@@ -342,7 +342,8 @@ function execute_!(rpc::RedPitayaCluster, batch::ScpiBatch, cmds::Vector{Vector{
   results = []
   # Retrieve results from each "affected" RedPitaya for each cmd
   for (f, args) in batch.cmds
-    result = Array{Union{Nothing, scpiReturn(f)}}(nothing, length(rpc))
+    # Untyped: parseReturn can return a different type than scpiReturn(f).
+    result = Array{Any}(nothing, length(rpc))
     indices = batchIndices(f, rpc, args...)
     @sync for idx in indices
       @async begin

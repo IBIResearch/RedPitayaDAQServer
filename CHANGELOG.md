@@ -5,6 +5,7 @@
 ### Fixes
 - Fix `serverStatus`, which failed to parse the reply.
 - Commands sent from several tasks to the same `RedPitaya` no longer receive each other's replies.
+- Fix `execute!` on a `RedPitayaCluster` for commands whose result is not of the declared reply type, such as `rampingStatus` and `masterTrigger`.
 
 ## 0.11.2
 
