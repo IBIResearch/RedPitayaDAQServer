@@ -1,28 +1,45 @@
 # Changelog
 
-## Unreleased
+## 0.11.3
 
-### FPGA
-- The FPGA images are built with Vivado 2025.1. Building them requires Vivado 2025.1; the Linux image is unchanged.
+This release tries to fix as many different sources of potential hangs or crashes as possible, aiming at improving stability without major FPGA changes.
+More, potentially breaking, improvements will follow in the next release.
+
+### Changed behavior
+- **Changed behavior:** a client that disappears without closing its connections (for example a pulled network cable) ends the session after about 10 s, and the server stops the output. Before, a running sequence continued to its end.
+
+### Main Bugfixes
+- **Critical** Fix the instant reset (DIO3_P) switching the DAC outputs on while the trigger is off, and a trigger that rises while DIO3_P is high starting the outputs. The outputs now stay off until the trigger is off and DIO3_P is low again.
+- Commands sent from several tasks to the same `RedPitaya` no longer receive each other's replies.
+- Fix in the FPGA arbitrary waveform generator: at every second sample, the output briefly (one 125 MHz cycle, 8 ns) went back to the sample before the previous one.
+- Fix `RedPitayaCluster` leaving a master trigger on that an earlier session left on (for example after the client lost its connection during a sequence): the next sequence then started without a trigger edge and its samples were shifted. The constructor now switches such a trigger off with a warning, and it throws if a RedPitaya refuses a mode change instead of only logging the error.
+- Fix the server not noticing a lost client during a data transfer: a client that closes its connections, or a network interruption while data is being sent, now ends the session (and stops the output) within about 10 s. Before, the server could keep waiting for samples or retransmitting for many minutes.
+- Fix the arbitrary waveform on DAC channel 2 using the wrong calibration scale of channel 1.
+- Fix the server aborting at start when its log file cannot be opened, for example on a read-only SD card. When the log file cannot be opened or written, the server logs to stderr, which the init script `scripts/daq_server_scpi` writes to `/var/log/daq_server_scpi/stderr.log`. `RP:LOG?` sends an empty log when there is no log file; before, the client waited without a timeout.
+
+### FPGA Maintenance
+- The FPGA images are built with Vivado 2025.1. Building them requires Vivado 2025.1; the Linux image is unchanged for now.
 - Fixes in the FPGA timing: the clock from the master in a daisy chain is now constrained, and the implementation settings close or nearly close timing on both FPGA variants.
 - The sine components of the DAC signals use Taylor-series correction instead of phase dithering. The sine deviates from an ideal sine by at most 1 LSB of the internal 16-bit value instead of up to 3.6 LSB and no longer carries dither noise.
 - The FPGA design uses about 35 % fewer LUTs. Unused cores and sources were removed from `src/fpga`.
-- The PDM outputs follow a new value one 125 MHz cycle (8 ns) later than before.
+- The PDM outputs follow a new value one 125 MHz cycle (8 ns) later than before in order to improve timing in the different clock domains.
 - New script `scripts/build_fpga.tcl` builds the bitfile for one FPGA variant on Linux or Windows and stops with an error if timing is not met.
 
-### Fixes
-- Fix in the FPGA arbitrary waveform generator: at every second sample, the output briefly (one 125 MHz cycle, 8 ns) went back to the sample before the previous one.
+### Server Improvements
+- Lower command latency: replies are no longer delayed by Nagle's algorithm (about 40 ms per command on some clients), and commands are read as soon as they arrive instead of after up to 1 ms.
+- Successful setters no longer add "Execution error" to the SCPI error queue and the log.
+- The log is written at level INFO and reaches the SD card at most once a second; recurring messages appear at most once a second.
+
+### Minor Fixes
 - Fix `serverStatus`, which failed to parse the reply.
-- Commands sent from several tasks to the same `RedPitaya` no longer receive each other's replies.
 - Fix `execute!` on a `RedPitayaCluster` for commands whose result is not of the declared reply type, such as `rampingStatus` and `masterTrigger`.
+- Fix `execute!` leaving the remaining replies of a batch unread when a reply could not be parsed; the following queries then received those replies instead of their own.
+- Fix a `KeyError` instead of the error message when the server replies with an error code the client does not know.
 - Fixes in `readSamples` while waiting for the requested start: no busy loop, and the warning comes after 30 s instead of 30 000 s.
-- Fix the control loop reacting to a stopped trigger only after a long delay during long sequence steps; it now checks at least every millisecond.
-- Fix the arbitrary waveform on DAC channel 2 using the calibration scale of channel 1.
-- Fix the server aborting at start when its log file cannot be opened, for example on a read-only SD card. When the log file cannot be opened or written, the server logs to stderr, which the init script `scripts/daq_server_scpi` writes to `/var/log/daq_server_scpi/stderr.log`. `RP:LOG?` sends an empty log when there is no log file; before, the client waited without a timeout.
-- Fix the server not noticing a lost client during a data transfer: a client that closes its connections, or a network interruption while data is being sent, now ends the session (and stops the output) within about 10 s. Before, the server could keep waiting for samples or retransmitting for many minutes.
-- Fix the instant reset (DIO3_P) switching the DAC outputs on while the trigger is off, and a trigger that rises while DIO3_P is high starting the outputs. The outputs now stay off until the trigger is off and DIO3_P is low again.
 - Fix `readSamples` waiting for the timeout (`getTimeout()`) when reading from a RedPitaya fails, for example because its connection was closed; the error is now thrown at once.
-- Fix `RedPitayaCluster` leaving a master trigger on that an earlier session left on (for example after the client lost its connection during a sequence): the next sequence then started without a trigger edge and its samples were shifted. The constructor now switches such a trigger off with a warning, and it throws if a RedPitaya refuses a mode change instead of only logging the error.
+- Fix the control loop reacting to a stopped trigger only after a long delay during long sequence steps; it now checks at least every millisecond.
+- Fix connection hand-over: a client that reconnects quickly no longer gets empty replies or timeouts, a bare port probe no longer blocks the next client, and a data connection from another host is dropped.
+- Fix the output keeping running when the command connection fails with an error; the server now stops it as for a disconnect.
 - Fix the server not noticing a failed load of the FPGA image: it then used the FPGA without an image, which can hang the board. A connection now fails, and the server tries to load the image again at the next connection.
 - Fix a rare jump of 2^32 in the write pointer (`currentWP`, and the server's sample transfer) when its lower 32 bits overflowed while it was read. They overflow every 2^32 samples, at decimation 16 about every 9 minutes.
 - Fix the server executing a command in two halves when it arrived in two network packets more than 10 ms apart; it now waits for the end of the line.
@@ -31,8 +48,6 @@
 - Fix `connect(rp)` right after `disconnect(rp)` doing nothing: `disconnect` closed the connection in the background, so `connect` still saw it open. `disconnect` now closes it before it returns.
 - Fix `connect(rpc)` on a `RedPitayaCluster` connecting all RedPitayas at once: a secondary RedPitaya could hang when it was initialized before the master, whose FPGA image drives its clock. `connect(rpc)` now connects one after the other, the master first, like the constructor. When a RedPitaya cannot be connected, the constructor and `connect(rpc)` disconnect the RedPitayas connected so far before they throw.
 - Fix every failed connection being reported as a timeout; other errors, such as a refused connection, are now reported as they are.
-- Fix a `KeyError` instead of the error message when the server replies with an error code the client does not know.
-- Fix `execute!` leaving the remaining replies of a batch unread when a reply could not be parsed; the following queries then received those replies instead of their own.
 
 ## 0.11.2
 
