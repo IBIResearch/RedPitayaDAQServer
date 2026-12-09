@@ -8,7 +8,7 @@ The project uses most but not all connections that are used in the original RedP
 * `DIO0_P` for the ADC and DAC trigger. Connect it with the master's `DIO5_P` to distribute the trigger signal to all RedPitayas in a [cluster](cluster.md). As long as the input is high, the DACs and ADCs are running.
 * `DIO1_P` is the input for the watchdog (see configuration register section for further details)
 * `DIO2_P` is used to acknowledge a received watchdog signal.
-* `DIO3_P` can be set to high, to stop all DACs instantly.
+* `DIO3_P` is the instant reset. When it is enabled (`enableInstantReset!`), a high level stops the DAC outputs: channels with ramping enabled ramp down, the others stop at once. The outputs stay off until the trigger is off and `DIO3_P` is low again; a trigger that rises while `DIO3_P` is high does not start them.
 * `DIO4_P` outputs a high for 10 ms after a 100 ms pause on low to provide an alive signal.
 * `DIO5_P` can be set to high via the configuration register to provide the mutual trigger signal.
 * `DIO7_P`, `DIO7_N`, `DIO6_P`, `DIO6_N`, `DIO5_N`, `DIO4_N`, `DIO3_N`, `DIO2_N` can be used as arbitrary outputs set via the server.

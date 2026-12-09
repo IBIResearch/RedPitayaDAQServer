@@ -90,6 +90,7 @@ wire alive_signal_out;
 wire master_trigger_out;
 
 reg stateOutputOn, stateOutputOnNext;
+reg rampingDown = 0;
 
 
 // Buffer Tristate inputs
@@ -223,6 +224,11 @@ begin
     masterTriggerState <= masterTriggerState_pre;
 end
 
+wire instantResetActive = instant_reset_in_int && reset_cfg[3];
+// The generators keep running after an instant reset only to ramp down an output that was
+// running when it arrived, and only while the trigger is on.
+wire rampDownRunning = triggerState && (stateOutputOn || rampingDown);
+
 always @(posedge clk)
 begin
     if (~peripheral_aresetn)
@@ -235,6 +241,7 @@ begin
         bram_aresetn_int <= peripheral_aresetn_int;
         stateOutputOn <= 1;
         stateOutputOnNext <= 1;
+        rampingDown <= 0;
     end
     else
     begin
@@ -252,20 +259,17 @@ begin
         begin
             // ADC
             write_to_ram_aresetn_int <= triggerState;
-            // DAC
-            if ((instant_reset_in_int && reset_cfg[3]) || stateOutputOn == 0)
+            // DAC. An instant reset stops the output: channels with ramping enabled keep
+            // running to ramp down until the trigger goes off, the others stop at once. The
+            // output stays off until the trigger is off and the instant reset is released, so
+            // a trigger that rises during an instant reset does not start it.
+            if (instantResetActive || stateOutputOn == 0)
             begin
-                fourier_synth_aresetn_1_int <= ramping_cfg[0];
-                fourier_synth_aresetn_2_int <= ramping_cfg[1];
-                pdm_aresetn_int <= ramping_cfg[0] || ramping_cfg[1];
-                if (triggerState == 1)
-                begin
-                    stateOutputOnNext <= 0;
-                end
-                else // trigger is off, we can enable output again for next round
-                begin
-                    stateOutputOnNext <= 1;
-                end
+                fourier_synth_aresetn_1_int <= ramping_cfg[0] && rampDownRunning;
+                fourier_synth_aresetn_2_int <= ramping_cfg[1] && rampDownRunning;
+                pdm_aresetn_int <= (ramping_cfg[0] || ramping_cfg[1]) && rampDownRunning;
+                rampingDown <= rampDownRunning;
+                stateOutputOnNext <= !triggerState && !instantResetActive;
             end
             else
             begin
