@@ -7,6 +7,7 @@
 - Commands sent from several tasks to the same `RedPitaya` no longer receive each other's replies.
 - Fix `execute!` on a `RedPitayaCluster` for commands whose result is not of the declared reply type, such as `rampingStatus` and `masterTrigger`.
 - Fixes in `readSamples` while waiting for the requested start: no busy loop, and the warning comes after 30 s instead of 30 000 s.
+- Fix the control loop reacting to a stopped trigger only after a long delay during long sequence steps; it now checks at least every millisecond.
 
 ## 0.11.2
 

@@ -32,6 +32,9 @@ static uint64_t currentSequenceBaseStep;
 static uint64_t oldSlowDACStepTotal;
 static int sleepTime = 0;
 static int baseSleep = 20;
+// Upper limit of the sleep time: the loop must react within this time to a stopped trigger
+// and keep its pass interval short for the watchdog.
+static const int maxSleep = 1000;
 
 static sequenceData_t * activeSequence;
 static sequenceInterval_t prevInterval;
@@ -392,7 +395,7 @@ void *controlThread(void *ch) {
 
 
 			} else {
-				sleepTime += baseSleep;
+				sleepTime = MIN(sleepTime + baseSleep, maxSleep);
 			}
 
 			//Iterate
