@@ -43,8 +43,8 @@ extern int64_t channel;
 
 extern uint32_t *buffer;
 extern bool initialized;
-extern bool controlThreadRunning;
-extern bool commThreadRunning;
+extern volatile bool controlThreadRunning;
+extern volatile bool commThreadRunning;
 
 extern pthread_t pControl;
 extern pthread_t pComm;
@@ -78,6 +78,7 @@ extern int setSocketNonBlocking(int);
 extern void* communicationThread(void*);
 extern void* controlThread(void*);
 extern void joinControlThread();
+extern void joinThreads();
 
 typedef enum {CONFIGURATION, ACQUISITION, TRANSMISSION} serverMode_t;
 extern serverMode_t getServerMode();

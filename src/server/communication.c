@@ -6,6 +6,7 @@
 #include <sys/param.h>
 #include <inttypes.h>
 #include <sys/sendfile.h>
+#include <poll.h>
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
@@ -50,7 +51,7 @@ scpi_result_t SCPI_Flush(scpi_t * context) {
 int SCPI_Error(scpi_t * context, int_fast16_t err) {
 	(void) context;
 	/* BEEP */
-	LOG_ERROR("**ERROR: %d, \"%s\"\r\n", (int16_t) err, SCPI_ErrorTranslate(err));
+	LOG_RATE_LIMITED(LogLevel_ERROR, "**ERROR: %d, \"%s\"", (int16_t) err, SCPI_ErrorTranslate(err));
 	return 0;
 }
 
@@ -138,7 +139,7 @@ int createServer(int port) {
 	}
 
 	/* Listen on socket */
-	listen(fd, 1);
+	listen(fd, 8);      // room for a few clients (and probes) while one connection is set up
 	if (rc < 0) {
 		perror("listen() failed");
 		close(fd);
@@ -234,7 +235,7 @@ static bool sendBufferedSamplesToClient(uint64_t wpTotal, uint64_t numSamples) {
 		//Send samples to client
 		n = writeAll(newdatasockfd, userspaceBuffer, copiedBytes);
 		if (n < 0) {
-			LOG_ERROR("Error in writeSamplesChunked.writeAll");
+			LOG_RATE_LIMITED(LogLevel_ERROR, "Error in writeSamplesChunked.writeAll");
 		}
 		sendSamples += samplesToCopy;
 	}
@@ -257,7 +258,7 @@ void sendDataToClient(uint64_t wpTotal, uint64_t numSamples, bool clearFlagsAndP
 
 	if (deltaRead > ADC_BUFF_SIZE && daqTotal > wpTotal) {
 		err.overwritten = 1;  	
-		LOG_WARN("%lli Requested data was overwritten", wpTotal);	
+		LOG_RATE_LIMITED(LogLevel_WARN, "%lli Requested data was overwritten", wpTotal);	
 	} 
 
 	// Send Data
@@ -371,7 +372,7 @@ void sendADCPerformanceDataToClient() {
 	int n = 0;
 	n = writeAll(newdatasockfd, deltas, sizeof(uint64_t) *2);
 	if (n < 0) {
-		LOG_WARN("Error while sending ADC performance data");
+		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending ADC performance data");
 	}
 }
 
@@ -381,7 +382,7 @@ void sendDACPerformanceDataToClient() {
 	int n = 0;
 	n = writeAll(newdatasockfd, perfValues, sizeof(uint8_t) * 4);
 	if (n < 0) {
-		LOG_WARN("Error while sending DAC performance data");
+		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending DAC performance data");
 	}
 	minDeltaControl = 0xFF; //Race condition
 	maxDeltaSet = 0x00; 
@@ -391,7 +392,7 @@ void sendStatusToClient() {
 	uint8_t status = getStatus();
 	int n = writeAll(newdatasockfd, &status, sizeof(uint8_t) * 1);
 	if (n < 0) {
-		LOG_WARN("Error while sending status");
+		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending status");
 	}
 }
 
@@ -404,24 +405,27 @@ void* communicationThread(void* p) {
 	printf("Entering communication loop\n");
 	while(true) {
 
-		// Loop exit
+		// Loop exit; the main thread joins this thread and the control thread
 		if(!commThreadRunning) {
 			stopTx();
 			//setMasterTrigger(OFF);
-			joinControlThread();
+			controlThreadRunning = false;
 			break;
 		}
 
-		// Flag used for non-blocking operation s.t. thread can be joined
+		// Block until a command arrives, so it is handled at once; the 10 ms limit lets the loop
+		// notice commThreadRunning.
+		struct pollfd pfd = { .fd = clifd, .events = POLLIN, .revents = 0 };
+		poll(&pfd, 1, 10);
 		rc = recv(clifd, smbuffer, sizeof (smbuffer), MSG_DONTWAIT);
-		
+
 		if (rc < 0 && (errno == EWOULDBLOCK || errno == EAGAIN)) { /* timeout */
 			SCPI_Input(&scpi_context, NULL, 0);
-			usleep(1000);
 		}
-		else if (rc < 0) {/* failed */
+		else if (rc < 0) {/* failed, e.g. the keepalive found the client gone */
 			perror("  recv() failed");
-			break;
+			LOG_INFO("Connection lost");
+			commThreadRunning = false;
 		}
 		else if (rc > 0) { /* something to handle */
 			SCPI_Input(&scpi_context, smbuffer, rc);
