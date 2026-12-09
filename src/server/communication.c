@@ -345,14 +345,17 @@ void sendPipelinedDataToClient(uint64_t wpTotal, uint64_t numSamples, uint64_t c
 			readWP = wpTotal + sendSamplesTotal + sendSamples;
 			writeWP = getTotalWritePointer();
 
-			// Wait for samples to be available
+			// Wait for samples to be available. Commands are handled meanwhile, so the client
+			// can query the status or end the transfer (RP:ADC:DATa:SToP?) when the write
+			// pointer stops, for example because the trigger went off.
 			samplesToSend = MIN(userspaceSizeSamples, chunk - sendSamples);
-			while (readWP + samplesToSend >= writeWP && commThreadRunning) {
+			while (readWP + samplesToSend >= writeWP && commThreadRunning && transmissionState != IDLE) {
+				handlePendingCommands();
 				checkDataConnection();
 				writeWP = getTotalWritePointer();
 				usleep(30);
 			}
-			if (!commThreadRunning) {
+			if (!commThreadRunning || transmissionState == IDLE) {
 				break;
 			}
 			samplesToSend = MIN(writeWP - readWP, chunk - sendSamples);
@@ -361,7 +364,7 @@ void sendPipelinedDataToClient(uint64_t wpTotal, uint64_t numSamples, uint64_t c
 			sendSamples += samplesToSend;
 			clearFlagsAndPerf = false; // Only the first sendData each iteration clears the flags
 		}
-		if (!commThreadRunning) {
+		if (!commThreadRunning || transmissionState == IDLE) {
 			break;
 		}
 
@@ -374,7 +377,6 @@ void sendPipelinedDataToClient(uint64_t wpTotal, uint64_t numSamples, uint64_t c
 		sendSamplesTotal += chunk;
 
 		handlePendingCommands();
-
 	}
 	setServerMode(ACQUISITION); // Maybe get and reset previous mode later. Atm it has to be ACQUISITION anyways
 }
