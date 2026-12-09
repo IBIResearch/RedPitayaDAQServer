@@ -62,15 +62,10 @@ static scpi_result_t returnSCPIBool(scpi_t* context, bool val) {
 	}
 }
 
+// Replies with val; negative values are error codes (INVALID_*), SUCCESS (1) and 0 are no error.
 static scpi_result_t returnSCPIStatus(scpi_t* context, int val) {
-	if (val) {
-		SCPI_ResultInt(context, val);
-		return SCPI_RES_ERR;
-	}
-	else {
-		SCPI_ResultInt(context, 0);
-		return SCPI_RES_OK;
-	}
+	SCPI_ResultInt(context, val);
+	return val < 0 ? SCPI_RES_ERR : SCPI_RES_OK;
 }
 
 static void readyConfigSequence() {

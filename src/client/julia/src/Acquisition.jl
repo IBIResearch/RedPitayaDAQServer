@@ -26,16 +26,24 @@ function startPipelinedData(rpu::Union{RedPitayaCluster,RedPitayaClusterView}, r
   end
 end
 
+referenceRP(rp::RedPitaya) = rp
+referenceRP(rpu::Union{RedPitayaCluster, RedPitayaClusterView}) = master(rpu)
+
+# Wait until the write pointer reaches wpStart.
 function readSamplesHeartbeat(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64)
-  heartbeatTimeout = 30.0
-  heartBeatStartTime = time()
-  timeOutCounter = 1
-  while currentWP(rpu) < wpStart
-    # Current WP query as a heartbeat to avoid timeouts with "distant" wpStarts
-    timeDifference = time() - heartBeatStartTime
-    if timeDifference / (heartbeatTimeout*1000.0) >= timeOutCounter
-      @warn "Still waiting for write pointer (currently it is $(currentWP(rpu))). Are you sure there is no error and this loop is running infinitely?"
-      timeOutCounter += 1
+  samplingRate = 125e6 / decimation(referenceRP(rpu))
+  warnInterval = 30.0
+  startTime = time()
+  nextWarning = warnInterval
+  wp = currentWP(rpu)
+  while wp < wpStart
+    # Sleep for the remaining samples, at most 10 ms, so the queries leave the
+    # command connection free for other tasks.
+    sleep(min(0.01, (wpStart - wp) / samplingRate))
+    wp = currentWP(rpu)
+    if time() - startTime >= nextWarning
+      @warn "Still waiting for write pointer $wpStart (currently $wp). Are you sure there is no error and this loop is running infinitely?"
+      nextWarning += warnInterval
     end
   end
 end

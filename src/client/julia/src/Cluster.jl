@@ -318,6 +318,18 @@ function execute!(rpc::RedPitayaCluster, batch::ScpiBatch)
       push!(cmds[idx], scpiCommand(f, batchTransformArgs(f, rpc, idx, args...)...))
     end
   end
+  # Hold the locks of all affected RedPitayas from the first send to the last reply.
+  # Taking them in index order keeps two concurrent batches from deadlocking.
+  affected = findall(!isempty, cmds)
+  foreach(i -> lock(rpc[i].lock), affected)
+  try
+    return execute_!(rpc, batch, cmds)
+  finally
+    foreach(i -> unlock(rpc[i].lock), reverse(affected))
+  end
+end
+
+function execute_!(rpc::RedPitayaCluster, batch::ScpiBatch, cmds::Vector{Vector{String}})
   @sync for (i, cmd) in enumerate(cmds)
     @async begin
       if !isempty(cmd)
@@ -330,7 +342,8 @@ function execute!(rpc::RedPitayaCluster, batch::ScpiBatch)
   results = []
   # Retrieve results from each "affected" RedPitaya for each cmd
   for (f, args) in batch.cmds
-    result = Array{Union{Nothing, scpiReturn(f)}}(nothing, length(rpc))
+    # Untyped: parseReturn can return a different type than scpiReturn(f).
+    result = Array{Any}(nothing, length(rpc))
     indices = batchIndices(f, rpc, args...)
     @sync for idx in indices
       @async begin
