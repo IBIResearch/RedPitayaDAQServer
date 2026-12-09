@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Client
+- **Changed behavior:** after a reply does not arrive within the timeout, every further command on that `RedPitaya` throws an error until `connect(rp)` is called. Before, a late reply was taken as the reply to the next command.
+
 ## 0.11.3
 
 This release tries to fix as many different sources of potential hangs or crashes as possible, aiming at improving stability without major FPGA changes.

@@ -47,6 +47,9 @@ mutable struct RedPitaya
   destroyed::Bool
   calib::Array{Float32}
   awgs::Matrix{Float32}
+  # Set when a reply did not arrive in time: it may still arrive and would then be
+  # taken as the reply to a later command. Cleared only by a new connection.
+  outOfSync::Bool
   # Held for every command/reply exchange, so concurrent tasks do not read each
   # other's replies.
   lock::ReentrantLock
@@ -63,6 +66,9 @@ iterate(rp::RedPitaya, state=1) = state > 1 ? nothing : (rp, state + 1)
 Send a command to the RedPitaya. Appends delimiter.
 """
 function send(rp::RedPitaya,cmd::String)
+  if rp.outOfSync
+    error("RP $(rp.host): a reply did not arrive in time and may still arrive, so replies can no longer be matched to commands. Call connect(rp) to open a new connection; this ends the server session and stops a running output.")
+  end
   @debug "RP $(rp.host) sent: $cmd"
   write(rp.socket,cmd*rp.delim)
 end
@@ -104,7 +110,8 @@ function receive(rp::RedPitaya, timeout::Number)
   catch e
     @async Base.throwto(t, EOFError())
     if e isa InvalidStateException
-      error("Receive ran into timeout on RP $(rp.host)")
+      rp.outOfSync = true
+      error("Receive ran into timeout on RP $(rp.host); the connection is unusable until connect(rp) is called")
     else
       error("Unexpected state during receive on RP $(rp.host)")
     end
@@ -196,6 +203,12 @@ end
 
 function connect(rp::RedPitaya)
   lock(rp.lock) do
+    if rp.outOfSync
+      close(rp.socket)
+      close(rp.dataSocket)
+      rp.isConnected = false
+      rp.outOfSync = false
+    end
     if !rp.isConnected
       rp.socket = connectTimeout(rp.host, rp.port, getTimeout())
       rp.dataSocket = connectTimeout(rp.host, rp.dataPort, getTimeout())
@@ -257,7 +270,10 @@ function imgversion(rp::RedPitaya)
   try 
     return query(rp, scpiCommand(imgversion), scpiReturn(imgversion), 0.5)
   catch e
-    query(rp, "SYSTem:VERSion?", Float32, 0.5) # verify that the RP answers at all
+    # Servers before version 0.7 do not know the command and send no reply, so no
+    # late reply is pending; the version query below verifies that the server answers.
+    rp.outOfSync = false
+    query(rp, "SYSTem:VERSion?", Float32, 0.5)
     @warn "imgversion was added with Version 0.7, the RedPitaya is running an older version!"
     return -1    
   end
@@ -269,7 +285,10 @@ function serverversion(rp::RedPitaya)
   try 
     return query(rp, scpiCommand(serverversion), scpiReturn(serverversion), 0.5)
   catch e
-    query(rp, "SYSTem:VERSion?", Float32, 0.5) # verify that the RP answers at all
+    # Servers before version 0.11 do not know the command and send no reply, so no
+    # late reply is pending; the version query below verifies that the server answers.
+    rp.outOfSync = false
+    query(rp, "SYSTem:VERSion?", Float32, 0.5)
     @warn "serverversion was added with Version 0.11, the RedPitaya is running an older server!"
     return -1    
   end
@@ -482,7 +501,7 @@ julia> decimation(rp)
 """
 function RedPitaya(host::String, port::Int64=5025, dataPort::Int64=5026, isMaster::Bool=true)
 
-  rp = RedPitaya(host, port, dataPort, "\n", TCPSocket(), TCPSocket(), 1, 1, 1, false, isMaster, false, zeros(Float32, 2, 2), zeros(Float32, _awgBufferSize, 2), ReentrantLock())
+  rp = RedPitaya(host, port, dataPort, "\n", TCPSocket(), TCPSocket(), 1, 1, 1, false, isMaster, false, zeros(Float32, 2, 2), zeros(Float32, _awgBufferSize, 2), false, ReentrantLock())
 
   connect(rp)
 
