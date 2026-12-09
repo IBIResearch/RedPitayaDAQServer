@@ -119,7 +119,7 @@ Send a query to the RedPitaya command socket. Return reply as String.
 
 Waits for `timeout` seconds and checks every `timeout/N` seconds.
 
-See also [receive](@ref).
+See also [`receive`](@ref).
 """
 function query(rp::RedPitaya, cmd::String, timeout::Number=getTimeout())
   send(rp, cmd)
