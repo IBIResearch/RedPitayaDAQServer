@@ -4,6 +4,7 @@
 
 ### Fixes
 - Fix `serverStatus`, which failed to parse the reply.
+- Commands sent from several tasks to the same `RedPitaya` no longer receive each other's replies.
 
 ## 0.11.2
 

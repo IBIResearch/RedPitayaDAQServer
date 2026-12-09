@@ -388,8 +388,10 @@ function readServerStatus(rp::RedPitaya)
 end
 
 function performanceData(rp::RedPitaya, numSamples = 0)
-  send(rp, "RP:PERF?")
-  return readPerformanceData(rp, numSamples)
+  lock(rp.lock) do
+    send(rp, "RP:PERF?")
+    return readPerformanceData(rp, numSamples)
+  end
 end
 
 function readPerformanceData(rp::RedPitaya, numSamples = 0)
