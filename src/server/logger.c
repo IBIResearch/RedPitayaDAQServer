@@ -78,6 +78,28 @@ static void unlock(void)
 #endif /* defined(_WIN32) || defined(_WIN64) */
 }
 
+/*
+ * Turn the file logger off after an I/O error (e.g. a read-only file system) and log to
+ * stderr instead, so that no later log call fails again or finds no logger. Must be called
+ * while holding s_mutex.
+ */
+static void disableFileLogger(void)
+{
+    if (s_flog.output != NULL) {
+        fclose(s_flog.output);
+        s_flog.output = NULL;
+    }
+    if (s_logger & kFileLogger) {
+        s_logger &= ~kFileLogger;
+        fprintf(stderr, "WARNING: logger: file logger disabled after an I/O error on `%s`, "
+                "logging to stderr\n", s_flog.filename);
+    }
+    if (!(s_logger & kConsoleLogger)) {
+        s_clog.output = stderr;
+        s_logger |= kConsoleLogger;
+    }
+}
+
 #if defined(_WIN32) || defined(_WIN64)
 static int gettimeofday(struct timeval* tv, void* tz)
 {
@@ -165,6 +187,7 @@ int logger_initFileLogger(const char* filename, long maxFileSize, unsigned char 
     lock();
     if (s_flog.output != NULL) { /* reinit */
         fclose(s_flog.output);
+        s_flog.output = NULL;
     }
     s_flog.output = fopen(filename, "a");
     if (s_flog.output == NULL) {
@@ -214,12 +237,14 @@ void logger_flush()
         return;
     }
 
+    lock();
     if (hasFlag(s_logger, kConsoleLogger)) {
         fflush(s_clog.output);
     }
-    if (hasFlag(s_logger, kFileLogger)) {
-        fflush(s_flog.output);
+    if (hasFlag(s_logger, kFileLogger) && fflush(s_flog.output) != 0) {
+        disableFileLogger();
     }
+    unlock();
 }
 
 static char getLevelChar(LogLevel level)
@@ -283,23 +308,29 @@ static int rotateLogFiles(void)
         return s_flog.output != NULL;
     }
     fclose(s_flog.output);
+    s_flog.output = NULL;
     for (i = (int) s_flog.maxBackupFiles; i > 0; i--) {
         getBackupFileName(s_flog.filename, i - 1, src, sizeof(src));
         getBackupFileName(s_flog.filename, i, dst, sizeof(dst));
         if (isFileExist(dst)) {
             if (remove(dst) != 0) {
                 fprintf(stderr, "ERROR: logger: Failed to remove file: `%s`\n", dst);
+                disableFileLogger();
+                return 0;
             }
         }
         if (isFileExist(src)) {
             if (rename(src, dst) != 0) {
                 fprintf(stderr, "ERROR: logger: Failed to rename file: `%s` -> `%s`\n", src, dst);
+                disableFileLogger();
+                return 0;
             }
         }
     }
     s_flog.output = fopen(s_flog.filename, "a");
     if (s_flog.output == NULL) {
         fprintf(stderr, "ERROR: logger: Failed to open file: `%s`\n", s_flog.filename);
+        disableFileLogger();
         return 0;
     }
     s_flog.currentFileSize = getFileSize(s_flog.filename);
@@ -313,18 +344,23 @@ static long vflog(FILE* fp, char levelc, const char* timestamp, long threadID,
     int size;
     long totalsize = 0;
 
-    if ((size = fprintf(fp, "%c %s %ld %s:%d: ", levelc, timestamp, threadID, file, line)) > 0) {
-        totalsize += size;
+    if ((size = fprintf(fp, "%c %s %ld %s:%d: ", levelc, timestamp, threadID, file, line)) < 0) {
+        return -1;
     }
-    if ((size = vfprintf(fp, fmt, arg)) > 0) {
-        totalsize += size;
+    totalsize += size;
+    if ((size = vfprintf(fp, fmt, arg)) < 0) {
+        return -1;
     }
-    if ((size = fprintf(fp, "\n")) > 0) {
-        totalsize += size;
+    totalsize += size;
+    if ((size = fprintf(fp, "\n")) < 0) {
+        return -1;
     }
+    totalsize += size;
     if (s_flushInterval > 0) {
         if (currentTime - *flushedTime > s_flushInterval) {
-            fflush(fp);
+            if (fflush(fp) != 0) {
+                return -1;
+            }
             *flushedTime = currentTime;
         }
     }
@@ -362,10 +398,16 @@ void logger_log(LogLevel level, const char* file, int line, const char* fmt, ...
     }
     if (hasFlag(s_logger, kFileLogger)) {
         if (rotateLogFiles()) {
+            long written;
             va_start(farg, fmt);
-            s_flog.currentFileSize += vflog(s_flog.output, levelc, timestamp, threadID,
+            written = vflog(s_flog.output, levelc, timestamp, threadID,
                     file, line, fmt, farg, currentTime, &s_flog.flushedTime);
             va_end(farg);
+            if (written < 0) {
+                disableFileLogger();
+            } else {
+                s_flog.currentFileSize += written;
+            }
         }
     }
     unlock();

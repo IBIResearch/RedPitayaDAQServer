@@ -18,6 +18,7 @@
 - Fixes in `readSamples` while waiting for the requested start: no busy loop, and the warning comes after 30 s instead of 30 000 s.
 - Fix the control loop reacting to a stopped trigger only after a long delay during long sequence steps; it now checks at least every millisecond.
 - Fix the arbitrary waveform on DAC channel 2 using the calibration scale of channel 1.
+- Fix the server aborting at start when its log file cannot be opened, for example on a read-only SD card. When the log file cannot be opened or written, the server logs to stderr, which the init script `scripts/daq_server_scpi` writes to `/var/log/daq_server_scpi/stderr.log`. `RP:LOG?` sends an empty log when there is no log file; before, the client waited without a timeout.
 
 ## 0.11.2
 

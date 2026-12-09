@@ -1313,8 +1313,9 @@ static scpi_result_t RP_GetLostStatus(scpi_t * context) {
 
 static scpi_result_t RP_GetLog(scpi_t * context) {
 	FILE * log = getLogFile();
+	sendFileToClient(log);
 	if (log != NULL) {
-		sendFileToClient(log);
+		fclose(log);
 	}
 	return SCPI_RES_OK;
 }

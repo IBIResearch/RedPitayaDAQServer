@@ -346,18 +346,19 @@ void sendPipelinedDataToClient(uint64_t wpTotal, uint64_t numSamples, uint64_t c
 }
 
 
+// Send the size of the file, then its content. A NULL file is sent as an empty file, so the
+// client does not wait for a size that never comes.
 void sendFileToClient(FILE* file) {
-	int fd = fileno(file);
 	struct stat fInfo;
 	off_t fSize = 0;
 	off_t offset = 0;
-	if (!fstat(fd, &fInfo)) {
+	if (file != NULL && !fstat(fileno(file), &fInfo)) {
 		fSize = fInfo.st_size;
 	}
 	int64_t remain = fSize; //To have known size
 	send(newdatasockfd, &remain, sizeof(remain), 0);
 	int64_t n = 0;
-	while (((n = sendfile(newdatasockfd, fd, &offset, remain)) > 0) && remain > 0 && commThreadRunning) {
+	while (remain > 0 && ((n = sendfile(newdatasockfd, fileno(file), &offset, remain)) > 0) && commThreadRunning) {
 		remain -= n;
 	}
 }
