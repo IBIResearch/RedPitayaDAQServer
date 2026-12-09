@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- Fix `serverStatus`, which failed to parse the reply.
+
 ## 0.11.2
 
 ### Fixes

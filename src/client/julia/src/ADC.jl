@@ -376,7 +376,7 @@ corrupted(rp::RedPitaya) = query(rp, scpiCommand(corrupted), scpiReturn(corrupte
 scpiCommand(::typeof(corrupted)) = "RP:STATus:CORRupted?"
 scpiReturn(::typeof(corrupted)) = Bool
 
-serverStatus(rp::RedPitaya) = query(rp, scpiCommand(serverStatus), scpiReturn(serverStatus)) 
+serverStatus(rp::RedPitaya) = parseReturn(serverStatus, query(rp, scpiCommand(serverStatus)))
 scpiCommand(::typeof(serverStatus)) = "RP:STATus?"
 scpiReturn(::typeof(serverStatus)) = RPStatus
 parseReturn(::typeof(serverStatus), ret) = RPStatus(parse(Int64, ret))
