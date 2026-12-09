@@ -29,20 +29,33 @@ end
 referenceRP(rp::RedPitaya) = rp
 referenceRP(rpu::Union{RedPitayaCluster, RedPitayaClusterView}) = master(rpu)
 
-# Wait until the write pointer reaches wpStart.
-function readSamplesHeartbeat(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64)
+# Wait until the write pointer reaches wpStart. Ends with an error when the write
+# pointer stops advancing for getTimeout() seconds (for example when the trigger is
+# switched off) or when `cancel[]` becomes true.
+function readSamplesHeartbeat(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64; cancel = nothing)
   samplingRate = 125e6 / decimation(referenceRP(rpu))
   warnInterval = 30.0
   startTime = time()
   nextWarning = warnInterval
   wp = currentWP(rpu)
+  lastAdvance = startTime
   while wp < wpStart
+    if !isnothing(cancel) && cancel[]
+      error("readSamples was cancelled while waiting for write pointer $wpStart (currently $wp)")
+    end
     # Sleep for the remaining samples, at most 10 ms, so the queries leave the
     # command connection free for other tasks.
     sleep(min(0.01, (wpStart - wp) / samplingRate))
-    wp = currentWP(rpu)
-    if time() - startTime >= nextWarning
-      @warn "Still waiting for write pointer $wpStart (currently $wp). Are you sure there is no error and this loop is running infinitely?"
+    newWP = currentWP(rpu)
+    now = time()
+    if newWP > wp
+      lastAdvance = now
+    elseif now - lastAdvance > getTimeout()
+      error("The write pointer stopped at $newWP before reaching $wpStart (no progress for $(getTimeout()) s). Is the trigger off?")
+    end
+    wp = newWP
+    if now - startTime >= nextWarning
+      @warn "Still waiting for write pointer $wpStart (currently $wp)."
       nextWarning += warnInterval
     end
   end
@@ -70,14 +83,18 @@ gain_cic(rpcv::RedPitayaClusterView) = gain_cic(rpcv.rpc)
 gain_cic(R::Int64, M::Int64, N::Int64) = ((R * M)^N) / 2^(ceil(N * log2(R * M)))
 
 """
-    readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64, numOfRequestedSamples::Int64; chunkSize::Int64 = 25000, rpInfo=nothing)
+    readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64, numOfRequestedSamples::Int64; chunkSize::Int64 = 25000, rpInfo=nothing, cancel=nothing)
 
 Request and receive `numOfRequestedSamples` samples from `wpStart` on in a pipelined fashion. Return a matrix of samples.
 
 If `rpInfo` is set to a `RPInfo`, the `PerformanceData` sent after every `chunkSize` samples will be pushed into `rpInfo`.
+
+While the write pointer has not reached `wpStart` yet, the function throws an error if the write pointer
+stops advancing for [`getTimeout()`](@ref) seconds (for example because the trigger was switched off), or if
+`cancel[]` becomes `true` (for example a `Threads.Atomic{Bool}` set by another task).
 """
 function readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64, numOfRequestedSamples::Int64; 
-                     chunkSize::Int64 = 25000, rpInfo=nothing, correct_filter_delay::Bool = true)
+                     chunkSize::Int64 = 25000, rpInfo=nothing, correct_filter_delay::Bool = true, cancel = nothing)
   numOfReceivedSamples = 0
   index = 1
   rawData = zeros(Int16, numChan(rpu), numOfRequestedSamples)
@@ -87,7 +104,7 @@ function readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView
     wpStart = correctFilterDelay(rpu, wpStart)
   end
 
-  readSamplesHeartbeat(rpu, wpStart)
+  readSamplesHeartbeat(rpu, wpStart; cancel)
 
   channel = Channel{SampleChunk}(1)
   startPipelinedData(rpu, wpStart, numOfRequestedSamples, chunkSize)
@@ -114,14 +131,16 @@ function readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView
 end
 
 """
-    readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64, numOfRequestedSamples::Int64, channel::Channel; chunkSize::Int64 = 25000)
+    readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64, numOfRequestedSamples::Int64, channel::Channel; chunkSize::Int64 = 25000, cancel=nothing)
 
 Request and receive `numOfRequestedSamples` samples from `wpStart` on in a pipelined fashion. The samples and associated `PerformanceData` are pushed into `channel` as a `SampleChunk`.
+
+The wait for `wpStart` ends with an error as described for the method that returns a matrix.
 
 See [`SampleChunk`](@ref).
 """
 function readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64, numOfRequestedSamples::Int64, channel::Channel; 
-                     chunkSize::Int64 = 25000, correct_filter_delay::Bool = true)
+                     chunkSize::Int64 = 25000, correct_filter_delay::Bool = true, cancel = nothing)
   numOfReceivedSamples = 0
   chunkBuffer = zeros(Int16, chunkSize * 2, length(rpu))
 
@@ -129,7 +148,7 @@ function readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView
     wpStart = correctFilterDelay(rpu, wpStart)
   end
 
-  readSamplesHeartbeat(rpu, wpStart)
+  readSamplesHeartbeat(rpu, wpStart; cancel)
 
   startPipelinedData(rpu, wpStart, numOfRequestedSamples, chunkSize)
   while numOfReceivedSamples < numOfRequestedSamples
