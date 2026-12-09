@@ -546,7 +546,7 @@ int setArbitraryWaveform(float* values, int channel) {
 	}
 	else if (channel == 1) {
 		awg_cfg = awg_1_cfg;
-		calib_scale = calib.dac_ch1_fs;
+		calib_scale = calib.dac_ch2_fs;
 	}
 	else {
 		return INVALID_CHANNEL;
