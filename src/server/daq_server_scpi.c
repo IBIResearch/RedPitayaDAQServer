@@ -177,13 +177,17 @@ void clearLostStepsStatus() {
 }
 
 // Detect a client that disappeared without closing its connections (e.g. network cable pulled)
-// within about 10 s: the communication thread then sees a receive error and ends.
+// within about 10 s: the communication thread then sees a receive or send error and ends.
+// The keepalive covers idle connections; it pauses while sent data is unacknowledged, which
+// the user timeout covers (without it, the kernel retransmits for many minutes).
 static void setKeepAlive(int fd) {
 	int on = 1, idle = 4, intvl = 2, cnt = 3;
+	unsigned int userTimeoutMs = (idle + intvl * cnt) * 1000;
 	setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
 	setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
 	setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
 	setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
+	setsockopt(fd, IPPROTO_TCP, TCP_USER_TIMEOUT, &userTimeoutMs, sizeof(userTimeoutMs));
 }
 
 void joinThreads() {

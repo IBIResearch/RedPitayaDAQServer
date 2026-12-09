@@ -150,31 +150,66 @@ int createServer(int port) {
 }
 
 
+// Handle SCPI commands that arrived on the command socket, without blocking. A closed or
+// failed command connection ends the session.
+static void handlePendingCommands() {
+	int rc;
+	do {
+		rc = recv(clifd, smbuffer, sizeof (smbuffer), MSG_DONTWAIT);
+		if (rc > 0) {
+			SCPI_Input(&scpi_context, smbuffer, rc);
+		}
+	} while (rc > 0);
+	if (rc == 0) {
+		LOG_INFO("Command connection closed during a data transfer");
+		commThreadRunning = false;
+	}
+	else if (errno != EWOULDBLOCK && errno != EAGAIN) {
+		LOG_WARN("Command connection failed during a data transfer: %s", strerror(errno));
+		commThreadRunning = false;
+	}
+}
+
+// End the session when the client closed the data connection or it failed (e.g. the
+// keepalive found the client gone). Reads nothing from the socket.
+static void checkDataConnection() {
+	char peek;
+	int rc = recv(newdatasockfd, &peek, 1, MSG_PEEK | MSG_DONTWAIT);
+	if (rc == 0) {
+		LOG_INFO("Data connection closed by the client during a data transfer");
+		commThreadRunning = false;
+	}
+	else if (rc < 0 && errno != EWOULDBLOCK && errno != EAGAIN) {
+		LOG_WARN("Data connection failed during a data transfer: %s", strerror(errno));
+		commThreadRunning = false;
+	}
+}
+
+// Send len bytes of buf. While the socket buffer is full, commands are handled, so the client
+// can stop the transfer. A failed send (client gone, or data unacknowledged for longer than
+// the TCP user timeout) ends the session.
 static int writeAll(int fd, const void *buf, size_t len) {
 	size_t bytesSent = 0;
-	size_t bytesLeft = len;
-	size_t n; 
 	while (bytesSent < len && commThreadRunning && transmissionState != IDLE) {
-		n = send(fd, buf + bytesSent, bytesLeft, MSG_DONTWAIT);
-		if (n == -1 && (errno == EWOULDBLOCK || errno == EAGAIN)) {
-			printf("Write would have blocked\n"); // TODO Remove after tests
-			// Check if SCPI commands are waiting
-			rc = recv(clifd, smbuffer, sizeof (smbuffer), MSG_DONTWAIT);
-			if (rc > 0) {
-				SCPI_Input(&scpi_context, smbuffer, rc);
-				printf("Handled SCPI in loop\n");
-			}
+		ssize_t n = send(fd, buf + bytesSent, len - bytesSent, MSG_DONTWAIT);
+		if (n >= 0) {
+			bytesSent += n;
 		}
-		else if (n == -1) {
-			return n;
+		else if (errno == EWOULDBLOCK || errno == EAGAIN) {
+			struct pollfd pfd[2] = {
+				{ .fd = fd, .events = POLLOUT, .revents = 0 },
+				{ .fd = clifd, .events = POLLIN, .revents = 0 } };
+			poll(pfd, 2, 10);
+			handlePendingCommands();
 		}
 		else {
-			bytesSent+=n;
-			bytesLeft-=n;
+			LOG_WARN("Data connection failed during a data transfer: %s", strerror(errno));
+			commThreadRunning = false;
+			return -1;
 		}
 	}
 	return bytesSent;
-} 
+}
 
 void neoncopy(void *dst, const void *src, int cnt) {
 	asm volatile
@@ -300,7 +335,6 @@ void sendPipelinedDataToClient(uint64_t wpTotal, uint64_t numSamples, uint64_t c
 	uint64_t readWP = 0;
 	uint64_t chunk = 0;
 	bool clearFlagsAndPerf = true;
-	int rc;
 	
 	setServerMode(TRANSMISSION);
 	while (sendSamplesTotal < numSamples && chunkSize > 0 && commThreadRunning && transmissionState != IDLE) {
@@ -314,14 +348,21 @@ void sendPipelinedDataToClient(uint64_t wpTotal, uint64_t numSamples, uint64_t c
 			// Wait for samples to be available
 			samplesToSend = MIN(userspaceSizeSamples, chunk - sendSamples);
 			while (readWP + samplesToSend >= writeWP && commThreadRunning) {
+				checkDataConnection();
 				writeWP = getTotalWritePointer();
 				usleep(30);
+			}
+			if (!commThreadRunning) {
+				break;
 			}
 			samplesToSend = MIN(writeWP - readWP, chunk - sendSamples);
 			
 			sendDataToClient(readWP, samplesToSend, clearFlagsAndPerf);
 			sendSamples += samplesToSend;
 			clearFlagsAndPerf = false; // Only the first sendData each iteration clears the flags
+		}
+		if (!commThreadRunning) {
+			break;
 		}
 
 		sendStatusToClient();
@@ -332,14 +373,7 @@ void sendPipelinedDataToClient(uint64_t wpTotal, uint64_t numSamples, uint64_t c
 		clearFlagsAndPerf = true;
 		sendSamplesTotal += chunk;
 
-		// Check if SCPI commands are waiting
-		do {
-			rc = recv(clifd, smbuffer, sizeof (smbuffer), MSG_DONTWAIT);
-			if (rc > 0) {
-				SCPI_Input(&scpi_context, smbuffer, rc);
-				printf("Handled SCPI in loop\n");
-			}
-		} while (rc > 0);
+		handlePendingCommands();
 
 	}
 	setServerMode(ACQUISITION); // Maybe get and reset previous mode later. Atm it has to be ACQUISITION anyways

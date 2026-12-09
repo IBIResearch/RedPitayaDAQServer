@@ -19,6 +19,7 @@
 - Fix the control loop reacting to a stopped trigger only after a long delay during long sequence steps; it now checks at least every millisecond.
 - Fix the arbitrary waveform on DAC channel 2 using the calibration scale of channel 1.
 - Fix the server aborting at start when its log file cannot be opened, for example on a read-only SD card. When the log file cannot be opened or written, the server logs to stderr, which the init script `scripts/daq_server_scpi` writes to `/var/log/daq_server_scpi/stderr.log`. `RP:LOG?` sends an empty log when there is no log file; before, the client waited without a timeout.
+- Fix the server not noticing a lost client during a data transfer: a client that closes its connections, or a network interruption while data is being sent, now ends the session (and stops the output) within about 10 s. Before, the server could keep waiting for samples or retransmitting for many minutes.
 
 ## 0.11.2
 
