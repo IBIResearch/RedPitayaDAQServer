@@ -296,11 +296,6 @@ int main(int argc, char** argv) {
 			scpi_input_buffer, SCPI_INPUT_BUFFER_LENGTH,
 			scpi_error_queue_data, SCPI_ERROR_QUEUE_SIZE);
 
-	// Load the FPGA image and map the registers before the first client: done on its connection,
-	// it delayed that client's first replies by the time the bitstream takes to load.
-	init();
-	initialized = true;
-
 	listenfd = createServer(5025);
 
 	//cleanUpSequenceList();
