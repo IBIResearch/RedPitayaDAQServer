@@ -89,7 +89,7 @@ scpiReturn(::typeof(calibDACUpperLimit)) = Float64
 
 Applies `val` with a positive sign as the upper and with a negative sign as the lower calibration DAC limit.
 
-See also [calibDACUpperLimit!](@ref), [calibDACLowerLimit!](@ref)
+See also [`calibDACUpperLimit!`](@ref), [`calibDACLowerLimit!`](@ref)
 """
 function calibDACLimit!(rp::RedPitaya, channel::Integer, val)
   val = abs(val)
@@ -104,7 +104,7 @@ end
 Store calibration ADC offset `val` for given channel into the RedPitayas EEPROM.
 Absolute value has to be smaller than 1.0 V.
 
-See also [convertSamplesToPeriods!](@ref),[convertSamplesToFrames](@ref).
+See also [`convertSamplesToPeriods!`](@ref),[`convertSamplesToFrames`](@ref).
 """
 function calibADCOffset!(rp::RedPitaya, channel::Integer, val)
   rp.calib[2, channel] = Float32(val)
@@ -118,7 +118,7 @@ scpiReturn(::typeof(calibADCOffset!)) = Bool
 
 Retrieve the calibration ADC offset for given channel from the RedPitayas EEPROM.
 
-See also [convertSamplesToPeriods!](@ref),[convertSamplesToFrames](@ref).
+See also [`convertSamplesToPeriods!`](@ref),[`convertSamplesToFrames`](@ref).
 """
 calibADCOffset(rp::RedPitaya, channel::Integer) = query(rp, scpiCommand(calibADCOffset, channel), scpiReturn(calibADCOffset))
 scpiCommand(::typeof(calibADCOffset), channel::Integer) = string("RP:CALib:ADC:CH", Int(channel) - 1, ":OFF?")
@@ -128,7 +128,7 @@ scpiReturn(::typeof(calibADCOffset)) = Float64
     calibADCScale(rp::RedPitaya, channel::Integer)
 
 Store calibration ADC scale `val` for given channel into the RedPitayas EEPROM.
-See also [convertSamplesToPeriods!](@ref),[convertSamplesToFrames](@ref).
+See also [`convertSamplesToPeriods!`](@ref),[`convertSamplesToFrames`](@ref).
 """
 function calibADCScale!(rp::RedPitaya, channel::Integer, val)
   rp.calib[1, channel] = Float32(val)
@@ -142,7 +142,7 @@ scpiReturn(::typeof(calibADCScale!)) = Bool
 
 Retrieve the calibration ADC scale for given channel from the RedPitayas EEPROM.
 
-See also [convertSamplesToPeriods!](@ref),[convertSamplesToFrames](@ref).
+See also [`convertSamplesToPeriods!`](@ref),[`convertSamplesToFrames`](@ref).
 """
 calibADCScale(rp::RedPitaya, channel::Integer) = query(rp, scpiCommand(calibADCScale, channel), scpiReturn(calibADCScale))
 scpiCommand(::typeof(calibADCScale), channel::Integer) = string("RP:CALib:ADC:CH", Int(channel) - 1, ":SCA?")
@@ -161,7 +161,7 @@ scpiReturn(::typeof(calibReset!)) = Bool
 
 Update the cached calibration values.
 
-See also [calibADCScale](@ref), [calibADCOffset](@ref).
+See also [`calibADCScale`](@ref), [`calibADCOffset`](@ref).
 """
 function updateCalib!(rp::RedPitaya)
   rp.calib[1, 1] = calibADCScale(rp, 1)
