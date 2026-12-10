@@ -24,6 +24,10 @@ Construct a `RedPitayaCluster`.
 During the construction the first host is labelled the master RedPitaya of a cluster and all RedPitayas
 are set to using the `EXTERNAL` trigger mode.
 
+A master trigger that an earlier session left on is switched off with a warning: a sequence
+started while it is on would begin without a trigger edge. The constructor throws if a
+RedPitaya refuses a mode change.
+
 See also [`RedPitaya`](@ref), [`master`](@ref).
 
 # Examples
@@ -52,9 +56,15 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
 
   @sync for (i, rp) ∈ enumerate(rps)
     @async begin
-      serverMode!(rp, CONFIGURATION)
-      triggerMode!(rp, modes[i])
-      triggerPropagation!(rp, true)
+      # The trigger can only be switched off in ACQUISITION mode.
+      if masterTrigger(rp)
+        @warn "RedPitaya $(rp.host): the master trigger was left on by an earlier session, switching it off"
+        serverMode!(rp, ACQUISITION) || error("RedPitaya $(rp.host) refused ACQUISITION mode")
+        masterTrigger!(rp, false) || error("RedPitaya $(rp.host) refused to switch the master trigger off")
+      end
+      serverMode!(rp, CONFIGURATION) || error("RedPitaya $(rp.host) refused CONFIGURATION mode")
+      triggerMode!(rp, modes[i]) || error("RedPitaya $(rp.host) refused trigger mode $(modes[i])")
+      triggerPropagation!(rp, true) || error("RedPitaya $(rp.host) refused to enable trigger propagation")
     end
   end
 

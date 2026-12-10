@@ -22,6 +22,7 @@
 - Fix the server not noticing a lost client during a data transfer: a client that closes its connections, or a network interruption while data is being sent, now ends the session (and stops the output) within about 10 s. Before, the server could keep waiting for samples or retransmitting for many minutes.
 - Fix the instant reset (DIO3_P) switching the DAC outputs on while the trigger is off, and a trigger that rises while DIO3_P is high starting the outputs. The outputs now stay off until the trigger is off and DIO3_P is low again.
 - Fix `readSamples` waiting for the timeout (`getTimeout()`) when reading from a RedPitaya fails, for example because its connection was closed; the error is now thrown at once.
+- Fix `RedPitayaCluster` leaving a master trigger on that an earlier session left on (for example after the client lost its connection during a sequence): the next sequence then started without a trigger edge and its samples were shifted. The constructor now switches such a trigger off with a warning, and it throws if a RedPitaya refuses a mode change instead of only logging the error.
 
 ## 0.11.2
 
