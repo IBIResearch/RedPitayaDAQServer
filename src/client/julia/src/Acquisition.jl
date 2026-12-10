@@ -149,17 +149,22 @@ function collectSamples!(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaCluster
   performances = Vector{PerformanceData}(undef, length(rpu))
 
 
+  # A failed read (closed socket, parse error) ends the wait at once instead of after the timeout.
+  failures = Vector{Any}(nothing, length(rpu))
   for (d, rp) in enumerate(rpu)
     @async begin
-      buffer = view(chunkBuffer, 1:(2 * chunk), d)
-      (u, perf) = readSamplesChunk_(rp, Int64(wpRead), buffer)
-      samples = reshape(u, 2, chunk)
-      result[2*d-1, :] = samples[1, :]
-      result[2*d, :] = samples[2, :]
-      performances[d] = perf
-
-      done[d] = true
-      if (all(done))
+      try
+        buffer = view(chunkBuffer, 1:(2 * chunk), d)
+        (u, perf) = readSamplesChunk_(rp, Int64(wpRead), buffer)
+        samples = reshape(u, 2, chunk)
+        result[2*d-1, :] = samples[1, :]
+        result[2*d, :] = samples[2, :]
+        performances[d] = perf
+        done[d] = true
+      catch e
+        failures[d] = (rp.host, CapturedException(e, catch_backtrace()))
+      end
+      if all(done) || failures[d] !== nothing
         notify(iterationDone)
       end
     end
@@ -175,6 +180,11 @@ function collectSamples!(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaCluster
 
   wait(iterationDone)
   close(t)
+  d = findfirst(!isnothing, failures)
+  if d !== nothing
+    host, err = failures[d]
+    error("Reading samples from RP $host failed:\n" * sprint(showerror, err))
+  end
   if timeoutHappened
     @show done
     error("Timeout reached when reading from sockets")

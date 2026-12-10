@@ -21,6 +21,7 @@
 - Fix the server aborting at start when its log file cannot be opened, for example on a read-only SD card. When the log file cannot be opened or written, the server logs to stderr, which the init script `scripts/daq_server_scpi` writes to `/var/log/daq_server_scpi/stderr.log`. `RP:LOG?` sends an empty log when there is no log file; before, the client waited without a timeout.
 - Fix the server not noticing a lost client during a data transfer: a client that closes its connections, or a network interruption while data is being sent, now ends the session (and stops the output) within about 10 s. Before, the server could keep waiting for samples or retransmitting for many minutes.
 - Fix the instant reset (DIO3_P) switching the DAC outputs on while the trigger is off, and a trigger that rises while DIO3_P is high starting the outputs. The outputs now stay off until the trigger is off and DIO3_P is low again.
+- Fix `readSamples` waiting for the timeout (`getTimeout()`) when reading from a RedPitaya fails, for example because its connection was closed; the error is now thrown at once.
 
 ## 0.11.2
 
