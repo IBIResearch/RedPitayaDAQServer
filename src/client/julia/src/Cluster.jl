@@ -17,12 +17,14 @@ struct RedPitayaCluster
 end
 
 """
-    RedPitayaCluster(hosts::Vector{String} [, port = 5025])
+    RedPitayaCluster(hosts::Vector{String} [, port = 5025, dataPort = 5026]; triggerMode = ALL_INTERNAL)
 
 Construct a `RedPitayaCluster`.
 
-During the construction the first host is labelled the master RedPitaya of a cluster and all RedPitayas
-are set to using the `EXTERNAL` trigger mode.
+During the construction the first host is labelled the master RedPitaya of a cluster. The trigger
+mode of each RedPitaya follows `triggerMode`: `ALL_INTERNAL` sets all RedPitayas to `INTERNAL`,
+`ALL_EXTERNAL` sets all to `EXTERNAL`, and `MASTER_EXTERNAL` sets the master to `EXTERNAL` and the
+others to `INTERNAL`. Trigger propagation is enabled on all RedPitayas except the last one.
 
 A master trigger that an earlier session left on is switched off with a warning: a sequence
 started while it is on would begin without a trigger edge. The constructor throws if a
