@@ -1,0 +1,78 @@
+{
+   "ActiveEmotionalView":"Default View",
+   "Default View_ScaleFactor":"0.856361",
+   "Default View_TopLeft":"-237,434",
+   "ExpandedHierarchyInLayout":"",
+   "guistr":"# # String gsaved with Nlview 7.0r6  2020-01-29 bk=1.5227 VDI=41 GEI=36 GUI=JA:10.0 non-TLS
+#  -string -flagsOSRD
+preplace port seq_bram -pg 1 -lvl 0 -x 0 -y 710 -defaultsOSRD
+preplace port port-id_aclk -pg 1 -lvl 0 -x 0 -y 730 -defaultsOSRD
+preplace port port-id_aresetn -pg 1 -lvl 0 -x 0 -y 470 -defaultsOSRD
+preplace port port-id_bram_aresetn -pg 1 -lvl 0 -x 0 -y 750 -defaultsOSRD
+preplace port port-id_ddr_clk -pg 1 -lvl 0 -x 0 -y 50 -defaultsOSRD
+preplace port port-id_keep_alive_aresetn -pg 1 -lvl 0 -x 0 -y 1060 -defaultsOSRD
+preplace portBus cfg_data -pg 1 -lvl 0 -x 0 -y 970 -defaultsOSRD
+preplace portBus dout -pg 1 -lvl 6 -x 1670 -y 670 -defaultsOSRD
+preplace portBus enable_dac -pg 1 -lvl 6 -x 1670 -y 500 -defaultsOSRD
+preplace portBus oa_dac -pg 1 -lvl 6 -x 1670 -y 300 -defaultsOSRD
+preplace portBus output_on -pg 1 -lvl 0 -x 0 -y 810 -defaultsOSRD
+preplace portBus pdm_sts -pg 1 -lvl 6 -x 1670 -y 990 -defaultsOSRD
+preplace portBus resync_dac -pg 1 -lvl 6 -x 1670 -y 910 -defaultsOSRD
+preplace portBus seq_ramp_down -pg 1 -lvl 6 -x 1670 -y 890 -defaultsOSRD
+preplace inst axi_bram_ctrl_0 -pg 1 -lvl 2 -x 450 -y 730 -defaultsOSRD
+preplace inst blk_mem_gen_0 -pg 1 -lvl 3 -x 850 -y 780 -defaultsOSRD
+preplace inst bram_element_slice -pg 1 -lvl 1 -x 130 -y 1220 -defaultsOSRD
+preplace inst concat_element_addr -pg 1 -lvl 2 -x 450 -y 1220 -defaultsOSRD
+preplace inst pdm_1 -pg 1 -lvl 3 -x 850 -y 70 -defaultsOSRD
+preplace inst pdm_2 -pg 1 -lvl 3 -x 850 -y 210 -defaultsOSRD
+preplace inst pdm_3 -pg 1 -lvl 3 -x 850 -y 420 -defaultsOSRD
+preplace inst pdm_4 -pg 1 -lvl 3 -x 850 -y 580 -defaultsOSRD
+preplace inst sequence_slice_0 -pg 1 -lvl 2 -x 450 -y 470 -defaultsOSRD
+preplace inst sequence_stepper_0 -pg 1 -lvl 5 -x 1490 -y 990 -defaultsOSRD
+preplace inst util_vector_logic_0 -pg 1 -lvl 2 -x 450 -y 1050 -defaultsOSRD
+preplace inst util_vector_logic_7 -pg 1 -lvl 5 -x 1490 -y 670 -defaultsOSRD
+preplace inst util_vector_logic_8 -pg 1 -lvl 4 -x 1160 -y 680 -defaultsOSRD
+preplace inst xlconcat_0 -pg 1 -lvl 4 -x 1160 -y 400 -defaultsOSRD
+preplace inst xlconcat_1 -pg 1 -lvl 5 -x 1490 -y 300 -defaultsOSRD
+preplace inst xlconstant_0 -pg 1 -lvl 2 -x 450 -y 1440 -defaultsOSRD
+preplace inst zero_constant -pg 1 -lvl 1 -x 130 -y 1320 -defaultsOSRD
+preplace inst zero_constant1 -pg 1 -lvl 1 -x 130 -y 1120 -defaultsOSRD
+preplace netloc aclk_1 1 0 5 NJ 730 230 650 640 960 NJ 960 1320J
+preplace netloc aresetn3_1 1 0 2 NJ 1060 NJ
+preplace netloc blk_mem_gen_0_doutb 1 1 2 250 810 NJ
+preplace netloc bram_aresetn_1 1 0 2 NJ 750 NJ
+preplace netloc bram_element_slice_Dout 1 1 1 NJ 1220
+preplace netloc cfg_data_1 1 0 5 NJ 970 NJ 970 NJ 970 NJ 970 NJ
+preplace netloc concat_element_addr_dout 1 2 1 660 770n
+preplace netloc ddr_clk_1 1 0 3 NJ 50 NJ 50 720
+preplace netloc output_on_1 1 0 4 20J 320 NJ 320 NJ 320 990J
+preplace netloc pdm_1_dout 1 3 1 1010 60n
+preplace netloc pdm_2_dout 1 3 1 1000 200n
+preplace netloc pdm_3_dout 1 3 1 N 410
+preplace netloc pdm_4_dout 1 3 1 1010 430n
+preplace netloc rst_ps7_0_125M_peripheral_aresetn 1 0 5 NJ 470 240 620 680 290 NJ 290 1330J
+preplace netloc sequence_slice_0_dac_value_0 1 2 3 650 300 NJ 300 1340J
+preplace netloc sequence_slice_0_dac_value_1 1 2 3 670 310 NJ 310 NJ
+preplace netloc sequence_slice_0_enable_dac 1 2 4 NJ 500 NJ 500 NJ 500 NJ
+preplace netloc sequence_slice_0_enable_dac_ramp_down 1 2 4 650J 660 1010J 600 NJ 600 1640J
+preplace netloc sequence_slice_0_enable_pdm 1 2 2 660J 670 980
+preplace netloc sequence_slice_0_pdm_value_0 1 2 1 640 70n
+preplace netloc sequence_slice_0_pdm_value_1 1 2 1 660 210n
+preplace netloc sequence_slice_0_pdm_value_2 1 2 1 710 420n
+preplace netloc sequence_slice_0_pdm_value_3 1 2 1 690 480n
+preplace netloc sequence_slice_0_resync_dac 1 2 4 700J 340 980J 230 NJ 230 1650J
+preplace netloc util_vector_logic_7_Res 1 5 1 NJ 670
+preplace netloc util_vector_logic_8_Res 1 4 1 N 680
+preplace netloc xlconcat_0_dout 1 4 1 1340 400n
+preplace netloc xlconcat_1_dout 1 5 1 NJ 300
+preplace netloc xlconstant_0_dout 1 2 1 700J 830n
+preplace netloc xlslice_1_Dout 1 0 6 20 980 NJ 980 NJ 980 NJ 980 1310J 1070 1640
+preplace netloc zero_constant1_dout 1 1 1 240J 1120n
+preplace netloc zero_constant_dout 1 1 1 240J 1240n
+preplace netloc axi_bram_ctrl_0_BRAM_PORTA 1 2 1 N 730
+preplace netloc seq_bram_1 1 0 2 NJ 710 NJ
+levelinfo -pg 1 0 130 450 850 1160 1490 1670
+pagesize -pg 1 -db -bbox -sgen -180 -10 1860 1500
+"
+}
+0

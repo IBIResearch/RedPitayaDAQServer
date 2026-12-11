@@ -1,0 +1,27 @@
+{
+   "ActiveEmotionalView":"Default View",
+   "Default View_ScaleFactor":"1.0",
+   "Default View_TopLeft":"-326,-105",
+   "ExpandedHierarchyInLayout":"",
+   "guistr":"# # String gsaved with Nlview 7.0r6  2020-01-29 bk=1.5227 VDI=41 GEI=36 GUI=JA:10.0 non-TLS
+#  -string -flagsOSRD
+preplace port port-id_aclk -pg 1 -lvl 0 -x 0 -y 90 -defaultsOSRD
+preplace portBus calib_offset -pg 1 -lvl 0 -x 0 -y 70 -defaultsOSRD
+preplace portBus limit_lower -pg 1 -lvl 0 -x 0 -y 210 -defaultsOSRD
+preplace portBus limit_upper -pg 1 -lvl 0 -x 0 -y 190 -defaultsOSRD
+preplace portBus signal_in -pg 1 -lvl 0 -x 0 -y 50 -defaultsOSRD
+preplace portBus signal_out -pg 1 -lvl 3 -x 580 -y 180 -defaultsOSRD
+preplace inst c_addsub_1 -pg 1 -lvl 1 -x 110 -y 70 -defaultsOSRD
+preplace inst signal_limit_0 -pg 1 -lvl 2 -x 380 -y 180 -defaultsOSRD
+preplace netloc aclk_1 1 0 2 20 150 NJ
+preplace netloc c_addsub_1_S 1 1 1 200 70n
+preplace netloc calib_offset_1 1 0 1 NJ 70
+preplace netloc limit_lower_1 1 0 2 NJ 210 NJ
+preplace netloc limit_upper_1 1 0 2 NJ 190 NJ
+preplace netloc signal_in_1 1 0 1 NJ 50
+preplace netloc signal_limit_0_limited_signal 1 2 1 N 180
+levelinfo -pg 1 0 110 380 580
+pagesize -pg 1 -db -bbox -sgen -160 -10 730 270
+"
+}
+0

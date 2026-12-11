@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<Runs Version="1" Minor="0">
+	<Run Id="system_xbar_1_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_xbar_1_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_blk_mem_gen_0_2_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_blk_mem_gen_0_2_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_axi_bram_ctrl_0_2_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_axi_bram_ctrl_0_2_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="new_waveform_gen_inst_0_dds_compiler_A_channel_1_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_0_dds_compiler_A_channel_1_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="new_waveform_gen_inst_2_dds_compiler_A_channel_1_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_2_dds_compiler_A_channel_1_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="new_waveform_gen_inst_0_dds_compiler_A_channel_1_0_synth_1"/>
+	</Run>
+	<Run Id="system_xbar_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_xbar_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_axi_bram_ctrl_0_1_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_axi_bram_ctrl_0_1_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_blk_mem_gen_0_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_blk_mem_gen_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_blk_mem_gen_0_1_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_blk_mem_gen_0_1_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="system_blk_mem_gen_0_0_synth_1"/>
+	</Run>
+	<Run Id="system_axi_bram_ctrl_0_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_axi_bram_ctrl_0_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="system_axi_bram_ctrl_0_1_synth_1"/>
+	</Run>
+	<Run Id="new_waveform_gen_inst_3_dds_compiler_A_channel_1_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_3_dds_compiler_A_channel_1_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="new_waveform_gen_inst_0_dds_compiler_A_channel_1_0_synth_1"/>
+	</Run>
+	<Run Id="new_waveform_gen_inst_1_dds_compiler_A_channel_1_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_1_dds_compiler_A_channel_1_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="new_waveform_gen_inst_0_dds_compiler_A_channel_1_0_synth_1"/>
+	</Run>
+	<Run Id="new_waveform_gen_inst_5_dds_compiler_A_channel_1_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_5_dds_compiler_A_channel_1_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="new_waveform_gen_inst_0_dds_compiler_A_channel_1_0_synth_1"/>
+	</Run>
+	<Run Id="new_waveform_gen_inst_4_dds_compiler_A_channel_1_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/new_waveform_gen_inst_4_dds_compiler_A_channel_1_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="new_waveform_gen_inst_0_dds_compiler_A_channel_1_0_synth_1"/>
+	</Run>
+	<Run Id="system_auto_ds_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_auto_ds_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_auto_ds_1_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_auto_ds_1_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="system_auto_ds_0_synth_1"/>
+	</Run>
+	<Run Id="system_m01_data_fifo_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_m01_data_fifo_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
+	<Run Id="system_m02_data_fifo_0_synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/system_m02_data_fifo_0_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado" IsOrderedIPRun="true">
+		<Parent Id="system_m01_data_fifo_0_synth_1"/>
+	</Run>
+	<Run Id="synth_1" LaunchDir="C:/Vivado/xc7z010clg400-1/firmware/RedPitayaDAQServer.runs/synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado">
+		<Parent Id="system_xbar_1_synth_1"/>
+		<Parent Id="system_blk_mem_gen_0_2_synth_1"/>
+		<Parent Id="system_axi_bram_ctrl_0_2_synth_1"/>
+		<Parent Id="new_waveform_gen_inst_0_dds_compiler_A_channel_1_0_synth_1"/>
+		<Parent Id="new_waveform_gen_inst_2_dds_compiler_A_channel_1_0_synth_1"/>
+		<Parent Id="system_xbar_0_synth_1"/>
+		<Parent Id="system_axi_bram_ctrl_0_1_synth_1"/>
+		<Parent Id="system_blk_mem_gen_0_0_synth_1"/>
+		<Parent Id="system_blk_mem_gen_0_1_synth_1"/>
+		<Parent Id="system_axi_bram_ctrl_0_0_synth_1"/>
+		<Parent Id="new_waveform_gen_inst_3_dds_compiler_A_channel_1_0_synth_1"/>
+		<Parent Id="new_waveform_gen_inst_1_dds_compiler_A_channel_1_0_synth_1"/>
+		<Parent Id="new_waveform_gen_inst_5_dds_compiler_A_channel_1_0_synth_1"/>
+		<Parent Id="new_waveform_gen_inst_4_dds_compiler_A_channel_1_0_synth_1"/>
+		<Parent Id="system_auto_ds_0_synth_1"/>
+		<Parent Id="system_auto_ds_1_synth_1"/>
+		<Parent Id="system_m01_data_fifo_0_synth_1"/>
+		<Parent Id="system_m02_data_fifo_0_synth_1"/>
+	</Run>
+	<Parameters>
+		<Parameter Name="runs.monitorLSFJobs" Val="true" Type="bool"/>
+		<Parameter Name="runs.enableClusterConf" Val="true" Type="bool"/>
+	</Parameters>
+</Runs>
+

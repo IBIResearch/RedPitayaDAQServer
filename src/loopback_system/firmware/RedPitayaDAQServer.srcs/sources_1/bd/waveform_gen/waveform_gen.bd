@@ -1,0 +1,441 @@
+{
+  "design": {
+    "design_info": {
+      "boundary_crc": "0xD06B0FE0009EB7DB",
+      "device": "xc7z020clg400-1",
+      "gen_directory": "../../../../RedPitayaDAQServer.gen/sources_1/bd/waveform_gen",
+      "name": "waveform_gen",
+      "rev_ctrl_bd_flag": "RevCtrlBdOff",
+      "synth_flow_mode": "Hierarchical",
+      "tool_version": "2021.2",
+      "validated": "true"
+    },
+    "design_tree": {
+      "axis_variable_A_channel_1": "",
+      "dds_compiler_A_channel_1": "",
+      "mult_gen_0": "",
+      "signal_generator_0": "",
+      "util_vector_logic_0": "",
+      "util_vector_logic_1": "",
+      "xlconcat_A_channel_1": ""
+    },
+    "ports": {
+      "aclk": {
+        "type": "clk",
+        "direction": "I",
+        "parameters": {
+          "ASSOCIATED_RESET": {
+            "value": "aresetn"
+          },
+          "CLK_DOMAIN": {
+            "value": "waveform_gen_aclk",
+            "value_src": "default"
+          },
+          "FREQ_HZ": {
+            "value": "125000000"
+          },
+          "FREQ_TOLERANCE_HZ": {
+            "value": "0",
+            "value_src": "default"
+          },
+          "INSERT_VIP": {
+            "value": "0",
+            "value_src": "default"
+          },
+          "PHASE": {
+            "value": "0.0",
+            "value_src": "default"
+          }
+        }
+      },
+      "amplitude": {
+        "type": "data",
+        "direction": "I",
+        "left": "15",
+        "right": "0",
+        "parameters": {
+          "LAYERED_METADATA": {
+            "value": "undef",
+            "value_src": "default"
+          }
+        }
+      },
+      "aresetn": {
+        "type": "rst",
+        "direction": "I",
+        "parameters": {
+          "INSERT_VIP": {
+            "value": "0",
+            "value_src": "default"
+          },
+          "POLARITY": {
+            "value": "ACTIVE_LOW",
+            "value_src": "default"
+          }
+        }
+      },
+      "cfg_data": {
+        "direction": "I",
+        "left": "47",
+        "right": "0"
+      },
+      "freq": {
+        "direction": "I",
+        "left": "47",
+        "right": "0"
+      },
+      "m_axis_data_tvalid_1": {
+        "direction": "O"
+      },
+      "phase": {
+        "direction": "I",
+        "left": "47",
+        "right": "0"
+      },
+      "resync": {
+        "direction": "I",
+        "parameters": {
+          "PortType": {
+            "value": "undef",
+            "value_src": "ip_prop"
+          },
+          "PortType.PROP_SRC": {
+            "value": "false",
+            "value_src": "ip_prop"
+          }
+        }
+      },
+      "wave": {
+        "type": "data",
+        "direction": "O",
+        "left": "15",
+        "right": "0",
+        "parameters": {
+          "LAYERED_METADATA": {
+            "value": "xilinx.com:interface:datatypes:1.0 {DATA {datatype {name {attribs {resolve_type immediate dependency {} format string minimum {} maximum {}} value data} bitwidth {attribs {resolve_type generated dependency bitwidth format long minimum {} maximum {}} value 16} bitoffset {attribs {resolve_type immediate dependency {} format long minimum {} maximum {}} value 0} integer {signed {attribs {resolve_type generated dependency signed format bool minimum {} maximum {}} value TRUE}}}} DATA_WIDTH 16}",
+            "value_src": "ip_prop"
+          }
+        }
+      }
+    },
+    "components": {
+      "axis_variable_A_channel_1": {
+        "vlnv": "pavel-demin:user:axis_variable:1.0",
+        "xci_name": "waveform_gen_axis_variable_A_channel_1_0",
+        "xci_path": "ip\\waveform_gen_axis_variable_A_channel_1_0\\waveform_gen_axis_variable_A_channel_1_0.xci",
+        "inst_hier_path": "axis_variable_A_channel_1",
+        "parameters": {
+          "AXIS_TDATA_WIDTH": {
+            "value": "96"
+          }
+        }
+      },
+      "dds_compiler_A_channel_1": {
+        "vlnv": "xilinx.com:ip:dds_compiler:6.0",
+        "xci_name": "waveform_gen_dds_compiler_A_channel_1_0",
+        "xci_path": "ip\\waveform_gen_dds_compiler_A_channel_1_0\\waveform_gen_dds_compiler_A_channel_1_0.xci",
+        "inst_hier_path": "dds_compiler_A_channel_1",
+        "parameters": {
+          "Amplitude_Mode": {
+            "value": "Unit_Circle"
+          },
+          "DATA_Has_TLAST": {
+            "value": "Not_Required"
+          },
+          "DDS_Clock_Rate": {
+            "value": "125"
+          },
+          "DSP48_Use": {
+            "value": "Maximal"
+          },
+          "Frequency_Resolution": {
+            "value": "4.440893e-7"
+          },
+          "Has_ACLKEN": {
+            "value": "false"
+          },
+          "Has_ARESETn": {
+            "value": "true"
+          },
+          "Has_Phase_Out": {
+            "value": "true"
+          },
+          "Has_TREADY": {
+            "value": "false"
+          },
+          "Latency": {
+            "value": "8"
+          },
+          "Latency_Configuration": {
+            "value": "Auto"
+          },
+          "M_DATA_Has_TUSER": {
+            "value": "Not_Required"
+          },
+          "M_PHASE_Has_TUSER": {
+            "value": "Not_Required"
+          },
+          "Memory_Type": {
+            "value": "Distributed_ROM"
+          },
+          "Noise_Shaping": {
+            "value": "Auto"
+          },
+          "Optimization_Goal": {
+            "value": "Auto"
+          },
+          "Output_Frequency1": {
+            "value": "0"
+          },
+          "Output_Selection": {
+            "value": "Sine"
+          },
+          "Output_Width": {
+            "value": "16"
+          },
+          "PINC1": {
+            "value": "0"
+          },
+          "POFF1": {
+            "value": "0"
+          },
+          "Parameter_Entry": {
+            "value": "System_Parameters"
+          },
+          "PartsPresent": {
+            "value": "Phase_Generator_and_SIN_COS_LUT"
+          },
+          "Phase_Increment": {
+            "value": "Programmable"
+          },
+          "Phase_Offset_Angles1": {
+            "value": "0"
+          },
+          "Phase_Width": {
+            "value": "48"
+          },
+          "Phase_offset": {
+            "value": "Programmable"
+          },
+          "Resync": {
+            "value": "false"
+          },
+          "S_PHASE_Has_TUSER": {
+            "value": "Not_Required"
+          },
+          "Spurious_Free_Dynamic_Range": {
+            "value": "96"
+          }
+        }
+      },
+      "mult_gen_0": {
+        "vlnv": "xilinx.com:ip:mult_gen:12.0",
+        "xci_name": "waveform_gen_mult_gen_0_0",
+        "xci_path": "ip\\waveform_gen_mult_gen_0_0\\waveform_gen_mult_gen_0_0.xci",
+        "inst_hier_path": "mult_gen_0",
+        "parameters": {
+          "Multiplier_Construction": {
+            "value": "Use_Mults"
+          },
+          "OutputWidthHigh": {
+            "value": "30"
+          },
+          "OutputWidthLow": {
+            "value": "15"
+          },
+          "PipeStages": {
+            "value": "3"
+          },
+          "PortAType": {
+            "value": "Unsigned"
+          },
+          "PortAWidth": {
+            "value": "16"
+          },
+          "PortBType": {
+            "value": "Signed"
+          },
+          "PortBWidth": {
+            "value": "16"
+          },
+          "SyncClear": {
+            "value": "false"
+          },
+          "Use_Custom_Output_Width": {
+            "value": "true"
+          }
+        }
+      },
+      "signal_generator_0": {
+        "vlnv": "jbeuke:user:signal_generator:1.0",
+        "xci_name": "waveform_gen_signal_generator_0_0",
+        "xci_path": "ip\\waveform_gen_signal_generator_0_0\\waveform_gen_signal_generator_0_0.xci",
+        "inst_hier_path": "signal_generator_0",
+        "parameters": {
+          "AXIS_TDATA_PHASE_WIDTH": {
+            "value": "48"
+          },
+          "CFG_DATA_WIDTH": {
+            "value": "48"
+          },
+          "DAC_WIDTH": {
+            "value": "15"
+          }
+        }
+      },
+      "util_vector_logic_0": {
+        "vlnv": "xilinx.com:ip:util_vector_logic:2.0",
+        "xci_name": "waveform_gen_util_vector_logic_0_0",
+        "xci_path": "ip\\waveform_gen_util_vector_logic_0_0\\waveform_gen_util_vector_logic_0_0.xci",
+        "inst_hier_path": "util_vector_logic_0",
+        "parameters": {
+          "C_OPERATION": {
+            "value": "not"
+          },
+          "C_SIZE": {
+            "value": "1"
+          }
+        }
+      },
+      "util_vector_logic_1": {
+        "vlnv": "xilinx.com:ip:util_vector_logic:2.0",
+        "xci_name": "waveform_gen_util_vector_logic_1_0",
+        "xci_path": "ip\\waveform_gen_util_vector_logic_1_0\\waveform_gen_util_vector_logic_1_0.xci",
+        "inst_hier_path": "util_vector_logic_1",
+        "parameters": {
+          "C_SIZE": {
+            "value": "1"
+          }
+        }
+      },
+      "xlconcat_A_channel_1": {
+        "vlnv": "xilinx.com:ip:xlconcat:2.1",
+        "xci_name": "waveform_gen_xlconcat_A_channel_1_0",
+        "xci_path": "ip\\waveform_gen_xlconcat_A_channel_1_0\\waveform_gen_xlconcat_A_channel_1_0.xci",
+        "inst_hier_path": "xlconcat_A_channel_1",
+        "parameters": {
+          "IN0_WIDTH": {
+            "value": "48"
+          },
+          "IN1_WIDTH": {
+            "value": "48"
+          },
+          "IN2_WIDTH": {
+            "value": "8"
+          },
+          "NUM_PORTS": {
+            "value": "2"
+          },
+          "dout_width": {
+            "value": "96"
+          }
+        }
+      }
+    },
+    "interface_nets": {
+      "axis_variable_A_channel_1_M_AXIS": {
+        "interface_ports": [
+          "axis_variable_A_channel_1/M_AXIS",
+          "dds_compiler_A_channel_1/S_AXIS_CONFIG"
+        ]
+      },
+      "dds_compiler_A_channel_1_M_AXIS_DATA": {
+        "interface_ports": [
+          "dds_compiler_A_channel_1/M_AXIS_DATA",
+          "signal_generator_0/s_axis"
+        ]
+      },
+      "dds_compiler_A_channel_1_M_AXIS_PHASE": {
+        "interface_ports": [
+          "dds_compiler_A_channel_1/M_AXIS_PHASE",
+          "signal_generator_0/s_axis_phase"
+        ]
+      }
+    },
+    "nets": {
+      "amplitude_A_channel_1_slice1_Dout": {
+        "ports": [
+          "amplitude",
+          "mult_gen_0/A"
+        ]
+      },
+      "aresetn_1": {
+        "ports": [
+          "aresetn",
+          "axis_variable_A_channel_1/aresetn",
+          "signal_generator_0/aresetn",
+          "util_vector_logic_1/Op2"
+        ]
+      },
+      "clk_wiz_0_clk_internal": {
+        "ports": [
+          "aclk",
+          "axis_variable_A_channel_1/aclk",
+          "dds_compiler_A_channel_1/aclk",
+          "mult_gen_0/CLK",
+          "signal_generator_0/clk"
+        ]
+      },
+      "freq_1": {
+        "ports": [
+          "freq",
+          "xlconcat_A_channel_1/In0"
+        ]
+      },
+      "mult_gen_0_P": {
+        "ports": [
+          "mult_gen_0/P",
+          "wave"
+        ]
+      },
+      "phase_1": {
+        "ports": [
+          "phase",
+          "xlconcat_A_channel_1/In1"
+        ]
+      },
+      "phase_A_channel_1_slice1_Dout": {
+        "ports": [
+          "cfg_data",
+          "signal_generator_0/cfg_data"
+        ]
+      },
+      "resync_1": {
+        "ports": [
+          "resync",
+          "util_vector_logic_0/Op1"
+        ]
+      },
+      "signal_generator_0_m_axis_tdata": {
+        "ports": [
+          "signal_generator_0/m_axis_tdata",
+          "mult_gen_0/B"
+        ]
+      },
+      "signal_generator_0_m_axis_tvalid": {
+        "ports": [
+          "signal_generator_0/m_axis_tvalid",
+          "m_axis_data_tvalid_1"
+        ]
+      },
+      "util_vector_logic_0_Res": {
+        "ports": [
+          "util_vector_logic_0/Res",
+          "util_vector_logic_1/Op1"
+        ]
+      },
+      "util_vector_logic_1_Res": {
+        "ports": [
+          "util_vector_logic_1/Res",
+          "dds_compiler_A_channel_1/aresetn"
+        ]
+      },
+      "xlconcat_A_channel_1_dout": {
+        "ports": [
+          "xlconcat_A_channel_1/dout",
+          "axis_variable_A_channel_1/cfg_data"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+	"version": "1.0",
+	"modules": {
+		"signal_calib_inst_1": {
+			"proto_instances": {
+			}
+		}
+	}
+}
