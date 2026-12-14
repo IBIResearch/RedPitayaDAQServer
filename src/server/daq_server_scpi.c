@@ -361,11 +361,6 @@ int main(int argc, char** argv) {
 			clifd = clifdTmp;
 			scpi_context.user_context = &clifd;
 
-			if(!initialized) {
-				init();
-				initialized = true;
-			}
-
 			newdatasocklen = sizeof(newdatasockaddr);
 			newdatasockfd = accept(datasockfd, (struct sockaddr *) &newdatasockaddr, &newdatasocklen);
 			// data and command connection come from the same client; a leftover data connection
@@ -383,7 +378,15 @@ int main(int argc, char** argv) {
 				printf("Error accepting data socket: %s\n", strerror(errno));
 				close(clifdTmp);
 			}
+			// The next connection tries again after a failed initialization (e.g. a broken bitfile)
+			else if (!initialized && init() != 0) {
+				LOG_ERROR("Initialization failed: connection closed\r\n");
+				close(newdatasockfd);
+				newdatasockfd = 0;
+				close(clifdTmp);
+			}
 			else {
+				initialized = true;
 				setKeepAlive(newdatasockfd);
 				createThreads();
 				printf("Created threads\n");
