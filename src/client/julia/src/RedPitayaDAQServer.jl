@@ -180,10 +180,12 @@ end
 # connect with timeout implementation
 function connectTimeout(host, port::Integer, timeout::Number)
   s = TCPSocket()
-  t = Timer(_ -> close(s), timeout)
+  timedOut = false
+  t = Timer(_ -> (timedOut = true; close(s)), timeout)
   try
     Sockets.connect(s, host, port)
   catch e
+    timedOut || error("Could not connect to $(host) on port $(port): $(sprint(showerror, e))")
     error("Could not connect to $(host) on port $(port) 
             since the operations was timed out after $(timeout) seconds!")
   finally
