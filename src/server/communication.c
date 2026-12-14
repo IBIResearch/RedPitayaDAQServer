@@ -455,7 +455,7 @@ void* communicationThread(void* p) {
 		rc = recv(clifd, smbuffer, sizeof (smbuffer), MSG_DONTWAIT);
 
 		if (rc < 0 && (errno == EWOULDBLOCK || errno == EAGAIN)) { /* timeout */
-			SCPI_Input(&scpi_context, NULL, 0);
+			// Nothing to do: SCPI_Input without data would parse an incomplete line
 		}
 		else if (rc < 0) {/* failed, e.g. the keepalive found the client gone */
 			perror("  recv() failed");
