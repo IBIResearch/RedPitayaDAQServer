@@ -44,7 +44,10 @@ true
 """
 function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int64=5026; triggerMode::ClusterTriggerSetup=ALL_INTERNAL)
   # the first RP is the master
-  rps = RedPitaya[ RedPitaya(host, port, dataPort, i==1) for (i,host) in enumerate(hosts) ]
+  rps = RedPitaya[]
+  connectInOrder!(rps, hosts) do i, host
+    RedPitaya(host, port, dataPort, i==1)
+  end
 
   modes = nothing
   if triggerMode == ALL_INTERNAL
@@ -73,6 +76,22 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
   triggerPropagation!(rps[end], false)
 
   return RedPitayaCluster(rps)
+end
+
+# Connect one RedPitaya after the other, the master first: a RedPitaya loads its FPGA image at
+# the first connection, and the master's image drives the clock of the others, whose first
+# register access hangs without that clock. If one fails, those connected so far are
+# disconnected and the error is rethrown.
+function connectInOrder!(connectOne, connected::Vector{RedPitaya}, items)
+  try
+    for (i, item) in enumerate(items)
+      push!(connected, connectOne(i, item))
+    end
+  catch
+    foreach(disconnect, connected)
+    rethrow()
+  end
+  return connected
 end
 
 """
@@ -173,21 +192,31 @@ for op in [:clearSequence!, :sequence!, :stopTransmission, :enableInstantReset, 
   end
 end
 
-for op in [:disconnect, :connect]
-  @eval begin
-    @doc """
-        $($op)(rpc::RedPitayaCluster)
+"""
+    connect(rpc::RedPitayaCluster)
 
-    As with single RedPitaya, but applied to all RedPitayas in a cluster.
-    """
-    function $op(rpc::RedPitayaCluster)
-      @sync for rp in rpc
-        @async $op(rp)
-      end
-    end
-    batchIndices(::typeof($op), rpc::RedPitayaCluster) = collect(1:length(rpc))
+As with single RedPitaya, but applied to all RedPitayas in a cluster, one after the other and
+the master first. If one fails, the RedPitayas connected so far are disconnected again.
+"""
+function connect(rpc::RedPitayaCluster)
+  connectInOrder!(RedPitaya[], rpc) do _, rp
+    connect(rp)
+    rp
   end
+  return nothing
 end
+batchIndices(::typeof(connect), rpc::RedPitayaCluster) = collect(1:length(rpc))
+
+"""
+    disconnect(rpc::RedPitayaCluster)
+
+As with single RedPitaya, but applied to all RedPitayas in a cluster.
+"""
+function disconnect(rpc::RedPitayaCluster)
+  foreach(disconnect, rpc)
+  return nothing
+end
+batchIndices(::typeof(disconnect), rpc::RedPitayaCluster) = collect(1:length(rpc))
 
 """
     masterTrigger(rpc::RedPitayaCluster, val::Bool)
