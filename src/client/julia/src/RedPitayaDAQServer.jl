@@ -395,14 +395,20 @@ function execute!(rp::RedPitaya, batch::ScpiBatch)
     # Send everything first
     cmds = join([scpiCommand(f, args...) for (f, args) in batch.cmds], rp.delim)
     send(rp, cmds)
-    # Then receive
+    # Then receive every reply before parsing any, so a failed parse leaves no reply of this
+    # batch in the socket for the following queries
     Sockets.quickack(rp.socket, true)
-    result = Array{Any}(nothing, length(batch.cmds))
+    replies = Array{Any}(nothing, length(batch.cmds))
     for (i, (f, _)) in enumerate(batch.cmds)
       if !isnothing(scpiReturn(f))
-        ret = receive(rp, getTimeout())
+        replies[i] = receive(rp, getTimeout())
         Sockets.quickack(rp.socket, true) # quickack can be reset after tcp operations
-        result[i] = parseReturn(f, ret)
+      end
+    end
+    result = Array{Any}(nothing, length(batch.cmds))
+    for (i, (f, _)) in enumerate(batch.cmds)
+      if !isnothing(replies[i])
+        result[i] = parseReturn(f, replies[i])
       end
     end
     return result

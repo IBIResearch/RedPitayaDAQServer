@@ -32,6 +32,7 @@
 - Fix `connect(rpc)` on a `RedPitayaCluster` connecting all RedPitayas at once: a secondary RedPitaya could hang when it was initialized before the master, whose FPGA image drives its clock. `connect(rpc)` now connects one after the other, the master first, like the constructor. When a RedPitaya cannot be connected, the constructor and `connect(rpc)` disconnect the RedPitayas connected so far before they throw.
 - Fix every failed connection being reported as a timeout; other errors, such as a refused connection, are now reported as they are.
 - Fix a `KeyError` instead of the error message when the server replies with an error code the client does not know.
+- Fix `execute!` leaving the remaining replies of a batch unread when a reply could not be parsed; the following queries then received those replies instead of their own.
 
 ## 0.11.2
 
