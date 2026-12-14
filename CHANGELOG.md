@@ -24,6 +24,7 @@
 - Fix `readSamples` waiting for the timeout (`getTimeout()`) when reading from a RedPitaya fails, for example because its connection was closed; the error is now thrown at once.
 - Fix `RedPitayaCluster` leaving a master trigger on that an earlier session left on (for example after the client lost its connection during a sequence): the next sequence then started without a trigger edge and its samples were shifted. The constructor now switches such a trigger off with a warning, and it throws if a RedPitaya refuses a mode change instead of only logging the error.
 - Fix the server not noticing a failed load of the FPGA image: it then used the FPGA without an image, which can hang the board. A connection now fails, and the server tries to load the image again at the next connection.
+- Fix a rare jump of 2^32 in the write pointer (`currentWP`, and the server's sample transfer) when its lower 32 bits overflowed while it was read. They overflow every 2^32 samples, at decimation 16 about every 9 minutes.
 
 ## 0.11.2
 

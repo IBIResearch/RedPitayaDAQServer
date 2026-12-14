@@ -631,8 +631,16 @@ uint32_t getWritePointerOverflows() {
 	return getTotalWritePointer() >> ADC_BUFF_NUM_BITS; // Extract upper bits
 }
 
+// The 64-bit counter is read in two 32-bit accesses: read high, low, high and repeat until
+// both high words agree, so a carry into the high word between the reads is not missed.
 uint64_t getTotalWritePointer() {
-	return *adc_sts;
+	volatile uint32_t *words = (volatile uint32_t *) adc_sts;
+	uint32_t hi, lo;
+	do {
+		hi = words[1];
+		lo = words[0];
+	} while (hi != words[1]);
+	return ((uint64_t) hi << 32) | lo;
 }
 
 uint32_t getWritePointerDistance(uint32_t start_pos, uint32_t end_pos) {
