@@ -388,6 +388,10 @@ int main(int argc, char** argv) {
 			else {
 				initialized = true;
 				setKeepAlive(newdatasockfd);
+				// Binary uploads are read blocking; a client that sends fewer bytes than announced
+				// must not block the communication thread
+				struct timeval rcvTimeout = { .tv_sec = 5, .tv_usec = 0 };
+				setsockopt(newdatasockfd, SOL_SOCKET, SO_RCVTIMEO, &rcvTimeout, sizeof(rcvTimeout));
 				createThreads();
 				printf("Created threads\n");
 			}

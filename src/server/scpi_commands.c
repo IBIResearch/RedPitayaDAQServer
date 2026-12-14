@@ -25,6 +25,7 @@
 
 #include "../lib/rp-daq-lib.h"
 #include "../server/daq_server_scpi.h"
+#include "logger.h"
 
 scpi_choice_def_t onoff_modes[] = {
 	{"OFF", OFF},
@@ -32,21 +33,32 @@ scpi_choice_def_t onoff_modes[] = {
 	SCPI_CHOICE_LIST_END /* termination of option list */
 };
 
-static int readAll(int fd, void *buf,  size_t len) {
+// Read len bytes of binary data. A closed or failed connection, or a receive timeout on the
+// data socket, ends the session: the bytes that follow could not be matched to a command.
+static bool readAll(int fd, void *buf,  size_t len) {
 	size_t left = len;
-	size_t n = 0;
 	char *ptr = (char*) buf;
 
 	while(left > 0) {
-		n = read(fd, ptr, left);
+		ssize_t n = read(fd, ptr, left);
+		if (n < 0 && errno == EINTR) {
+			continue;
+		}
 		if (n <= 0) {
-			return n;
+			if (n == 0) {
+				LOG_WARN("Data connection closed after %zu of %zu bytes", len - left, len);
+			}
+			else {
+				LOG_WARN("Reading %zu bytes failed after %zu bytes: %s", len, len - left, strerror(errno));
+			}
+			commThreadRunning = false;
+			return false;
 		}
 		ptr += n;
 		left -= n;
 	}
-	
-	return len;
+
+	return true;
 }
 
 static sequenceData_t * configSeq = NULL; 
@@ -409,8 +421,9 @@ static scpi_result_t RP_DAC_SetArbitraryWaveform(scpi_t * context) {
 	int channel = numbers[0];
 
 	float temp[AWG_BUFF_SIZE];
-	int n = readAll(newdatasockfd, temp, AWG_BUFF_SIZE * sizeof(float));
-	if (n < 0) perror("ERROR reading from socket");
+	if (!readAll(newdatasockfd, temp, AWG_BUFF_SIZE * sizeof(float))) {
+		return returnSCPIBool(context, false);
+	}
 	return returnSCPIBool(context, !setArbitraryWaveform(temp, channel));
 }
 
@@ -1112,9 +1125,11 @@ static scpi_result_t RP_DAC_SetValueLUT(scpi_t * context) {
 		printf("Allocating slowDACLUT\n");
 		float * temp  = (float *)calloc(numSlowDACChan, stepsPerRepetition * sizeof(float));
 
-		int n = readAll(newdatasockfd, temp, numSlowDACChan * stepsPerRepetition * sizeof(float));
-		if (n < 0) perror("ERROR reading from socket");
-	
+		if (!readAll(newdatasockfd, temp, numSlowDACChan * stepsPerRepetition * sizeof(float))) {
+			free(temp);
+			return returnSCPIStatus(context, INVALID_VALUE);
+		}
+
 		printf("Setting Arbitray LUT\n");
 		configSeq->LUT = temp;
 		configSeq->numRepetitions = repetitions;
@@ -1139,9 +1154,12 @@ static scpi_result_t RP_DAC_SetEnableLUT(scpi_t * context) {
 		printf("Allocating enableDACLUT\n");
 		configSeq->enableLUT = (bool *)calloc(numSlowDACChan, configSeq->numStepsPerRepetition * sizeof(bool));
 
-		int n = readAll(newdatasockfd, configSeq->enableLUT, numSlowDACChan * configSeq->numStepsPerRepetition * sizeof(bool));
+		if (!readAll(newdatasockfd, configSeq->enableLUT, numSlowDACChan * configSeq->numStepsPerRepetition * sizeof(bool))) {
+			free(configSeq->enableLUT);
+			configSeq->enableLUT = NULL;
+			return returnSCPIStatus(context, INVALID_VALUE);
+		}
 		seqState = CONFIG;
-		if (n < 0) perror("ERROR reading from socket");
 		return returnSCPIStatus(context, SUCCESS);
 	}
 	else {
@@ -1163,9 +1181,12 @@ static scpi_result_t RP_DAC_SetResyncLUT(scpi_t * context) {
 		printf("Allocating ressyncLUT\n");
 		configSeq->resyncLUT = (bool *)calloc(numChan, configSeq->numStepsPerRepetition * sizeof(bool));
 
-		int n = readAll(newdatasockfd, configSeq->resyncLUT, numChan * configSeq->numStepsPerRepetition * sizeof(bool));
+		if (!readAll(newdatasockfd, configSeq->resyncLUT, numChan * configSeq->numStepsPerRepetition * sizeof(bool))) {
+			free(configSeq->resyncLUT);
+			configSeq->resyncLUT = NULL;
+			return returnSCPIStatus(context, INVALID_VALUE);
+		}
 		seqState = CONFIG;
-		if (n < 0) perror("ERROR reading from socket");
 		return returnSCPIStatus(context, SUCCESS);
 	}
 	else {
@@ -1196,9 +1217,11 @@ static scpi_result_t RP_DAC_SetUpLUT(scpi_t * context) {
 		printf("Allocating RampUp LUT\n");
 		float * temp  = (float *)calloc(numSlowDACChan, stepsPerRepetition * sizeof(float));
 
-		int n = readAll(newdatasockfd, temp, numSlowDACChan * stepsPerRepetition * sizeof(float));
-		if (n < 0) perror("ERROR reading from socket");
-	
+		if (!readAll(newdatasockfd, temp, numSlowDACChan * stepsPerRepetition * sizeof(float))) {
+			free(temp);
+			return returnSCPIStatus(context, INVALID_VALUE);
+		}
+
 		printf("Setting RampUp LUT\n");
 		rampingData_t * ramp = allocRamping();
 		ramp->LUT = temp;
@@ -1234,9 +1257,11 @@ static scpi_result_t RP_DAC_SetDownLUT(scpi_t * context) {
 		printf("Allocating RampDown LUT\n");
 		float * temp  = (float *)calloc(numSlowDACChan, stepsPerRepetition * sizeof(float));
 
-		int n = readAll(newdatasockfd, temp, numSlowDACChan * stepsPerRepetition * sizeof(float));
-		if (n < 0) perror("ERROR reading from socket");
-	
+		if (!readAll(newdatasockfd, temp, numSlowDACChan * stepsPerRepetition * sizeof(float))) {
+			free(temp);
+			return returnSCPIStatus(context, INVALID_VALUE);
+		}
+
 		printf("Setting RampDown LUT\n");
 		rampingData_t * ramp = allocRamping();
 		ramp->LUT = temp;
