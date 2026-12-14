@@ -48,11 +48,12 @@ slowDACClockDivider(rp::RedPitaya) = query(rp, scpiCommand(slowDACClockDivider),
 scpiCommand(::typeof(slowDACClockDivider)) = "RP:PDM:ClockDivider?"
 scpiReturn(::typeof(slowDACClockDivider)) = Int32
 
-export slowDAC!
+export slowADC
 """
 slowADC(rp::RedPitaya, channel::Int64)
 
-Get the value of the XADC channel `channel`.
+Get the voltage of the slow analog input `channel` (0 to 3, AI0 to AI3 on the extension
+connector E2).
 
 # Example
 ```julia
@@ -60,7 +61,10 @@ julia> slowADC(rp, 1)
 0.0
 ```
 """
-slowADC(rp::RedPitaya, channel) = query(rp, scpiCommand(slowADC, channel), scpiReturn(slowADC))
+function slowADC(rp::RedPitaya, channel)
+  0 <= channel <= 3 || throw(ArgumentError("slow ADC channel must be 0 to 3, got $channel"))
+  return query(rp, scpiCommand(slowADC, channel), scpiReturn(slowADC))
+end
 scpiCommand(::typeof(slowADC), channel::Int64) = string("RP:XADC:CHannel", channel, "?")
 scpiReturn(::typeof(slowADC)) = Float64
 

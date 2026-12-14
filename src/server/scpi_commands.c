@@ -647,6 +647,9 @@ static scpi_result_t RP_XADC_GetXADCValueVolt(scpi_t * context) {
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
 	int channel = numbers[0];
+	if (channel < 0 || channel > 3) {
+		return returnSCPIStatus(context, INVALID_CHANNEL);
+	}
 
 	double val = getXADCValueVolt(channel);
 
@@ -1950,7 +1953,7 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:ADC:DATa:SToP?", .callback = RP_ADC_StopData,},
 	{.pattern = "RP:ADC:BUFfer:Size?", .callback = RP_ADC_GetBufferSize,},
 	//{.pattern = "RP:ADC:Slow:FRAmes:DATa", .callback = RP_ADC_Slow_GetFrames,},
-	//{.pattern = "RP:XADC:CHannel#?", .callback = RP_XADC_GetXADCValueVolt,},
+	{.pattern = "RP:XADC:CHannel#?", .callback = RP_XADC_GetXADCValueVolt,},
 	{.pattern = "RP:DIO:Pin#:SideN:Dir", .callback = RP_DIO_SetDIODirectionN,},
 	{.pattern = "RP:DIO:Pin#:SideP:Dir", .callback = RP_DIO_SetDIODirectionP,},
 	{.pattern = "RP:DIO:Pin#:SideN:Dir?", .callback = RP_DIO_GetDIODirectionN,},
