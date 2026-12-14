@@ -157,7 +157,7 @@ function parseErrorCodes(reply, cmd=nothing)
   res = parse(Int, reply)
     if res <= 0
       if res < 0
-        @error ERROR_CODES[res] cmd=cmd
+        @error get(ERROR_CODES, res, "Unknown error code $res") cmd=cmd
       end
       return false
     else
