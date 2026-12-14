@@ -320,10 +320,6 @@ int main(int argc, char** argv) {
 			setsockopt(clifdTmp, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
 			setKeepAlive(clifdTmp);
 
-			// The previous connection's threads end before anything of the new one is set up,
-			// also when they are still cleaning up after their client closed the connection.
-			joinThreads();
-
 			// A client connects to the command port, then to the data port. Wait for the data
 			// connection only a short time: a bare probe of the command port (or a client that
 			// gave up) must not pair the next client's data connection with this one.
@@ -358,43 +354,47 @@ int main(int argc, char** argv) {
 				continue;
 			}
 
-			clifd = clifdTmp;
-			scpi_context.user_context = &clifd;
-
 			newdatasocklen = sizeof(newdatasockaddr);
-			newdatasockfd = accept(datasockfd, (struct sockaddr *) &newdatasockaddr, &newdatasocklen);
+			int datafdTmp = accept(datasockfd, (struct sockaddr *) &newdatasockaddr, &newdatasocklen);
+			if (datafdTmp < 0) {
+				LOG_WARN("Error accepting data socket: %s\r\n", strerror(errno));
+				close(clifdTmp);
+				continue;
+			}
 			// data and command connection come from the same client; a leftover data connection
 			// of another host is dropped
-			if (newdatasockfd >= 0 && newdatasockaddr.sin_addr.s_addr != cliaddr.sin_addr.s_addr) {
+			if (newdatasockaddr.sin_addr.s_addr != cliaddr.sin_addr.s_addr) {
 				LOG_INFO("Data connection from %s does not match the command connection: dropped\r\n",
 				         inet_ntoa(newdatasockaddr.sin_addr));
-				close(newdatasockfd);
-				newdatasockfd = 0;
+				close(datafdTmp);
 				close(clifdTmp);
 				continue;
 			}
 
-			if (newdatasockfd < 0) {
-				printf("Error accepting data socket: %s\n", strerror(errno));
-				close(clifdTmp);
-			}
+			// Only a complete connection pair ends the running session. Its threads end before
+			// anything of the new one is set up, also when they are still cleaning up after their
+			// client closed the connection.
+			joinThreads();
+
 			// The next connection tries again after a failed initialization (e.g. a broken bitfile)
-			else if (!initialized && init() != 0) {
+			if (!initialized && init() != 0) {
 				LOG_ERROR("Initialization failed: connection closed\r\n");
-				close(newdatasockfd);
-				newdatasockfd = 0;
+				close(datafdTmp);
 				close(clifdTmp);
+				continue;
 			}
-			else {
-				initialized = true;
-				setKeepAlive(newdatasockfd);
-				// Binary uploads are read blocking; a client that sends fewer bytes than announced
-				// must not block the communication thread
-				struct timeval rcvTimeout = { .tv_sec = 5, .tv_usec = 0 };
-				setsockopt(newdatasockfd, SOL_SOCKET, SO_RCVTIMEO, &rcvTimeout, sizeof(rcvTimeout));
-				createThreads();
-				printf("Created threads\n");
-			}
+			initialized = true;
+
+			clifd = clifdTmp;
+			scpi_context.user_context = &clifd;
+			newdatasockfd = datafdTmp;
+			setKeepAlive(newdatasockfd);
+			// Binary uploads are read blocking; a client that sends fewer bytes than announced
+			// must not block the communication thread
+			struct timeval rcvTimeout = { .tv_sec = 5, .tv_usec = 0 };
+			setsockopt(newdatasockfd, SOL_SOCKET, SO_RCVTIMEO, &rcvTimeout, sizeof(rcvTimeout));
+			createThreads();
+			printf("Created threads\n");
 		}
 		
 	}

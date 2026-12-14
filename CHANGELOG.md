@@ -27,6 +27,7 @@
 - Fix a rare jump of 2^32 in the write pointer (`currentWP`, and the server's sample transfer) when its lower 32 bits overflowed while it was read. They overflow every 2^32 samples, at decimation 16 about every 9 minutes.
 - Fix the server executing a command in two halves when it arrived in two network packets more than 10 ms apart; it now waits for the end of the line.
 - Fix the server using incomplete data of an arbitrary waveform or sequence upload when the data connection failed or closed during the upload. The server now rejects the upload and ends the session; it also does so when the announced data does not arrive within 5 s, instead of waiting without limit.
+- Fix a connection attempt that does not complete ending a running session, for example a bare probe of port 5025 or a client that gives up while connecting. A new client now takes over only once both its connections are accepted.
 
 ## 0.11.2
 
