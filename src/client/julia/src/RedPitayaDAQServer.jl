@@ -214,13 +214,13 @@ function connect(rp::RedPitaya)
   end
 end
 
+# Closes without taking rp.lock: a task that holds it while it waits for a reply is woken by
+# the closed socket.
 function disconnect(rp::RedPitaya)
   if rp.isConnected && !rp.destroyed
-    @async lock(rp.lock) do
-      close(rp.socket)
-      close(rp.dataSocket)
-      rp.isConnected = false
-    end
+    rp.isConnected = false
+    close(rp.socket)
+    close(rp.dataSocket)
   end
   return nothing
 end
@@ -478,7 +478,8 @@ function RedPitaya(host::String, port::Int64=5025, dataPort::Int64=5026, isMaste
 
   connect(rp)
 
-  finalizer(d -> destroy(d), rp)
+  # Closing a socket waits for libuv, and a finalizer must not switch tasks
+  finalizer(d -> @async(destroy(d)), rp)
   return rp
 end
 
