@@ -47,6 +47,9 @@ mutable struct RedPitaya
   destroyed::Bool
   calib::Array{Float32}
   awgs::Matrix{Float32}
+  # Held for every command/reply exchange, so concurrent tasks do not read each
+  # other's replies.
+  lock::ReentrantLock
 end
 
 # Iterable Interface
@@ -122,9 +125,11 @@ Waits for `timeout` seconds and checks every `timeout/N` seconds.
 See also [`receive`](@ref).
 """
 function query(rp::RedPitaya, cmd::String, timeout::Number=getTimeout())
-  send(rp, cmd)
-  Sockets.quickack(rp.socket, true)
-  receive(rp, timeout)
+  lock(rp.lock) do
+    send(rp, cmd)
+    Sockets.quickack(rp.socket, true)
+    receive(rp, timeout)
+  end
 end
 
 const ERROR_CODES = Dict(
@@ -152,7 +157,7 @@ function parseErrorCodes(reply, cmd=nothing)
   res = parse(Int, reply)
     if res <= 0
       if res < 0
-        @error ERROR_CODES[res] cmd=cmd
+        @error get(ERROR_CODES, res, "Unknown error code $res") cmd=cmd
       end
       return false
     else
@@ -175,10 +180,12 @@ end
 # connect with timeout implementation
 function connectTimeout(host, port::Integer, timeout::Number)
   s = TCPSocket()
-  t = Timer(_ -> close(s), timeout)
+  timedOut = false
+  t = Timer(_ -> (timedOut = true; close(s)), timeout)
   try
     Sockets.connect(s, host, port)
   catch e
+    timedOut || error("Could not connect to $(host) on port $(port): $(sprint(showerror, e))")
     error("Could not connect to $(host) on port $(port) 
             since the operations was timed out after $(timeout) seconds!")
   finally
@@ -188,8 +195,8 @@ function connectTimeout(host, port::Integer, timeout::Number)
 end
 
 function connect(rp::RedPitaya)
-  if !rp.isConnected
-    begin
+  lock(rp.lock) do
+    if !rp.isConnected
       rp.socket = connectTimeout(rp.host, rp.port, getTimeout())
       rp.dataSocket = connectTimeout(rp.host, rp.dataPort, getTimeout())
       rp.isConnected = true
@@ -209,27 +216,29 @@ function connect(rp::RedPitaya)
   end
 end
 
+# Closes without taking rp.lock: a task that holds it while it waits for a reply is woken by
+# the closed socket.
 function disconnect(rp::RedPitaya)
   if rp.isConnected && !rp.destroyed
-    @async begin
-      close(rp.socket)
-      close(rp.dataSocket)
-      rp.isConnected = false
-    end
+    rp.isConnected = false
+    close(rp.socket)
+    close(rp.dataSocket)
   end
   return nothing
 end
 
 function getLog(rp::RedPitaya, log)
-  command = "RP:LOG?"
-  send(rp, command)
-  chunk_size = 1024
-  size = read(rp.dataSocket, Int64)
-  recv = 0
-  while (recv != size)
-    buff = read(rp.dataSocket, min(chunk_size, size - recv))
-    recv = recv + length(buff)
-    write(log, buff)
+  lock(rp.lock) do
+    command = "RP:LOG?"
+    send(rp, command)
+    chunk_size = 1024
+    size = read(rp.dataSocket, Int64)
+    recv = 0
+    while (recv != size)
+      buff = read(rp.dataSocket, min(chunk_size, size - recv))
+      recv = recv + length(buff)
+      write(log, buff)
+    end
   end
   close(log)
 end
@@ -382,20 +391,28 @@ Executes all commands of the given batch. Returns an array of the results in the
 An element is `nothing` if the command has no return value.
 """
 function execute!(rp::RedPitaya, batch::ScpiBatch)
-  # Send everything first
-  cmds = join([scpiCommand(f, args...) for (f, args) in batch.cmds], rp.delim)
-  send(rp, cmds)
-  # Then receive
-  Sockets.quickack(rp.socket, true)
-  result = Array{Any}(nothing, length(batch.cmds))
-  for (i, (f, _)) in enumerate(batch.cmds)
-    if !isnothing(scpiReturn(f))
-      ret = receive(rp, getTimeout())
-      Sockets.quickack(rp.socket, true) # quickack can be reset after tcp operations
-      result[i] = parseReturn(f, ret)
+  lock(rp.lock) do
+    # Send everything first
+    cmds = join([scpiCommand(f, args...) for (f, args) in batch.cmds], rp.delim)
+    send(rp, cmds)
+    # Then receive every reply before parsing any, so a failed parse leaves no reply of this
+    # batch in the socket for the following queries
+    Sockets.quickack(rp.socket, true)
+    replies = Array{Any}(nothing, length(batch.cmds))
+    for (i, (f, _)) in enumerate(batch.cmds)
+      if !isnothing(scpiReturn(f))
+        replies[i] = receive(rp, getTimeout())
+        Sockets.quickack(rp.socket, true) # quickack can be reset after tcp operations
+      end
     end
+    result = Array{Any}(nothing, length(batch.cmds))
+    for (i, (f, _)) in enumerate(batch.cmds)
+      if !isnothing(replies[i])
+        result[i] = parseReturn(f, replies[i])
+      end
+    end
+    return result
   end
-  return result
 end
 
 """
@@ -465,11 +482,12 @@ julia> decimation(rp)
 """
 function RedPitaya(host::String, port::Int64=5025, dataPort::Int64=5026, isMaster::Bool=true)
 
-  rp = RedPitaya(host, port, dataPort, "\n", TCPSocket(), TCPSocket(), 1, 1, 1, false, isMaster, false, zeros(Float32, 2, 2), zeros(Float32, _awgBufferSize, 2))
+  rp = RedPitaya(host, port, dataPort, "\n", TCPSocket(), TCPSocket(), 1, 1, 1, false, isMaster, false, zeros(Float32, 2, 2), zeros(Float32, _awgBufferSize, 2), ReentrantLock())
 
   connect(rp)
 
-  finalizer(d -> destroy(d), rp)
+  # Closing a socket waits for libuv, and a finalizer must not switch tasks
+  finalizer(d -> @async(destroy(d)), rp)
   return rp
 end
 

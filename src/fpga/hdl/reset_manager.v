@@ -62,7 +62,6 @@ Bit 4-7 => unused
 
 localparam integer ALIVE_SIGNAL_LOW_TIME_CYCLES = 12500000;//(125000000/ALIVE_SIGNAL_LOW_TIME)*1000;
 localparam integer ALIVE_SIGNAL_HIGH_TIME_CYCLES = 1250000;//(125000000/ALIVE_SIGNAL_HIGH_TIME)*1000;
-localparam integer RAMWRITER_DELAY_TIME= 1000000000; //100ms
 
 reg triggerState = 0;
 reg masterTriggerState_pre = 0;
@@ -91,6 +90,7 @@ wire alive_signal_out;
 wire master_trigger_out;
 
 reg stateOutputOn, stateOutputOnNext;
+reg rampingDown = 0;
 
 
 // Buffer Tristate inputs
@@ -136,7 +136,7 @@ IOBUF #(
 .I(reset_ack_out),
 .IO(reset_ack),
 .O(reset_ack_in),
-.T(0'b0) // 3-state enable input, high=input, low=output
+.T(1'b0) // 3-state enable input, high=input, low=output
 );
 
 IOBUF #(
@@ -147,7 +147,7 @@ IOBUF #(
 .I(alive_signal_out),
 .IO(alive_signal),
 .O(alive_signal_in),
-.T(0'b0) // 3-state enable input, high=input, low=output
+.T(1'b0) // 3-state enable input, high=input, low=output
 );
 
 IOBUF #(
@@ -158,14 +158,13 @@ IOBUF #(
 .I(master_trigger_out),
 .IO(master_trigger),
 .O(master_trigger_in),
-.T(0'b0) // 3-state enable input, high=input, low=output
+.T(1'b0) // 3-state enable input, high=input, low=output
 );
 
 // Double-register inputs
 reg trigger_in_int_pre = 0;
 reg trigger_in_int = 0;
 reg sata_trigger_int = 0;
-reg sata_instant_reset_int = 0;
 reg watchdog_in_int_pre = 0;
 reg watchdog_in_int = 0;
 reg instant_reset_in_int_pre = 0;
@@ -225,6 +224,11 @@ begin
     masterTriggerState <= masterTriggerState_pre;
 end
 
+wire instantResetActive = instant_reset_in_int && reset_cfg[3];
+// The generators keep running after an instant reset only to ramp down an output that was
+// running when it arrived, and only while the trigger is on.
+wire rampDownRunning = triggerState && (stateOutputOn || rampingDown);
+
 always @(posedge clk)
 begin
     if (~peripheral_aresetn)
@@ -237,6 +241,7 @@ begin
         bram_aresetn_int <= peripheral_aresetn_int;
         stateOutputOn <= 1;
         stateOutputOnNext <= 1;
+        rampingDown <= 0;
     end
     else
     begin
@@ -254,21 +259,17 @@ begin
         begin
             // ADC
             write_to_ram_aresetn_int <= triggerState;
-            // DAC
-            if ((instant_reset_in_int && reset_cfg[3]) || stateOutputOn == 0)
+            // DAC. An instant reset stops the output: channels with ramping enabled keep
+            // running to ramp down until the trigger goes off, the others stop at once. The
+            // output stays off until the trigger is off and the instant reset is released, so
+            // a trigger that rises during an instant reset does not start it.
+            if (instantResetActive || stateOutputOn == 0)
             begin
-                //fourier_synth_aresetn_int <= 1'b0;
-                fourier_synth_aresetn_1_int = ramping_cfg[0];
-                fourier_synth_aresetn_2_int = ramping_cfg[1];
-                pdm_aresetn_int <= ramping_cfg[0] || ramping_cfg[1];
-                if (triggerState == 1)
-                begin
-                    stateOutputOnNext <= 0;
-                end
-                else // trigger is off, we can enable output again for next round
-                begin
-                    stateOutputOnNext <= 1;
-                end
+                fourier_synth_aresetn_1_int <= ramping_cfg[0] && rampDownRunning;
+                fourier_synth_aresetn_2_int <= ramping_cfg[1] && rampDownRunning;
+                pdm_aresetn_int <= (ramping_cfg[0] || ramping_cfg[1]) && rampDownRunning;
+                rampingDown <= rampDownRunning;
+                stateOutputOnNext <= !triggerState && !instantResetActive;
             end
             else
             begin
@@ -297,7 +298,7 @@ assign keep_alive_aresetn = keep_alive_aresetn_int;
 assign reset_sts[0] = peripheral_aresetn_int;
 assign reset_sts[1] = stateOutputOn;
 assign reset_sts[2] = pdm_aresetn_int;
-assign #(0,RAMWRITER_DELAY_TIME) reset_sts[3] = write_to_ram_aresetn_int;
+assign reset_sts[3] = write_to_ram_aresetn_int;
 assign reset_sts[4] = xadc_aresetn_int;
 assign reset_sts[5] = trigger_in_int;
 assign reset_sts[6] = watchdog_in_int;
@@ -306,8 +307,10 @@ assign reset_sts[8] = triggerState;
 assign reset_sts[15:9] = 7'b0;
 assign reset_sts[16] = ramping_cfg[0];
 assign reset_sts[18:17] = ramp_state_0[1:0];
+assign reset_sts[19] = 1'b0;
 assign reset_sts[20] = ramping_cfg[1];
 assign reset_sts[22:21] = ramp_state_1[1:0];
+assign reset_sts[23] = 1'b0;
 assign reset_sts[31:24] = 8'b0;
 
 assign led[7:0] = reset_sts[7:0];

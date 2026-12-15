@@ -20,12 +20,18 @@ set script_folder [_tcl::get_script_folder]
 ################################################################
 # Check if script is running in correct Vivado version.
 ################################################################
-set scripts_vivado_version 2021.2
+set scripts_vivado_version 2025.1
 set current_vivado_version [version -short]
 
 if { [string first $scripts_vivado_version $current_vivado_version] == -1 } {
    puts ""
-   catch {common::send_gid_msg -ssname BD::TCL -id 2041 -severity "ERROR" "This script was generated using Vivado <$scripts_vivado_version> and is being run in <$current_vivado_version> of Vivado. Please run the script in Vivado <$scripts_vivado_version> then open the design in Vivado <$current_vivado_version>. Upgrade the design by running \"Tools => Report => Report IP Status...\", then run write_bd_tcl to create an updated script."}
+   if { [string compare $scripts_vivado_version $current_vivado_version] > 0 } {
+      catch {common::send_gid_msg -ssname BD::TCL -id 2042 -severity "ERROR" " This script was generated using Vivado <$scripts_vivado_version> and is being run in <$current_vivado_version> of Vivado. Sourcing the script failed since it was created with a future version of Vivado."}
+
+   } else {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2041 -severity "ERROR" "This script was generated using Vivado <$scripts_vivado_version> and is being run in <$current_vivado_version> of Vivado. Please run the script in Vivado <$scripts_vivado_version> then open the design in Vivado <$current_vivado_version>. Upgrade the design by running \"Tools => Report => Report IP Status...\", then run write_bd_tcl to create an updated script."}
+
+   }
 
    return 1
 }
@@ -239,41 +245,41 @@ proc create_root_design { parentCell } {
 
   # Create instance: axis_variable_A_channel_1, and set properties
   set axis_variable_A_channel_1 [ create_bd_cell -type ip -vlnv pavel-demin:user:axis_variable:1.0 axis_variable_A_channel_1 ]
-  set_property -dict [ list \
-   CONFIG.AXIS_TDATA_WIDTH {96} \
- ] $axis_variable_A_channel_1
+  set_property CONFIG.AXIS_TDATA_WIDTH {96} $axis_variable_A_channel_1
+
 
   # Create instance: dds_compiler_A_channel_1, and set properties
   set dds_compiler_A_channel_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:dds_compiler:6.0 dds_compiler_A_channel_1 ]
-  set_property -dict [ list \
-   CONFIG.Amplitude_Mode {Full_Range} \
-   CONFIG.DATA_Has_TLAST {Not_Required} \
-   CONFIG.DDS_Clock_Rate {125} \
-   CONFIG.Frequency_Resolution {4.440893e-7} \
-   CONFIG.Has_ACLKEN {false} \
-   CONFIG.Has_ARESETn {true} \
-   CONFIG.Has_Phase_Out {true} \
-   CONFIG.Has_TREADY {false} \
-   CONFIG.Latency {2} \
-   CONFIG.Latency_Configuration {Auto} \
-   CONFIG.M_DATA_Has_TUSER {Not_Required} \
-   CONFIG.M_PHASE_Has_TUSER {Not_Required} \
-   CONFIG.Noise_Shaping {None} \
-   CONFIG.Output_Frequency1 {0} \
-   CONFIG.Output_Selection {Sine} \
-   CONFIG.Output_Width {3} \
-   CONFIG.PINC1 {0} \
-   CONFIG.POFF1 {0} \
-   CONFIG.Parameter_Entry {Hardware_Parameters} \
-   CONFIG.PartsPresent {Phase_Generator_only} \
-   CONFIG.Phase_Increment {Programmable} \
-   CONFIG.Phase_Offset_Angles1 {0} \
-   CONFIG.Phase_Width {48} \
-   CONFIG.Phase_offset {Programmable} \
-   CONFIG.Resync {false} \
-   CONFIG.S_PHASE_Has_TUSER {Not_Required} \
-   CONFIG.Spurious_Free_Dynamic_Range {88} \
- ] $dds_compiler_A_channel_1
+  set_property -dict [list \
+    CONFIG.Amplitude_Mode {Full_Range} \
+    CONFIG.DATA_Has_TLAST {Not_Required} \
+    CONFIG.DDS_Clock_Rate {125} \
+    CONFIG.Frequency_Resolution {0.4} \
+    CONFIG.Has_ACLKEN {false} \
+    CONFIG.Has_ARESETn {true} \
+    CONFIG.Has_Phase_Out {true} \
+    CONFIG.Has_TREADY {false} \
+    CONFIG.Latency {2} \
+    CONFIG.Latency_Configuration {Auto} \
+    CONFIG.M_DATA_Has_TUSER {Not_Required} \
+    CONFIG.M_PHASE_Has_TUSER {Not_Required} \
+    CONFIG.Noise_Shaping {None} \
+    CONFIG.Output_Frequency1 {0} \
+    CONFIG.Output_Selection {Sine_and_Cosine} \
+    CONFIG.Output_Width {3} \
+    CONFIG.PINC1 {0} \
+    CONFIG.POFF1 {0} \
+    CONFIG.Parameter_Entry {Hardware_Parameters} \
+    CONFIG.PartsPresent {Phase_Generator_only} \
+    CONFIG.Phase_Increment {Programmable} \
+    CONFIG.Phase_Offset_Angles1 {0} \
+    CONFIG.Phase_Width {48} \
+    CONFIG.Phase_offset {Programmable} \
+    CONFIG.Resync {false} \
+    CONFIG.S_PHASE_Has_TUSER {Not_Required} \
+    CONFIG.Spurious_Free_Dynamic_Range {45} \
+  ] $dds_compiler_A_channel_1
+
 
   # Create instance: hbridge_signalgen_0_upgraded_ipi, and set properties
   set block_name hbridge_signalgen
@@ -285,90 +291,112 @@ proc create_root_design { parentCell } {
      catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
      return 1
    }
-    set_property -dict [ list \
-   CONFIG.AXIS_TDATA_PHASE_WIDTH {48} \
-   CONFIG.CFG_DATA_WIDTH {14} \
- ] $hbridge_signalgen_0_upgraded_ipi
+    set_property -dict [list \
+    CONFIG.AXIS_TDATA_PHASE_WIDTH {48} \
+    CONFIG.CFG_DATA_WIDTH {14} \
+  ] $hbridge_signalgen_0_upgraded_ipi
+
 
   # Create instance: util_vector_logic_0, and set properties
   set util_vector_logic_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 util_vector_logic_0 ]
-  set_property -dict [ list \
-   CONFIG.C_OPERATION {not} \
-   CONFIG.C_SIZE {1} \
-   CONFIG.LOGO_FILE {data/sym_notgate.png} \
- ] $util_vector_logic_0
+  set_property -dict [list \
+    CONFIG.C_OPERATION {not} \
+    CONFIG.C_SIZE {1} \
+  ] $util_vector_logic_0
+
 
   # Create instance: util_vector_logic_1, and set properties
   set util_vector_logic_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 util_vector_logic_1 ]
-  set_property -dict [ list \
-   CONFIG.C_SIZE {1} \
- ] $util_vector_logic_1
+  set_property CONFIG.C_SIZE {1} $util_vector_logic_1
+
 
   # Create instance: util_vector_logic_2, and set properties
   set util_vector_logic_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 util_vector_logic_2 ]
-  set_property -dict [ list \
-   CONFIG.C_SIZE {1} \
- ] $util_vector_logic_2
+  set_property CONFIG.C_SIZE {1} $util_vector_logic_2
+
 
   # Create instance: util_vector_logic_3, and set properties
   set util_vector_logic_3 [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 util_vector_logic_3 ]
-  set_property -dict [ list \
-   CONFIG.C_SIZE {1} \
- ] $util_vector_logic_3
+  set_property CONFIG.C_SIZE {1} $util_vector_logic_3
+
 
   # Create instance: util_vector_logic_4, and set properties
   set util_vector_logic_4 [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 util_vector_logic_4 ]
-  set_property -dict [ list \
-   CONFIG.C_SIZE {1} \
- ] $util_vector_logic_4
+  set_property CONFIG.C_SIZE {1} $util_vector_logic_4
+
 
   # Create instance: util_vector_logic_5, and set properties
   set util_vector_logic_5 [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 util_vector_logic_5 ]
-  set_property -dict [ list \
-   CONFIG.C_SIZE {1} \
- ] $util_vector_logic_5
+  set_property CONFIG.C_SIZE {1} $util_vector_logic_5
+
 
   # Create instance: xlconcat_A_channel_1, and set properties
   set xlconcat_A_channel_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 xlconcat_A_channel_1 ]
-  set_property -dict [ list \
-   CONFIG.IN0_WIDTH {48} \
-   CONFIG.IN1_WIDTH {48} \
-   CONFIG.IN2_WIDTH {8} \
-   CONFIG.NUM_PORTS {2} \
- ] $xlconcat_A_channel_1
+  set_property -dict [list \
+    CONFIG.IN0_WIDTH {48} \
+    CONFIG.IN1_WIDTH {48} \
+    CONFIG.IN2_WIDTH {8} \
+    CONFIG.NUM_PORTS {2} \
+  ] $xlconcat_A_channel_1
+
 
   # Create instance: xlslice_0, and set properties
   set xlslice_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_0 ]
-  set_property -dict [ list \
-   CONFIG.DIN_FROM {13} \
-   CONFIG.DIN_WIDTH {16} \
-   CONFIG.DOUT_WIDTH {14} \
- ] $xlslice_0
+  set_property -dict [list \
+    CONFIG.DIN_FROM {13} \
+    CONFIG.DIN_WIDTH {16} \
+    CONFIG.DOUT_WIDTH {14} \
+  ] $xlslice_0
+
 
   # Create interface connections
   connect_bd_intf_net -intf_net axis_variable_A_channel_1_M_AXIS [get_bd_intf_pins axis_variable_A_channel_1/M_AXIS] [get_bd_intf_pins dds_compiler_A_channel_1/S_AXIS_CONFIG]
   connect_bd_intf_net -intf_net dds_compiler_A_channel_1_M_AXIS_PHASE [get_bd_intf_pins dds_compiler_A_channel_1/M_AXIS_PHASE] [get_bd_intf_pins hbridge_signalgen_0_upgraded_ipi/s_axis_phase]
 
   # Create port connections
-  connect_bd_net -net aresetn_1 [get_bd_ports aresetn] [get_bd_pins axis_variable_A_channel_1/aresetn] [get_bd_pins hbridge_signalgen_0_upgraded_ipi/aresetn] [get_bd_pins util_vector_logic_1/Op2]
-  connect_bd_net -net clk_wiz_0_clk_internal [get_bd_ports aclk] [get_bd_pins axis_variable_A_channel_1/aclk] [get_bd_pins dds_compiler_A_channel_1/aclk] [get_bd_pins hbridge_signalgen_0_upgraded_ipi/clk]
-  connect_bd_net -net enable_All_1 [get_bd_ports enable_All] [get_bd_pins util_vector_logic_4/Op1] [get_bd_pins util_vector_logic_5/Op1]
-  connect_bd_net -net enable_H1_1 [get_bd_ports enable_H1] [get_bd_pins util_vector_logic_2/Op1]
-  connect_bd_net -net enable_H2_1 [get_bd_ports enable_H2] [get_bd_pins util_vector_logic_3/Op1]
-  connect_bd_net -net freq_1 [get_bd_ports freq] [get_bd_pins xlconcat_A_channel_1/In0]
-  connect_bd_net -net hbridge_signalgen_0_upgraded_ipi_H1 [get_bd_pins hbridge_signalgen_0_upgraded_ipi/H1] [get_bd_pins util_vector_logic_2/Op2]
-  connect_bd_net -net hbridge_signalgen_0_upgraded_ipi_H2 [get_bd_pins hbridge_signalgen_0_upgraded_ipi/H2] [get_bd_pins util_vector_logic_3/Op2]
-  connect_bd_net -net phase_1 [get_bd_ports phase] [get_bd_pins xlconcat_A_channel_1/In1]
-  connect_bd_net -net pulswidth_1 [get_bd_ports pulswidth] [get_bd_pins xlslice_0/Din]
-  connect_bd_net -net resync_1 [get_bd_ports resync] [get_bd_pins util_vector_logic_0/Op1]
-  connect_bd_net -net util_vector_logic_0_Res [get_bd_pins util_vector_logic_0/Res] [get_bd_pins util_vector_logic_1/Op1]
-  connect_bd_net -net util_vector_logic_1_Res [get_bd_pins dds_compiler_A_channel_1/aresetn] [get_bd_pins util_vector_logic_1/Res]
-  connect_bd_net -net util_vector_logic_2_Res [get_bd_pins util_vector_logic_2/Res] [get_bd_pins util_vector_logic_4/Op2]
-  connect_bd_net -net util_vector_logic_3_Res [get_bd_pins util_vector_logic_3/Res] [get_bd_pins util_vector_logic_5/Op2]
-  connect_bd_net -net util_vector_logic_4_Res [get_bd_ports H1out] [get_bd_pins util_vector_logic_4/Res]
-  connect_bd_net -net util_vector_logic_5_Res [get_bd_ports H2out] [get_bd_pins util_vector_logic_5/Res]
-  connect_bd_net -net xlconcat_A_channel_1_dout [get_bd_pins axis_variable_A_channel_1/cfg_data] [get_bd_pins xlconcat_A_channel_1/dout]
-  connect_bd_net -net xlslice_0_Dout [get_bd_pins hbridge_signalgen_0_upgraded_ipi/cfg_data] [get_bd_pins xlslice_0/Dout]
+  connect_bd_net -net aresetn_1  [get_bd_ports aresetn] \
+  [get_bd_pins axis_variable_A_channel_1/aresetn] \
+  [get_bd_pins hbridge_signalgen_0_upgraded_ipi/aresetn] \
+  [get_bd_pins util_vector_logic_1/Op2]
+  connect_bd_net -net clk_wiz_0_clk_internal  [get_bd_ports aclk] \
+  [get_bd_pins axis_variable_A_channel_1/aclk] \
+  [get_bd_pins dds_compiler_A_channel_1/aclk] \
+  [get_bd_pins hbridge_signalgen_0_upgraded_ipi/clk]
+  connect_bd_net -net enable_All_1  [get_bd_ports enable_All] \
+  [get_bd_pins util_vector_logic_4/Op1] \
+  [get_bd_pins util_vector_logic_5/Op1]
+  connect_bd_net -net enable_H1_1  [get_bd_ports enable_H1] \
+  [get_bd_pins util_vector_logic_2/Op1]
+  connect_bd_net -net enable_H2_1  [get_bd_ports enable_H2] \
+  [get_bd_pins util_vector_logic_3/Op1]
+  connect_bd_net -net freq_1  [get_bd_ports freq] \
+  [get_bd_pins xlconcat_A_channel_1/In0]
+  connect_bd_net -net hbridge_signalgen_0_upgraded_ipi_H1  [get_bd_pins hbridge_signalgen_0_upgraded_ipi/H1] \
+  [get_bd_pins util_vector_logic_2/Op2]
+  connect_bd_net -net hbridge_signalgen_0_upgraded_ipi_H2  [get_bd_pins hbridge_signalgen_0_upgraded_ipi/H2] \
+  [get_bd_pins util_vector_logic_3/Op2]
+  connect_bd_net -net phase_1  [get_bd_ports phase] \
+  [get_bd_pins xlconcat_A_channel_1/In1]
+  connect_bd_net -net pulswidth_1  [get_bd_ports pulswidth] \
+  [get_bd_pins xlslice_0/Din]
+  connect_bd_net -net resync_1  [get_bd_ports resync] \
+  [get_bd_pins util_vector_logic_0/Op1]
+  connect_bd_net -net util_vector_logic_0_Res  [get_bd_pins util_vector_logic_0/Res] \
+  [get_bd_pins util_vector_logic_1/Op1]
+  connect_bd_net -net util_vector_logic_1_Res  [get_bd_pins util_vector_logic_1/Res] \
+  [get_bd_pins dds_compiler_A_channel_1/aresetn]
+  connect_bd_net -net util_vector_logic_2_Res  [get_bd_pins util_vector_logic_2/Res] \
+  [get_bd_pins util_vector_logic_4/Op2]
+  connect_bd_net -net util_vector_logic_3_Res  [get_bd_pins util_vector_logic_3/Res] \
+  [get_bd_pins util_vector_logic_5/Op2]
+  connect_bd_net -net util_vector_logic_4_Res  [get_bd_pins util_vector_logic_4/Res] \
+  [get_bd_ports H1out]
+  connect_bd_net -net util_vector_logic_5_Res  [get_bd_pins util_vector_logic_5/Res] \
+  [get_bd_ports H2out]
+  connect_bd_net -net xlconcat_A_channel_1_dout  [get_bd_pins xlconcat_A_channel_1/dout] \
+  [get_bd_pins axis_variable_A_channel_1/cfg_data]
+  connect_bd_net -net xlslice_0_Dout  [get_bd_pins xlslice_0/Dout] \
+  [get_bd_pins hbridge_signalgen_0_upgraded_ipi/cfg_data]
 
   # Create address segments
 

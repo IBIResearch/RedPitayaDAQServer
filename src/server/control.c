@@ -32,6 +32,9 @@ static uint64_t currentSequenceBaseStep;
 static uint64_t oldSlowDACStepTotal;
 static int sleepTime = 0;
 static int baseSleep = 20;
+// Upper limit of the sleep time: the loop must react within this time to a stopped trigger
+// and keep its pass interval short for the watchdog.
+static const int maxSleep = 1000;
 
 static sequenceData_t * activeSequence;
 static sequenceInterval_t prevInterval;
@@ -320,7 +323,7 @@ bool prepareSequence() {
 }
 
 static void handleLostSlowDACSteps(uint64_t oldSlowDACStep, uint64_t currentSlowDACStep) {
-	LOG_WARN("WARNING: We lost a slow DAC step! oldSlowDACStep %lld newSlowDACStep %lld size=%lld\n",
+	LOG_RATE_LIMITED(LogLevel_WARN, "We lost a slow DAC step! oldSlowDACStep %lld newSlowDACStep %lld size=%lld",
 			oldSlowDACStep, currentSlowDACStep, currentSlowDACStep - oldSlowDACStep);
 	err.lostSteps = 1;
 	numSlowDACLostSteps += 1;
@@ -392,7 +395,7 @@ void *controlThread(void *ch) {
 
 
 			} else {
-				sleepTime += baseSleep;
+				sleepTime = MIN(sleepTime + baseSleep, maxSleep);
 			}
 
 			//Iterate

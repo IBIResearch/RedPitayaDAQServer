@@ -38,5 +38,21 @@ make_wrapper -files [get_files build/fpga/$part_name/firmware/RedPitayaDAQServer
 add_files -norecurse build/fpga/$part_name/firmware/RedPitayaDAQServer.srcs/sources_1/bd/system/hdl/system_wrapper.v
 update_compile_order -fileset sources_1
 
+# The clocking wizards' own constraints define primary clocks on their inputs.
+# Those inputs are driven from inside the design, so these definitions would
+# replace adc_clk and daisy_clk. src/fpga/constraints/clocks.xdc defines the
+# clocks at the board pins instead.
+generate_target all [get_files system.bd]
+set_property IS_ENABLED false [get_files -all -of_objects [get_files system.bd] {system_clk_wiz_0_0.xdc system_clk_wiz_1_0.xdc}]
+set_property USED_IN_SYNTHESIS false [get_files clk_wiz_impl.xdc]
+
+# The default implementation leaves setup and hold violations on clock
+# crossings and on xc7z010, where the design fills most slices.
+# Explore directives, post-route optimization with hold fixing and the
+# rerouting in post_route.tcl resolve most of them.
+set_property strategy Performance_ExplorePostRoutePhysOpt [get_runs impl_1]
+set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.ARGS.DIRECTIVE ExploreWithAggressiveHoldFix [get_runs impl_1]
+set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.TCL.POST [file normalize src/fpga/post_route.tcl] [get_runs impl_1]
+
 # Enable creation of .bin file
 set_property STEPS.WRITE_BITSTREAM.ARGS.BIN_FILE true [get_runs impl_1]

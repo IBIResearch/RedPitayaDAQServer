@@ -20,12 +20,18 @@ set script_folder [_tcl::get_script_folder]
 ################################################################
 # Check if script is running in correct Vivado version.
 ################################################################
-set scripts_vivado_version 2021.2
+set scripts_vivado_version 2025.1
 set current_vivado_version [version -short]
 
 if { [string first $scripts_vivado_version $current_vivado_version] == -1 } {
    puts ""
-   catch {common::send_gid_msg -ssname BD::TCL -id 2041 -severity "ERROR" "This script was generated using Vivado <$scripts_vivado_version> and is being run in <$current_vivado_version> of Vivado. Please run the script in Vivado <$scripts_vivado_version> then open the design in Vivado <$current_vivado_version>. Upgrade the design by running \"Tools => Report => Report IP Status...\", then run write_bd_tcl to create an updated script."}
+   if { [string compare $scripts_vivado_version $current_vivado_version] > 0 } {
+      catch {common::send_gid_msg -ssname BD::TCL -id 2042 -severity "ERROR" " This script was generated using Vivado <$scripts_vivado_version> and is being run in <$current_vivado_version> of Vivado. Sourcing the script failed since it was created with a future version of Vivado."}
+
+   } else {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2041 -severity "ERROR" "This script was generated using Vivado <$scripts_vivado_version> and is being run in <$current_vivado_version> of Vivado. Please run the script in Vivado <$scripts_vivado_version> then open the design in Vivado <$current_vivado_version>. Upgrade the design by running \"Tools => Report => Report IP Status...\", then run write_bd_tcl to create an updated script."}
+
+   }
 
    return 1
 }
@@ -230,17 +236,18 @@ proc create_root_design { parentCell } {
 
   # Create instance: c_addsub_1, and set properties
   set c_addsub_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:c_addsub:12.0 c_addsub_1 ]
-  set_property -dict [ list \
-   CONFIG.A_Type {Signed} \
-   CONFIG.A_Width {19} \
-   CONFIG.B_Type {Signed} \
-   CONFIG.B_Value {0000000000000000} \
-   CONFIG.B_Width {16} \
-   CONFIG.CE {false} \
-   CONFIG.Implementation {DSP48} \
-   CONFIG.Latency {1} \
-   CONFIG.Out_Width {19} \
- ] $c_addsub_1
+  set_property -dict [list \
+    CONFIG.A_Type {Signed} \
+    CONFIG.A_Width {19} \
+    CONFIG.B_Type {Signed} \
+    CONFIG.B_Value {0000000000000000} \
+    CONFIG.B_Width {16} \
+    CONFIG.CE {false} \
+    CONFIG.Implementation {DSP48} \
+    CONFIG.Latency {1} \
+    CONFIG.Out_Width {19} \
+  ] $c_addsub_1
+
 
   # Create instance: signal_limit_0, and set properties
   set block_name signal_limit
@@ -254,13 +261,21 @@ proc create_root_design { parentCell } {
    }
   
   # Create port connections
-  connect_bd_net -net aclk_1 [get_bd_ports aclk] [get_bd_pins c_addsub_1/CLK] [get_bd_pins signal_limit_0/clk]
-  connect_bd_net -net c_addsub_1_S [get_bd_pins c_addsub_1/S] [get_bd_pins signal_limit_0/signal_in]
-  connect_bd_net -net calib_offset_1 [get_bd_ports calib_offset] [get_bd_pins c_addsub_1/B]
-  connect_bd_net -net limit_lower_1 [get_bd_ports limit_lower] [get_bd_pins signal_limit_0/limit_lower]
-  connect_bd_net -net limit_upper_1 [get_bd_ports limit_upper] [get_bd_pins signal_limit_0/limit_upper]
-  connect_bd_net -net signal_in_1 [get_bd_ports signal_in] [get_bd_pins c_addsub_1/A]
-  connect_bd_net -net signal_limit_0_limited_signal [get_bd_ports signal_out] [get_bd_pins signal_limit_0/limited_signal]
+  connect_bd_net -net aclk_1  [get_bd_ports aclk] \
+  [get_bd_pins c_addsub_1/CLK] \
+  [get_bd_pins signal_limit_0/clk]
+  connect_bd_net -net c_addsub_1_S  [get_bd_pins c_addsub_1/S] \
+  [get_bd_pins signal_limit_0/signal_in]
+  connect_bd_net -net calib_offset_1  [get_bd_ports calib_offset] \
+  [get_bd_pins c_addsub_1/B]
+  connect_bd_net -net limit_lower_1  [get_bd_ports limit_lower] \
+  [get_bd_pins signal_limit_0/limit_lower]
+  connect_bd_net -net limit_upper_1  [get_bd_ports limit_upper] \
+  [get_bd_pins signal_limit_0/limit_upper]
+  connect_bd_net -net signal_in_1  [get_bd_ports signal_in] \
+  [get_bd_pins c_addsub_1/A]
+  connect_bd_net -net signal_limit_0_limited_signal  [get_bd_pins signal_limit_0/limited_signal] \
+  [get_bd_ports signal_out]
 
   # Create address segments
 

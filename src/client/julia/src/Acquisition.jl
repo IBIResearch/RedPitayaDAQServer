@@ -26,16 +26,24 @@ function startPipelinedData(rpu::Union{RedPitayaCluster,RedPitayaClusterView}, r
   end
 end
 
+referenceRP(rp::RedPitaya) = rp
+referenceRP(rpu::Union{RedPitayaCluster, RedPitayaClusterView}) = master(rpu)
+
+# Wait until the write pointer reaches wpStart.
 function readSamplesHeartbeat(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64)
-  heartbeatTimeout = 30.0
-  heartBeatStartTime = time()
-  timeOutCounter = 1
-  while currentWP(rpu) < wpStart
-    # Current WP query as a heartbeat to avoid timeouts with "distant" wpStarts
-    timeDifference = time() - heartBeatStartTime
-    if timeDifference / (heartbeatTimeout*1000.0) >= timeOutCounter
-      @warn "Still waiting for write pointer (currently it is $(currentWP(rpu))). Are you sure there is no error and this loop is running infinitely?"
-      timeOutCounter += 1
+  samplingRate = 125e6 / decimation(referenceRP(rpu))
+  warnInterval = 30.0
+  startTime = time()
+  nextWarning = warnInterval
+  wp = currentWP(rpu)
+  while wp < wpStart
+    # Sleep for the remaining samples, at most 10 ms, so the queries leave the
+    # command connection free for other tasks.
+    sleep(min(0.01, (wpStart - wp) / samplingRate))
+    wp = currentWP(rpu)
+    if time() - startTime >= nextWarning
+      @warn "Still waiting for write pointer $wpStart (currently $wp). Are you sure there is no error and this loop is running infinitely?"
+      nextWarning += warnInterval
     end
   end
 end
@@ -141,17 +149,22 @@ function collectSamples!(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaCluster
   performances = Vector{PerformanceData}(undef, length(rpu))
 
 
+  # A failed read (closed socket, parse error) ends the wait at once instead of after the timeout.
+  failures = Vector{Any}(nothing, length(rpu))
   for (d, rp) in enumerate(rpu)
     @async begin
-      buffer = view(chunkBuffer, 1:(2 * chunk), d)
-      (u, perf) = readSamplesChunk_(rp, Int64(wpRead), buffer)
-      samples = reshape(u, 2, chunk)
-      result[2*d-1, :] = samples[1, :]
-      result[2*d, :] = samples[2, :]
-      performances[d] = perf
-
-      done[d] = true
-      if (all(done))
+      try
+        buffer = view(chunkBuffer, 1:(2 * chunk), d)
+        (u, perf) = readSamplesChunk_(rp, Int64(wpRead), buffer)
+        samples = reshape(u, 2, chunk)
+        result[2*d-1, :] = samples[1, :]
+        result[2*d, :] = samples[2, :]
+        performances[d] = perf
+        done[d] = true
+      catch e
+        failures[d] = (rp.host, CapturedException(e, catch_backtrace()))
+      end
+      if all(done) || failures[d] !== nothing
         notify(iterationDone)
       end
     end
@@ -167,6 +180,11 @@ function collectSamples!(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaCluster
 
   wait(iterationDone)
   close(t)
+  d = findfirst(!isnothing, failures)
+  if d !== nothing
+    host, err = failures[d]
+    error("Reading samples from RP $host failed:\n" * sprint(showerror, err))
+  end
   if timeoutHappened
     @show done
     error("Timeout reached when reading from sockets")
