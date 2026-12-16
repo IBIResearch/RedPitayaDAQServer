@@ -15,7 +15,7 @@ Statistics = "1"
 Sockets = "1"
 LinearAlgebra = "1"
 Test = "1"
-Random = "1"
+Random = "<0.0.1, 1"
 julia = "1.7"
 
 [extras]
