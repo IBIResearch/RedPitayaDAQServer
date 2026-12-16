@@ -59,8 +59,16 @@ Bit 0, 1 => ADC code at its limit, channel A, B
 Bit 2, 3 => input filter output at its limit, channel A, B
 Bit 4, 5 => receive chain output limited to 16 bit, channel A, B
 
-ctrl_cfg (configuration register at 0x40002000), word 8:
-Bit 2 => clear the latched status flags while high
+ctrl_cfg (configuration register at 0x40002000):
+Word 8, bit 2 => clear the latched status flags (saturation, watchdog) while high
+Word 9 => watchdog timeout in clock cycles
+Word 10, bit 0 => watchdog heartbeat: every change feeds the watchdog
+Word 10, bit 1 => the alive signal pauses while the watchdog is not fed
+
+Watchdog (enabled by reset_cfg bit 1): when it is not fed within the timeout
+while the trigger is on, it acts like an instant reset until the trigger goes
+off: channels with ramping enabled ramp down, the others and the PDM outputs
+stop at once.
 */
 
 /*
@@ -262,7 +270,39 @@ begin
     masterTriggerState <= masterTriggerState_pre;
 end
 
-wire instantResetActive = instant_reset_in_int && reset_cfg[3];
+// Watchdog
+wire [31:0] wd_timeout = ctrl_cfg[319:288];
+wire wd_heartbeat = ctrl_cfg[320];
+wire alive_follows_wd = ctrl_cfg[321];
+reg wd_heartbeat_prev = 0;
+reg [31:0] wd_counter = 0;
+reg wd_expired = 0;     // not fed within the timeout
+reg wd_tripped = 0;     // expired while the trigger was on; holds until trigger off
+reg wd_tripped_sts = 0; // latched for the status register
+always @(posedge clk)
+begin
+    wd_heartbeat_prev <= wd_heartbeat;
+    if (!reset_cfg[1] || wd_heartbeat != wd_heartbeat_prev) begin
+        wd_counter <= 0;
+        wd_expired <= 0;
+    end else if (wd_counter >= wd_timeout) begin
+        wd_expired <= 1;
+    end else begin
+        wd_counter <= wd_counter + 1;
+    end
+
+    if (!triggerState)
+        wd_tripped <= 0;
+    else if (wd_expired)
+        wd_tripped <= 1;
+
+    if (clear_sts)
+        wd_tripped_sts <= 0;
+    else if (wd_tripped)
+        wd_tripped_sts <= 1;
+end
+
+wire instantResetActive = (instant_reset_in_int && reset_cfg[3]) || wd_tripped;
 // The generators keep running after an instant reset only to ramp down an output that was
 // running when it arrived, and only while the trigger is on.
 wire rampDownRunning = triggerState && (stateOutputOn || rampingDown);
@@ -343,10 +383,10 @@ assign reset_sts[6] = watchdog_in_int;
 assign reset_sts[7] = instant_reset_in_int;
 assign reset_sts[8] = triggerState;
 assign reset_sts[14:9] = saturation_sts;
-assign reset_sts[15] = 1'b0;
+assign reset_sts[15] = wd_tripped_sts;
 assign reset_sts[16] = ramping_cfg[0];
 assign reset_sts[18:17] = ramp_state_0[1:0];
-assign reset_sts[19] = 1'b0;
+assign reset_sts[19] = wd_expired;
 assign reset_sts[20] = ramping_cfg[1];
 assign reset_sts[22:21] = ramp_state_1[1:0];
 assign reset_sts[23] = 1'b0;
@@ -356,7 +396,7 @@ assign led[7:0] = reset_sts[7:0];
 
 assign reset_ack_out = watchdog_in; // Acknowledge received watchdog signal
 
-assign alive_signal_out = alive_signal_int;
+assign alive_signal_out = alive_signal_int && !(alive_follows_wd && wd_expired);
 assign master_trigger_out = masterTriggerState;
 assign sata_out = triggerState & reset_cfg[2];
 
