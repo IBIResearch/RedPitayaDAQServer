@@ -1788,14 +1788,20 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
 
   # Create instance: axi_interconnect_0, and set properties
   set axi_interconnect_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_interconnect:2.1 axi_interconnect_0 ]
-  set_property CONFIG.NUM_MI {11} $axi_interconnect_0
+  set_property -dict [list \
+    CONFIG.M00_HAS_REGSLICE {1} \
+    CONFIG.NUM_MI {11} \
+  ] $axi_interconnect_0
 
 
   # Create instance: axi_interconnect_1, and set properties
   set axi_interconnect_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_interconnect:2.1 axi_interconnect_1 ]
   set_property -dict [list \
+    CONFIG.ENABLE_ADVANCED_OPTIONS {1} \
+    CONFIG.M00_HAS_REGSLICE {1} \
     CONFIG.NUM_MI {3} \
     CONFIG.STRATEGY {1} \
+    CONFIG.XBAR_DATA_WIDTH {32} \
   ] $axi_interconnect_1
 
 
