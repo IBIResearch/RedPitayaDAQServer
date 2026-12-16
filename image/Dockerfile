@@ -1,12 +1,15 @@
 # syntax=docker/dockerfile:1.7
 #
-# Stages of the SD card image build. Build one stage from the root of a git clone (not a
-# worktree) with
+# Builds the SD card image. Run from the root of a git clone (not a worktree):
 #
-#   docker build -f image/Dockerfile --target <stage> .
+#   docker build -f image/Dockerfile --build-context bitfiles=<folder> --output build/image .
 #
-# The stage source and the stages that use it need --build-context bitfiles=<folder>,
-# a folder with daq_xc7z010clg400-1.bit and daq_xc7z020clg400-1.bit.
+# <folder> holds daq_xc7z010clg400-1.bit and daq_xc7z020clg400-1.bit. The image contains a
+# clone of the commit checked out in the build context (HEAD); uncommitted changes outside
+# image/ are not in it. Docker must run linux/arm/v7 containers (QEMU user emulation;
+# Docker Desktop has it, Docker Engine needs it registered once).
+#
+# Output: the SD card zip and its SHA-256.
 
 # ---------------------------------------------------------------------------------------
 # Versions. Every download is pinned by digest, commit or SHA-256; apt installs from the
@@ -28,6 +31,8 @@ ARG UBOOT_VERSION=2026.10
 ARG UBOOT_SHA256=2f880997fd893bc73f9bb17ae41c1eb6042bcbeda0d4a26b5eefe31db4fd0740
 ARG ALPINE_BRANCH=3.25
 ARG ALPINE_IMAGE=alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+ARG ALPINE_UBOOT_VERSION=3.25.0
+ARG ALPINE_UBOOT_SHA256=7861ab8c2f303486887132803eaa7c763a0e0fe8a130e7993688c9d6bcb6d448
 
 # ---------------------------------------------------------------------------------------
 # x86-64 tools: ARM Linux cross compiler with the kernel and U-Boot build dependencies,
@@ -206,3 +211,48 @@ COPY --from=source /epoch /epoch
 COPY image/rootfs/etc /in/etc
 COPY image/rootfs/build_root.sh /in/
 RUN sh /in/build_root.sh
+
+# ---------------------------------------------------------------------------------------
+# SD card content and zip
+FROM tools AS assemble
+ARG ALPINE_BRANCH
+ARG ALPINE_UBOOT_VERSION
+ARG ALPINE_UBOOT_SHA256
+ADD --checksum=sha256:${ALPINE_UBOOT_SHA256} \
+    https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_BRANCH}/releases/armv7/alpine-uboot-${ALPINE_UBOOT_VERSION}-armv7.tar.gz /dl/alpine-uboot.tar.gz
+COPY --from=fsbl /out/fsbl.elf /work/boot/
+COPY --from=uboot /out/u-boot.bin /work/boot/
+COPY --from=kernel /out /work/kernel
+COPY --from=rootfs /out /work/rootfs
+COPY --from=source /sbom /work/source
+COPY --from=source /epoch /epoch
+COPY image/boot.bif image/uEnv.txt /in/
+WORKDIR /work
+# initramfs of Alpine, without the parts that the modloop and the apkovl provide. All
+# archives get sorted entries and the commit time as file time.
+RUN export SOURCE_DATE_EPOCH=$(cat /epoch) LC_ALL=C \
+ && mkdir initramfs \
+ && tar -xzf /dl/alpine-uboot.tar.gz -O ./boot/initramfs-lts | gunzip | (cd initramfs && cpio -id --quiet) \
+ && rm -rf initramfs/etc/modprobe.d initramfs/lib/firmware initramfs/lib/modules initramfs/var \
+ && find initramfs -exec touch -h -d @$SOURCE_DATE_EPOCH {} + \
+ && (cd initramfs && find . | sort | cpio --quiet --reproducible -o -H newc | gzip -9 -n) > initrd.gz \
+ && mkdir sd \
+ && mkimage -A arm -T ramdisk -C gzip -d initrd.gz sd/uInitrd \
+ && (cd boot && bootgen -arch zynq -image /in/boot.bif -w on -o /work/sd/boot.bin) \
+ && cp kernel/uImage kernel/modloop kernel/devicetree.dtb /in/uEnv.txt sd/ \
+ && cp -r rootfs/cache rootfs/apps sd/ \
+ # An index without file system data (times, inodes); git refreshes it on the board.
+ && for r in sd/apps/RedPitayaDAQServer sd/apps/RedPitayaDAQServer/libs/scpi-parser; do \
+      git -C $r -c safe.directory='*' read-tree HEAD || exit 1; done \
+ && mkdir apkovl \
+ && tar -xzpf rootfs/red-pitaya.apkovl.tar.gz --same-owner -C apkovl \
+ && (cd apkovl && tar -c --sort=name --mtime=@$SOURCE_DATE_EPOCH --numeric-owner --format=gnu $(ls -A)) \
+      | gzip -9 -n > sd/red-pitaya.apkovl.tar.gz \
+ && find sd -exec touch -h -d @$SOURCE_DATE_EPOCH {} + \
+ && name=red-pitaya-alpine-${ALPINE_BRANCH}-armv7-$(cut -c1-7 source/commit) \
+ && mkdir /result \
+ && (cd sd && find . -mindepth 1 -printf '%P\n' | sort | zip -q -X -@ /result/$name.zip) \
+ && (cd /result && sha256sum $name.zip > $name.zip.sha256)
+
+FROM scratch
+COPY --from=assemble /result /
