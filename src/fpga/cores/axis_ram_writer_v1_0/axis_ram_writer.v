@@ -49,41 +49,94 @@ module axis_ram_writer #
 
   localparam integer ADDR_SIZE = clogb2((AXI_DATA_WIDTH/8)-1);
 
-  reg int_awvalid_reg, int_awvalid_next;
-  reg int_wvalid_reg, int_wvalid_next;
+  reg int_awvalid_reg = 1'b0, int_awvalid_next;
+  reg int_wvalid_reg = 1'b0, int_wvalid_next;
   reg [ADDR_WIDTH-1:0] int_addr_reg, int_addr_next;
   reg [ADDR_WIDTH_COUNTER-1:0] int_addr_reg_total, int_addr_next_total;
   reg [AXI_ID_WIDTH-1:0] int_wid_reg, int_wid_next;
 
-  wire int_full_wire, int_almost_empty_wire, int_empty_wire, int_rden_wire;
+  wire int_full_wire, int_empty_wire, int_rden_wire, int_fifo_rden_wire;
   wire int_wlast_wire, int_tready_wire;
   wire [71:0] int_wdata_wire;
 
-  assign int_tready_wire = ~int_full_wire;
+  // Reset (aresetn low) takes effect only between bursts: a burst on the HP
+  // port must end with its 16 beats and wlast. A reset request is stored
+  // until it has been executed, also when aresetn returns high during the
+  // burst. Executing the reset sets the write pointer to 0 and discards the
+  // words of the stopped acquisition from the FIFO by reading them out. The
+  // FIFO is never reset after its initialization, so words of the new
+  // acquisition that arrive while the reset is still pending are kept.
+  //
+  // Every FIFO word carries the number of the acquisition it belongs to in
+  // the parity bits of the FIFO; the number counts the falling edges of
+  // aresetn.
+  localparam integer TAG_WIDTH = 4;
+
+  reg [TAG_WIDTH-1:0] int_tag_reg = {(TAG_WIDTH){1'b0}};
+  reg int_aresetn_reg = 1'b0;
+  reg int_pending_reg = 1'b1;
+  // FIFO36E1 initialization: RST high for 7 cycles, then RDEN and WREN low
+  // for 5 more cycles.
+  reg [3:0] int_init_cnt = 4'd12;
+  // Words in the FIFO. A burst starts only with all its 16 words in the FIFO;
+  // the ALMOSTEMPTY flag can go low with fewer.
+  reg [9:0] int_count_reg = 10'd0;
+
+  wire int_init_wire = |int_init_cnt;
+  wire int_burst_wire = int_awvalid_reg | int_wvalid_reg;
+  wire int_pending_wire = ~aresetn | int_pending_reg;
+  wire int_reset_wire = int_pending_wire & ~int_burst_wire;
+  wire [7:0] int_wtag_wire;
+  wire int_old_wire = ~int_empty_wire & (int_wtag_wire[TAG_WIDTH-1:0] != int_tag_reg);
+
+  assign int_tready_wire = ~int_full_wire & aresetn & ~int_init_wire;
   assign int_wlast_wire = &int_addr_reg[3:0];
   assign int_rden_wire = m_axi_wready & int_wvalid_reg;
+  assign int_fifo_rden_wire = ~int_init_wire & (int_rden_wire | (int_reset_wire & int_old_wire));
+
+  always @(posedge aclk)
+  begin
+    int_aresetn_reg <= aresetn;
+    int_count_reg <= int_count_reg + (int_tready_wire & s_axis_tvalid) - (int_fifo_rden_wire & ~int_empty_wire);
+    if(int_init_wire)
+    begin
+      int_init_cnt <= int_init_cnt - 1'b1;
+    end
+    if(int_aresetn_reg & ~aresetn)
+    begin
+      int_tag_reg <= int_tag_reg + 1'b1;
+    end
+    if(~aresetn | int_init_wire)
+    begin
+      int_pending_reg <= 1'b1;
+    end
+    else if(int_reset_wire & ~int_old_wire)
+    begin
+      int_pending_reg <= 1'b0;
+    end
+  end
 
   FIFO36E1 #(
     .FIRST_WORD_FALL_THROUGH("TRUE"),
-    .ALMOST_EMPTY_OFFSET(13'hf),
     .DATA_WIDTH(72),
     .FIFO_MODE("FIFO36_72")
   ) fifo_0 (
     .FULL(int_full_wire),
-    .ALMOSTEMPTY(int_almost_empty_wire),
     .EMPTY(int_empty_wire),
-    .RST(~aresetn),
+    .RST(int_init_cnt > 4'd5),
     .WRCLK(aclk),
     .WREN(int_tready_wire & s_axis_tvalid),
     .DI({{(72-AXIS_TDATA_WIDTH){1'b0}}, s_axis_tdata}),
+    .DIP({{(8-TAG_WIDTH){1'b0}}, int_tag_reg}),
     .RDCLK(aclk),
-    .RDEN(int_rden_wire),
-    .DO(int_wdata_wire)
+    .RDEN(int_fifo_rden_wire),
+    .DO(int_wdata_wire),
+    .DOP(int_wtag_wire)
   );
 
   always @(posedge aclk)
   begin
-    if(~aresetn && int_almost_empty_wire)
+    if(int_reset_wire)
     begin
       int_awvalid_reg <= 1'b0;
       int_wvalid_reg <= 1'b0;
@@ -110,7 +163,7 @@ module axis_ram_writer #
     int_wid_next = int_wid_reg;
 
 
-     if(~int_almost_empty_wire & ~int_awvalid_reg & ~int_wvalid_reg)
+     if((int_count_reg >= 10'd16) & ~int_awvalid_reg & ~int_wvalid_reg & ~int_pending_wire)
     begin
       int_awvalid_next = 1'b1;
       int_wvalid_next = 1'b1;
@@ -130,7 +183,7 @@ module axis_ram_writer #
     if(m_axi_wready & int_wlast_wire)
     begin
       int_wid_next = int_wid_reg + 1'b1;
-      if(int_almost_empty_wire)
+      if((int_count_reg < 10'd17) | int_pending_wire)
       begin
         int_wvalid_next = 1'b0;
       end
