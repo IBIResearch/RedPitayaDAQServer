@@ -20,7 +20,7 @@ Afterwards you can start Vivado and open the recreated project in `./build/fpga/
 
 After creating the respective bitfile you need to copy it to your Red Pitayas. You can use
 
-`scp ./build/fpga/<xc7z010clg400-1,xc7z020clg400-1>/firmware/RedPitayaDAQServer.runs/impl_1/system_wrapper.bit root@<IP>:/root/RedPitayaDAQServer/bitfiles/daq_<xc7z010clg400-1,xc7z020clg400-1>.bit`
+`scp ./build/fpga/<xc7z010clg400-1,xc7z020clg400-1>/firmware/RedPitayaDAQServer.runs/impl_1/system_wrapper.bit root@<IP>:/root/apps/RedPitayaDAQServer/bitfiles/daq_<xc7z010clg400-1,xc7z020clg400-1>.bit`
 
 for this. Set your IP and FPGA version accordingly. Another option is to build the [SD card image](installation.md#SD-Card-Image) with the new bitfiles and copy it to the SD card.
 
@@ -28,4 +28,4 @@ Since using git with Vivado can be annoying here are some hints how you can make
 
 * If you only changed some stuff in the blockdesign, you just have to export the blockdesign to `./src/fpga/bd/bd.tcl` by using 'File -> Export -> Export Block Design' in Vivado.
 * Changes to the project settings have to be done in `./src/fpga/build.tcl` in order to not lose the ability to recreate your changed project.
-* For your own IP cores, just create a new directory in `./src/fpga/cores` and copy and adapt the `core_config.tcl` of another core. Afterwards re-run `make cores`.
+* For your own IP cores, just create a new directory in `./src/fpga/cores` and copy and adapt the `core_config.tcl` of another core. Afterwards re-run `make daq_cores`.
