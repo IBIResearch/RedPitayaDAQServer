@@ -374,6 +374,7 @@ proc create_root_design { parentCell } {
   [get_bd_pins cos_slice/Din] \
   [get_bd_pins sin_slice/Din]
   connect_bd_net -net dds_compiler_A_channel_1_m_axis_data_tvalid  [get_bd_pins dds_compiler_A_channel_1/m_axis_data_tvalid] \
+  [get_bd_pins component_mult_0/valid] \
   [get_bd_pins signal_generator_0/s_axis_tvalid]
   connect_bd_net -net freq_1  [get_bd_ports freq] \
   [get_bd_pins chirp_pinc_0/pinc0]
