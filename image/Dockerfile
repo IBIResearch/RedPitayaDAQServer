@@ -10,7 +10,8 @@
 
 # ---------------------------------------------------------------------------------------
 # Versions. Every download is pinned by digest, commit or SHA-256; apt installs from the
-# Debian snapshot of the base image's date.
+# Debian snapshot of the base image's date. Alpine packages are the latest of the branch
+# at build time.
 ARG DEBIAN_IMAGE=debian:trixie-20261123-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 ARG DEBIAN_SNAPSHOT=20261123T000000Z
 ARG ARM_GNU_VERSION=13.3.rel1
@@ -25,6 +26,8 @@ ARG LINUX_SHA256=5101aecb9198c8153f6915b5f5186333b8e5f01b7f19ae465f39c14dc3a0a54
 ARG RPN_COMMIT=71c3402a015df6136bdb751e8b1531388b8e4f92
 ARG UBOOT_VERSION=2026.10
 ARG UBOOT_SHA256=2f880997fd893bc73f9bb17ae41c1eb6042bcbeda0d4a26b5eefe31db4fd0740
+ARG ALPINE_BRANCH=3.25
+ARG ALPINE_IMAGE=alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 # ---------------------------------------------------------------------------------------
 # x86-64 tools: ARM Linux cross compiler with the kernel and U-Boot build dependencies,
@@ -192,3 +195,14 @@ RUN export SOURCE_DATE_EPOCH=$(cat /epoch) \
  && jobs=${JOBS:-$(( $(nproc) > 2 ? $(nproc) - 2 : 1 ))} \
  && make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- -j"$jobs" all \
  && mkdir /out && cp u-boot.bin /out/
+
+# ---------------------------------------------------------------------------------------
+# Alpine root file system, built in an emulated armv7 container: package cache, server
+# build, apkovl
+FROM --platform=linux/arm/v7 ${ALPINE_IMAGE} AS rootfs
+ARG ALPINE_BRANCH
+COPY --from=source /out/RedPitayaDAQServer /media/mmcblk0p1/apps/RedPitayaDAQServer
+COPY --from=source /epoch /epoch
+COPY image/rootfs/etc /in/etc
+COPY image/rootfs/build_root.sh /in/
+RUN sh /in/build_root.sh
