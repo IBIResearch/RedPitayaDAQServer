@@ -44,6 +44,7 @@ Return the input filter coefficients of receive `channel` (1 or 2).
 """
 function inputFilter(rp::RedPitaya, channel::Integer)
   1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
+  requireImage(rp, 12)
   reply = query(rp, string("RP:ADC:CH", channel - 1, ":FILTer:COEFficients?"))
   values = parse.(UInt32, split(reply, ","))
   length(values) == 4 || error("RP $(rp.host): unexpected reply \"$reply\"")
@@ -64,6 +65,7 @@ end
 
 function inputFilterBypass(rp::RedPitaya, channel::Integer)
   1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
+  requireImage(rp, 12)
   return occursin("OFF", query(rp, string("RP:ADC:CH", channel - 1, ":FILTer?")))
 end
 

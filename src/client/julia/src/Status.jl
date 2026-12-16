@@ -18,7 +18,7 @@ watchdogMode(rp::RedPitaya) = occursin("ON", query(rp, "RP:WatchDogMode?"))
 Set the watchdog timeout in seconds (default 0.1). Only in configuration mode.
 """
 watchdogTimeout!(rp::RedPitaya, seconds) = query(rp, string("RP:WatchDog:TIMEout ", Float64(seconds)), Bool)
-watchdogTimeout(rp::RedPitaya) = query(rp, "RP:WatchDog:TIMEout?", Float64)
+watchdogTimeout(rp::RedPitaya) = (requireImage(rp, 12); query(rp, "RP:WatchDog:TIMEout?", Float64))
 
 """
     watchdogAlive!(rp::RedPitaya, val::Bool)
@@ -27,7 +27,7 @@ With `true`, the alive signal on DIO4_P pauses while the watchdog is not fed, so
 controller that monitors the alive signal also detects a dead server.
 """
 watchdogAlive!(rp::RedPitaya, val::Bool) = query(rp, string("RP:WatchDog:ALIVE ", val ? "ON" : "OFF"), Bool)
-watchdogAlive(rp::RedPitaya) = occursin("ON", query(rp, "RP:WatchDog:ALIVE?"))
+watchdogAlive(rp::RedPitaya) = (requireImage(rp, 12); occursin("ON", query(rp, "RP:WatchDog:ALIVE?")))
 
 """
     watchdogStatus(rp::RedPitaya)
@@ -36,6 +36,7 @@ Return `(tripped, expired)`: `tripped` is set when the watchdog acted since the 
 [`clearStatusFlags!`](@ref) or start of a sequence, `expired` while it is not fed.
 """
 function watchdogStatus(rp::RedPitaya)
+  requireImage(rp, 12)
   raw = query(rp, "RP:WatchDog:STATus?", Int)
   return (tripped = (raw & 1) == 1, expired = (raw >> 1) & 1 == 1)
 end
@@ -50,8 +51,8 @@ chain limited a value to 16 bit). FPGA image 12 and later.
 """
 function saturated(rp::RedPitaya, channel::Integer)
   1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
+  requireImage(rp, 12)
   raw = query(rp, string("RP:ADC:CH", channel - 1, ":SATurated?"), Int)
-  raw < 0 && error("RP $(rp.host): saturation flags not available")
   return (adc = (raw & 1) == 1, filter = (raw >> 1) & 1 == 1, output = (raw >> 2) & 1 == 1)
 end
 
@@ -92,6 +93,7 @@ boards(rpcv::RedPitayaClusterView) = [rpcv[i] for i in 1:length(rpcv)]
 function checkSaturation(rpu)
   saturationCheck() == :off && return nothing
   for rp in boards(rpu), ch in 1:2
+    imgversion(rp) >= 12 || continue   # older images have no saturation flags
     flags = saturated(rp, ch)
     if flags.adc || flags.filter || flags.output
       msg = "RP $(rp.host), channel $ch saturated since the start of the sequence: $flags"

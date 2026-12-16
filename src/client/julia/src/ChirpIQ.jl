@@ -15,8 +15,10 @@ Resolution about 0.0136 Hz/s, range ±29 MHz/s. The FPGA does not limit the freq
 """
 chirpDAC!(rp::RedPitaya, channel::Integer, component::Integer, rate) =
   query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":CHIRP ", Float64(rate)), Bool)
-chirpDAC(rp::RedPitaya, channel::Integer, component::Integer) =
-  query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":CHIRP?"), Float64)
+function chirpDAC(rp::RedPitaya, channel::Integer, component::Integer)
+  requireImage(rp, 12)
+  return query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":CHIRP?"), Float64)
+end
 chirpDAC!(rpc::RedPitayaCluster, chan::Integer, component::Integer, rate) = chirpDAC!(boardChannel(rpc, chan)..., component, rate)
 chirpDAC(rpc::RedPitayaCluster, chan::Integer, component::Integer) = chirpDAC(boardChannel(rpc, chan)..., component)
 
@@ -44,8 +46,10 @@ together with one register write. Switching keeps the output (amplitude `A` beco
 """
 iqModeDAC!(rp::RedPitaya, channel::Integer, component::Integer, val::Bool) =
   query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":IQMode ", val ? "ON" : "OFF"), Bool)
-iqModeDAC(rp::RedPitaya, channel::Integer, component::Integer) =
-  occursin("ON", query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":IQMode?")))
+function iqModeDAC(rp::RedPitaya, channel::Integer, component::Integer)
+  requireImage(rp, 12)
+  return occursin("ON", query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":IQMode?")))
+end
 iqModeDAC!(rpc::RedPitayaCluster, chan::Integer, component::Integer, val::Bool) = iqModeDAC!(boardChannel(rpc, chan)..., component, val)
 iqModeDAC(rpc::RedPitayaCluster, chan::Integer, component::Integer) = iqModeDAC(boardChannel(rpc, chan)..., component)
 
@@ -59,6 +63,7 @@ with [`phaseDAC!`](@ref). Only in I/Q mode, see [`iqModeDAC!`](@ref).
 iqDAC!(rp::RedPitaya, channel::Integer, component::Integer, i, q) =
   query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":IQ ", Float64(i), ",", Float64(q)), Bool)
 function iqDAC(rp::RedPitaya, channel::Integer, component::Integer)
+  requireImage(rp, 12)
   reply = query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":IQ?"))
   values = parse.(Float64, split(reply, ","))
   length(values) == 2 || error("RP $(rp.host): unexpected reply \"$reply\"")

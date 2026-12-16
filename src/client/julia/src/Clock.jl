@@ -1,3 +1,11 @@
+# Throws if the FPGA image of `rp` is older than `version`; the server answers commands of
+# newer images with error -10, which a getter could take for a value.
+function requireImage(rp::RedPitaya, version::Integer)
+  v = imgversion(rp)
+  v >= version || error("RP $(rp.host): this function needs FPGA image $version or later, the board runs image $v")
+  return nothing
+end
+
 export ClockStatus, clockStatus, clockCounters, resetClock!, clearClockStatus!
 
 """
@@ -34,7 +42,7 @@ end
 
 Return the [`ClockStatus`](@ref) of `rp`. Images without clock guard (version below 12) report 0.
 """
-clockStatus(rp::RedPitaya) = ClockStatus(query(rp, "RP:CLOCK:STATus?", UInt32))
+clockStatus(rp::RedPitaya) = (requireImage(rp, 12); ClockStatus(query(rp, "RP:CLOCK:STATus?", UInt32)))
 
 """
     clockCounters(rp::RedPitaya)
@@ -43,6 +51,7 @@ Return the number of register accesses that timed out and the number that were a
 clock guard because the PL clock was missing, as `(timeouts, blocked)`.
 """
 function clockCounters(rp::RedPitaya)
+  requireImage(rp, 12)
   raw = query(rp, "RP:CLOCK:COUNTers?", UInt32)
   return (timeouts = Int(raw >> 16), blocked = Int(raw & 0xFFFF))
 end

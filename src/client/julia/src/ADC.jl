@@ -450,6 +450,33 @@ function startPipelinedData(rp::RedPitaya, reqWP::Int64, numSamples::Int64, chun
   end
 end
 
-stopTransmission(rp::RedPitaya) = query(rp, scpiCommand(stopTransmission), scpiReturn(stopTransmission))
+"""
+    stopTransmission(rp::RedPitaya)
+
+Stop a running sample transfer. The server stops sending at once, also within a chunk; the
+part of the chunk already sent is read from the data connection and discarded, so the next
+transfer starts with its own data.
+"""
+function stopTransmission(rp::RedPitaya)
+  stopped = query(rp, scpiCommand(stopTransmission), scpiReturn(stopTransmission))
+  stopped && drainDataSocket(rp)
+  return stopped
+end
+
+# Read and discard what arrives on the data connection until it has been quiet for `quiet`
+# seconds; the server sends nothing after a stopped transfer, only bytes already on their way.
+function drainDataSocket(rp::RedPitaya; quiet = 0.1)
+  Base.start_reading(rp.dataSocket)
+  lastData = time()
+  while time() - lastData < quiet
+    sleep(0.02)
+    n = bytesavailable(rp.dataSocket)
+    if n > 0
+      read(rp.dataSocket, n)
+      lastData = time()
+    end
+  end
+  return nothing
+end
 scpiCommand(::typeof(stopTransmission)) = "RP:ADC:DATa:SToP?"
 scpiReturn(::typeof(stopTransmission)) = Bool
