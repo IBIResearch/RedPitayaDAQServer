@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The server compiles with GCC 15 (Alpine 3.25): fixes in `rp-daq-lib.h`.
+- New build of the SD card image in `image/` (Alpine 3.25, Linux 6.18, U-Boot 2026.10): one `docker build` command builds it on Windows, Linux or macOS from pinned sources, and two builds of the same commit give the same zip. The new image has no Wi-Fi support, and each board creates its own `/etc/machine-id`. The build also writes a CycloneDX SBOM that lists every package and version in the image and in the build tools.
+- **Breaking for image builds:** the old image build (`make linux`, `scripts/alpine.sh`, `linux-image/`) is removed; `make` now builds the FPGA images.
+
 ## 0.11.3
 
 This release tries to fix as many different sources of potential hangs or crashes as possible, aiming at improving stability without major FPGA changes.

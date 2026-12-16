@@ -5,8 +5,5 @@ are properly integrated into the framework.
 
 ## Alpine Linux
 
-* The Alpine linux as currently a root folder with only 185.8M free space, which disallows installing more
-applications. To change this one can do
-```
-mount -o remount,size=1G /
-```
+* The root folder is a file system in RAM with a size of 1 GB. Packages installed with `apk add`
+are lost at the next reboot unless the configuration is saved to the SD card with `lbu commit`.

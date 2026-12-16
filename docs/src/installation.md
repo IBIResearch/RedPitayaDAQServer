@@ -1,5 +1,5 @@
 # Installation
-The RedPitayaDAQServer project uses a custom RedPitaya image that was derived from the [red-pitaya-notes](https://github.com/pavel-demin/red-pitaya-notes) project. It consists of an Alpine Linux with some development tools installed, as well as the server and the FPGA images. The Linux image reserves the upper 128 MB of main memory for the FPGA, which is used as a buffer for recording the data from the ADCs. The latest releases of the project can be downloaded [here](https://github.com/tknopp/RedPitayaDAQServer/releases).
+The RedPitayaDAQServer project uses a custom RedPitaya image. It consists of an Alpine Linux with some development tools installed, as well as the server and the FPGA images; its Linux kernel carries the drivers of the [red-pitaya-notes](https://github.com/pavel-demin/red-pitaya-notes) project for loading FPGA images and allocating contiguous memory. The Linux image reserves the upper 128 MB of main memory for the FPGA, which is used as a buffer for recording the data from the ADCs. The latest releases of the project can be downloaded [here](https://github.com/IBIResearch/RedPitayaDAQServer/releases).
 
 To install the project on a RedPitaya, format an SD card in FAT32 and enable the bootable flag. On Linux this can be done with:
 ```
@@ -19,7 +19,7 @@ The client library provided with the project is not an executable program, but i
 
 ## Julia Client
 To use the provided Julia client library you need to install RedPitayaDAQServer Julia package within Julia. To this end 
-download Julia 1.5 or later and go into the package manager mode by intering `]`.
+download Julia 1.7 or later and go into the package manager mode by intering `]`.
 Then with 
 ```
 add RedPitayaDAQServer
@@ -27,8 +27,6 @@ add RedPitayaDAQServer
 the latest release of the Julia client is added. To install a different version, please consult the [Pkg documentation](https://pkgdocs.julialang.org/dev/managing-packages/#Adding-packages). The Julia client and the RedPitaya image should be from the same release to avoid errors due to communication protocol changes.
 
 To try out the Julia examples one can either download them from Github directly, clone the whole repository or use the alternative way of installing Julia packages described [here](installation.md#julia-client-library).
-# Updating
-The Julia client offers function to automatically update the server and FPGA of a RedPitaya. More on this can be found [here](client.md#utility). Note that this process deletes all data in the `RedPitayaDAQServer` folder on the RedPitaya.
 # Network Connection
 The system as provided here should not be made accessible from the internet since it uses a default public password and ssh-key.
 
@@ -84,38 +82,44 @@ This displays the latest log messages of the DHCP service.
 If you need internet at your RedPitaya you need to configure the firewall to allow this using iptables. In this repository there is in the `scripts` directory a script `rp-internet.sh` where you need to change the network adapters to allow traffic going from the internet network adapter to the RedPitaya network adapter.
 # Building Components
 
-## Linux Image and FPGA Images
-If you want to build the Linux image or the FPGA bitfiles yourself, you can install Xilinx Vitis and Vivado (2021.2) in an Ubuntu environment (bare metal or virtual machine). Then run
-
+## SD Card Image
+The SD card image is built by `image/Dockerfile` with a single `docker build` command. It runs on Linux, Windows and macOS and needs only Docker with BuildKit and an internet connection. Docker must be able to run `linux/arm/v7` containers: Docker Desktop can do this out of the box; with Docker Engine on Linux, register QEMU user emulation once, e.g. with
 ```
-sudo apt-get update
-
-sudo apt-get --no-install-recommends install \
-  build-essential bison flex git curl ca-certificates sudo \
-  xvfb fontconfig libxrender1 libxtst6 libxi6 make \
-  bc u-boot-tools device-tree-compiler libncurses5-dev \
-  libssl-dev qemu-user-static binfmt-support zip \
-  squashfs-tools dosfstools parted debootstrap zerofree
+docker run --privileged --rm tonistiigi/binfmt --install arm
 ```
 
-in order to get the essential tools. Afterwards clone the project with
+Docker Engine is open source (Apache 2.0) and free for any use. Docker Desktop requires a paid subscription for commercial use in companies with 250 or more employees or more than USD 10 million annual revenue. Free alternatives are Docker Engine installed in a Linux distribution under WSL2 on Windows, or [Rancher Desktop](https://rancherdesktop.io/), which runs Docker Engine on Windows and macOS.
 
+The build takes the FPGA images as a required input: a folder with `daq_xc7z010clg400-1.bit` and `daq_xc7z020clg400-1.bit`, either built as described [below](#FPGA-Images) or taken from a release. From the root of a git clone of the repository (not a `git worktree`, whose `.git` points outside the build context) run
 ```
-git clone https://github.com/tknopp/RedPitayaDAQServer
-```
-
-Then switch into this directory. You can build the whole project using
-```
-make all
+docker build -f image/Dockerfile --build-context bitfiles=<folder> --output build/image .
 ```
 
-With 
+The image contains a clone of the checked-out commit (`HEAD`) with the server built on the target architecture; uncommitted changes outside `image/` are not included. `build/image` then holds
+* `red-pitaya-alpine-<alpine version>-armv7-<commit>.zip`, the files for the SD card,
+* its SHA-256 checksum in a `.zip.sha256` file,
+* a CycloneDX SBOM (`.cdx.json`) that lists every package and source that went into the image or was used to build it, with versions and checksums.
+
+All file dates in the image are set to the commit time, so building the same commit with the same bitfiles twice gives byte-identical zips.
+
+Every download is pinned by version and checksum in the `ARG` block at the top of `image/Dockerfile`; to update a component, change its version and checksum there. The Alpine packages are the latest of the Alpine branch at build time; the SBOM records the versions that were used. The configuration of the Zynq processing system (`image/hw/sdt`), from which the first-stage boot loader is built, is committed. It only needs to be regenerated with Vivado 2025.1 when the processing system configuration changes:
+```
+vivado -mode batch -nojournal -nolog -source image/hw/export_ps.tcl
+sdtgen image/hw/sdt.tcl
+```
+
+## FPGA Images
+To build the FPGA images yourself, install [Vivado 2025.1](https://www.xilinx.com/support/download/index.html/content/xilinx/en/downloadNav/vivado-design-tools/archive.html) and clone the project with
+
+```
+git clone https://github.com/IBIResearch/RedPitayaDAQServer
+```
+
+Then switch into this directory. With
 ```
 make daq_bitfiles
 ```
-one can build both the 7010 and the 7020 versions of the FPGA image. For different build targets consult the Makefiles.
-
-Note: `make` has to be run as root if you want to build the Linux image, since `chroot` requires `root` privileges.
+one can build both the 7010 and the 7020 versions of the FPGA image into `bitfiles/`. Further options are described in [FPGA Development](fpga.md).
 
 ## Server
 
@@ -130,7 +134,7 @@ After logging into the RedPitaya go to the folder
 ```
 and clone the RedPitayaDAQServer project if it does not exist already:
 ```
-git clone https://github.com/tknopp/RedPitayaDAQServer
+git clone https://github.com/IBIResearch/RedPitayaDAQServer
 ```
 Sometimes you might need to make the file system writable by entering
 ```

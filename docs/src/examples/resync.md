@@ -6,7 +6,7 @@ The example constructs a sequence with no offset and the very last step has the 
 
 ## Julia Client
 
-This and all other examples are located in the ```examples``` [directory](https://github.com/tknopp/RedPitayaDAQServer/tree/master/src/examples/julia)
+This and all other examples are located in the ```examples``` [directory](https://github.com/IBIResearch/RedPitayaDAQServer/tree/master/src/examples/julia)
 
 ````@eval
 # Adapted from https://github.com/JuliaDocs/Documenter.jl/issues/499
