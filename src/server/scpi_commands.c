@@ -1118,6 +1118,26 @@ static scpi_result_t RP_DAC_SetIQ(scpi_t * context) {
 	return returnSCPIStatus(context, SUCCESS);
 }
 
+// Delays in clock cycles (8 ns) for the current decimation and FIR setting; the
+// total is DAC + ADC (the analog delay of the board is not part of it).
+static scpi_result_t RP_GetDelayDAC(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultDouble(context, getDelayDAC());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_GetDelayADC(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultDouble(context, getDelayADC());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_GetDelay(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultDouble(context, getDelayDAC() + getDelayADC());
+	return SCPI_RES_OK;
+}
+
 static scpi_result_t RP_ClearStatusFlags(scpi_t * context) {
 	REQUIRE_IMAGE(12);
 	clearStatusFlags();
@@ -2250,6 +2270,9 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:ADC:CHannel#:FILTer", .callback = RP_ADC_SetInputFilter,},
 	{.pattern = "RP:ADC:CHannel#:FILTer?", .callback = RP_ADC_GetInputFilter,},
 	{.pattern = "RP:STATus:FLAGs:CLEar", .callback = RP_ClearStatusFlags,},
+	{.pattern = "RP:DELay:DAC?", .callback = RP_GetDelayDAC,},
+	{.pattern = "RP:DELay:ADC?", .callback = RP_GetDelayADC,},
+	{.pattern = "RP:DELay?", .callback = RP_GetDelay,},
 	{.pattern = "RP:TRIGger:ALiVe", .callback = RP_SetKeepAliveReset,},
 	{.pattern = "RP:TRIGger:ALiVe?", .callback = RP_GetKeepAliveReset,},
 	{.pattern = "RP:TRIGger:MODe", .callback = RP_DAC_SetTriggerMode,},

@@ -1,4 +1,4 @@
-export SampleChunk, startPipelinedData, readSamples, readFrames, readPeriods, convertSamplesToFrames, convertSamplesToFrames!, convertSamplesToPeriods!
+export SampleChunk, sampleDelay, startPipelinedData, readSamples, readFrames, readPeriods, convertSamplesToFrames, convertSamplesToFrames!, convertSamplesToPeriods!
 """
     SampleChunk
 
@@ -71,7 +71,35 @@ function checkChunkStatus(rpu, chunk::SampleChunk)
   return nothing
 end
 
-correctFilterDelay(rpu::Union{RedPitaya, RedPitayaCluster}, wpStart; kwargs...) = correctFilterDelay(wpStart, decimation(rpu); fir_enabled=firEnabled(rpu), kwargs...)
+"""
+    sampleDelay(rp::RedPitaya)
+
+Return `(shift, residual)` for FPGA images from version 12 on: the recorded samples lag the DAC
+output by `shift` whole samples at the current decimation (digital delays of the DAC and ADC
+paths, from the server); after shifting the start write pointer by `shift`
+([`readSamples`](@ref) does that with `correct_filter_delay=true`), sample `j` shows the DAC
+output from `residual` seconds before its nominal time, `|residual|` at most half a sample.
+A sine of frequency `f` then lags by `2π f residual`; multiply its spectrum by
+`exp(im*2π*f*residual)` to align it. The delays of the DAC and ADC chips, the analog stages and
+the cables are not included.
+"""
+function sampleDelay(rp::RedPitaya)
+  cycles = query(rp, "RP:DELay?", Float64)
+  D = decimation(rp)
+  shift = round(Int, cycles / D)
+  return (shift = shift, residual = (cycles - shift * D) / 125e6)
+end
+sampleDelay(rpc::RedPitayaCluster) = sampleDelay(master(rpc))
+sampleDelay(rpcv::RedPitayaClusterView) = sampleDelay(rpcv.rpc)
+
+function correctFilterDelay(rpu::Union{RedPitaya, RedPitayaCluster}, wpStart; kwargs...)
+  rp = rpu isa RedPitayaCluster ? master(rpu) : rpu
+  if imgversion(rp) >= 12
+    return wpStart + sampleDelay(rp).shift
+  end
+  # Images before 12: group delays of CIC and FIR only
+  return correctFilterDelay(wpStart, decimation(rpu); fir_enabled=firEnabled(rpu), kwargs...)
+end
 correctFilterDelay(rpcv::RedPitayaClusterView, wpStart; kwargs...) = correctFilterDelay(rpcv.rpc, wpStart; kwargs...)
 function correctFilterDelay(wpStart::Int64, dec::Int64; fir_enabled::Bool = true)
   cic_stages = 6

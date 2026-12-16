@@ -861,6 +861,25 @@ uint16_t getDecimation() {
 	}	
 }
 
+// Digital delays of image 12 in clock cycles (8 ns), counted from the clock cycle in
+// which the trigger state of the FPGA rises; the DAC and ADC chips and the analog
+// stages are not included.
+// DAC: the first sample of a sine component (at its phase offset) is at the DAC
+// pins after DAC_DIGITAL_DELAY cycles.
+// ADC: a signal at the ADC pins at cycle t appears at sample (t + delay)/D of the
+// recorded data (write pointer 0 = first sample after the trigger), D the total
+// decimation; the delay holds the group delays of CIC and FIR, the decimation
+// phase of the FIR and the start of the filters. It does not depend on the input
+// filter, whose bypass has the same delay.
+double getDelayDAC() {
+	return DAC_DIGITAL_DELAY;
+}
+
+double getDelayADC() {
+	double D = getDecimation();
+	return getFIREnabled() ? 24.75 * D - 52.5 : 3.0 * D - 52.5;
+}
+
 #define BIT_MASK(__TYPE__, __ONE_COUNT__) \
 	((__TYPE__) (-((__ONE_COUNT__) != 0))) \
 	& (((__TYPE__) -1) >> ((sizeof(__TYPE__) * CHAR_BIT) - (__ONE_COUNT__)))

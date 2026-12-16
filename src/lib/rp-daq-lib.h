@@ -75,6 +75,7 @@
 #define PL_CLOCK_MISSING 2
 
 #define DEFAULT_WATCHDOG_TIMEOUT 0.1 // s
+#define DAC_DIGITAL_DELAY 80.0 // clock cycles, image 12
 
 // Input filter: official LV defaults, KK scaled from 0xD9999A to a maximum gain of 1
 #define INPUT_FILTER_LV_AA 0x7D93
@@ -136,6 +137,8 @@ extern int getIQMode(int, int);
 extern int setIQMode(int, int, int);
 extern int setIQVolt(double, double, int, int);
 extern int getIQVolt(double *, int, int);
+extern double getDelayDAC();
+extern double getDelayADC();
 extern int loadBitstream();
 extern uint32_t getFPGAImageVersion();
 extern uint32_t getServerVersion();
