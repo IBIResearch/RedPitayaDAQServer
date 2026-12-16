@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: GPL-2.0+
+// Linux device tree of the Red Pitaya STEMlab 125-14 (Gen 1, Gen 2), xc7z010 and xc7z020,
+// 512 MB DDR3. The PL has no Linux drivers: the server maps it through /dev/mem.
+/dts-v1/;
+#include "zynq-7000.dtsi"
+
+/ {
+	model = "Red Pitaya STEMlab 125-14";
+	compatible = "redpitaya,stemlab-125-14", "xlnx,zynq-7000";
+
+	aliases {
+		ethernet0 = &gem0;
+		i2c0 = &i2c0;
+		serial0 = &uart0;
+		serial1 = &uart1;
+		spi0 = &spi0;
+		spi1 = &spi1;
+		mmc0 = &sdhci0;
+	};
+
+	// Linux gets 384 MB (U-Boot writes the same size here); the top 128 MB hold the ADC buffer.
+	memory@0 {
+		device_type = "memory";
+		reg = <0x0 0x18000000>;
+	};
+
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		// ADC buffer written by the FPGA (ADC_BUFF_MEM_ADDRESS in src/lib/rp-daq-lib.h)
+		adc_buffer: adc-buffer@18000000 {
+			reg = <0x18000000 0x08000000>;
+			no-map;
+		};
+	};
+
+	chosen {
+		bootargs = "console=ttyPS0,115200 earlyprintk modloop=modloop";
+		stdout-path = "serial0:115200n8";
+	};
+
+	usb_phy0: phy0 {
+		#phy-cells = <0>;
+		compatible = "ulpi-phy";
+		reg = <0xe0002000 0x1000>;
+		view-port = <0x0170>;
+		drv-vbus;
+	};
+
+	pps {
+		compatible = "pps-gpio";
+		gpios = <&gpio0 54 0>;
+		capture-clear;
+	};
+};
+
+&clkc {
+	ps-clk-frequency = <33333333>;
+	fclk-enable = <0x0>;
+};
+
+&gem0 {
+	status = "okay";
+	phy-mode = "rgmii-id";
+	phy-handle = <&ethernet_phy>;
+
+	ethernet_phy: ethernet-phy@1 {
+		reg = <1>;
+	};
+};
+
+&gpio0 {
+	emio-gpio-width = <64>;
+	gpio-mask-high = <0x0>;
+	gpio-mask-low = <0x5600>;
+};
+
+&i2c0 {
+	status = "okay";
+	clock-frequency = <400000>;
+
+	eeprom@50 {
+		compatible = "atmel,24c64";
+		size = <8192>;
+		pagesize = <32>;
+		reg = <0x50>;
+	};
+};
+
+&sdhci0 {
+	status = "okay";
+};
+
+&spi0 {
+	status = "okay";
+	num-cs = <3>;
+};
+
+&spi1 {
+	status = "okay";
+	num-cs = <1>;
+
+	spidev@0 {
+		compatible = "lineartechnology,ltc2488";
+		reg = <0x0>;
+		spi-max-frequency = <10000000>;
+	};
+};
+
+&uart0 {
+	status = "okay";
+};
+
+&uart1 {
+	status = "okay";
+};
+
+&usb0 {
+	status = "okay";
+	dr_mode = "host";
+	usb-phy = <&usb_phy0>;
+	xlnx,phy-reset-gpio = <&gpio0 48 0>;
+};
+
+&adc {
+	xlnx,channels {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		channel@0 {
+			reg = <0>;
+		};
+		channel@1 {
+			reg = <1>;
+		};
+		channel@2 {
+			reg = <2>;
+		};
+		channel@9 {
+			reg = <9>;
+		};
+		channel@10 {
+			reg = <10>;
+		};
+	};
+};

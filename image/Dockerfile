@@ -18,6 +18,11 @@ ARG ARM_GNU_SHA256=95c011cee430e64dd6087c75c800f04b9c49832cc1000127a92a97f9c8d83
 ARG LOPPER_COMMIT=5f1c62dc0226054bc9ea57b75127715765119842
 ARG EMBEDDEDSW_COMMIT=c0aed2eff7a30f307238ec853fa8fbc45dcabdda
 ARG BOOTGEN_COMMIT=7a2efe227896df91e57f7d4bd32a7a60c2b1afde
+ARG LINUX_VERSION=6.18.67
+ARG LINUX_SHA256=5101aecb9198c8153f6915b5f5186333b8e5f01b7f19ae465f39c14dc3a0a54c
+# red-pitaya-notes commit that image/kernel/linux-6.18.patch, cma.c, xilinx_devcfg.c and
+# xilinx_zynq_defconfig come from
+ARG RPN_COMMIT=71c3402a015df6136bdb751e8b1531388b8e4f92
 
 # ---------------------------------------------------------------------------------------
 # x86-64 tools: ARM Linux cross compiler with the kernel and U-Boot build dependencies,
@@ -120,3 +125,42 @@ RUN export SOURCE_DATE_EPOCH=$(cat /epoch) \
  && python3 $P/create_app.py -t zynq_fsbl -d bsp -w app -r .repo.yaml \
  && python3 $P/build_app.py -w app \
  && mkdir /out && cp app/build/zynq_fsbl.elf /out/fsbl.elf
+
+# ---------------------------------------------------------------------------------------
+# Linux kernel.org 6.18 with the red-pitaya-notes patches (/dev/xdevcfg, /dev/cma), the
+# modules as modloop, and the device tree
+FROM tools AS kernel
+ARG LINUX_VERSION
+ARG LINUX_SHA256
+ADD --checksum=sha256:${LINUX_SHA256} \
+    https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${LINUX_VERSION}.tar.xz /dl/linux.tar.xz
+COPY image/kernel /in/kernel
+COPY --from=source /epoch /epoch
+WORKDIR /work
+RUN mkdir linux-6.18 \
+ && tar -xJf /dl/linux.tar.xz --strip-components=1 -C linux-6.18 \
+ && patch -p0 < /in/kernel/linux-6.18.patch \
+ && cp /in/kernel/cma.c /in/kernel/xilinx_devcfg.c linux-6.18/drivers/char/ \
+ && cp /in/kernel/xilinx_zynq_defconfig linux-6.18/arch/arm/configs/
+WORKDIR /work/linux-6.18
+ENV KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=red-pitaya-image
+RUN export SOURCE_DATE_EPOCH=$(cat /epoch) KBUILD_BUILD_TIMESTAMP="@$(cat /epoch)" \
+ && jobs=${JOBS:-$(( $(nproc) > 2 ? $(nproc) - 2 : 1 ))} \
+ && make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- xilinx_zynq_defconfig \
+ # Kconfig would otherwise ask for new options and take their defaults without notice.
+ && test -z "$(make -s ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- listnewconfig)" \
+ && make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- LOADADDR=0x8000 -j"$jobs" uImage modules \
+ && grep -qx 'CONFIG_XILINX_DEVCFG=y' .config \
+ && grep -qx 'CONFIG_DEVMEM=y' .config \
+ && grep -qx '# CONFIG_STRICT_DEVMEM is not set' .config \
+ && krel=$(make -s ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- kernelrelease) \
+ && make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- INSTALL_MOD_PATH=/work/modroot modules_install \
+ && rm -f /work/modroot/lib/modules/$krel/build \
+ && mkdir /out \
+ && cp arch/arm/boot/uImage /out/ \
+ && env -u SOURCE_DATE_EPOCH mksquashfs /work/modroot/lib /out/modloop -b 1048576 -comp xz -Xdict-size 100% -noappend -all-root \
+      -mkfs-time $SOURCE_DATE_EPOCH -all-time $SOURCE_DATE_EPOCH \
+ && cpp -nostdinc -I include -I arch/arm/boot/dts/xilinx -I scripts/dtc/include-prefixes \
+      -undef -D__DTS__ -x assembler-with-cpp /in/kernel/zynq-red-pitaya.dts -o /work/devicetree.pp \
+ && dtc -@ -I dts -O dtb -W no-unit_address_vs_reg -o /out/devicetree.dtb /work/devicetree.pp \
+ && echo "$krel" > /out/kernelrelease
