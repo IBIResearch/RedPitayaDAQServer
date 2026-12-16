@@ -33,5 +33,5 @@ makedocs(
 #    html_prettyurls = false, #!("local" in ARGS),
 )
 
-deploydocs(repo   = "github.com/tknopp/RedPitayaDAQServer.git",
+deploydocs(repo   = "github.com/IBIResearch/RedPitayaDAQServer.git",
            target = "build")

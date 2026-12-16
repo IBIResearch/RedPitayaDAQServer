@@ -87,7 +87,7 @@ extern bool isZynq7020();
 extern bool isZynq7030();
 extern bool isZynq7045();
 extern int init();
-extern void loadBitstream();
+extern int loadBitstream();
 extern uint32_t getFPGAImageVersion();
 extern uint32_t getServerVersion();
 

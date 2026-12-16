@@ -10,6 +10,7 @@
 #include <sys/mman.h>
 #include <sys/types.h>
 #include <sys/ioctl.h>
+#include <sys/wait.h>
 #include <sys/socket.h> /* for socket(), connect(), send(), and recv() */
 #include <arpa/inet.h>  /* for sockaddr_in and inet_addr() */
 #include <time.h>
@@ -101,7 +102,8 @@ uint32_t getServerVersion() {
 }
 
 
-void loadBitstream() {
+// Returns 0 when the image is in the FPGA, -1 when writing it failed.
+int loadBitstream() {
 	if(!access("/tmp/bitstreamLoaded", F_OK )){
 		printf("Bitfile already loaded\n");
 	} else {
@@ -118,12 +120,12 @@ void loadBitstream() {
 		}
 		
 
-		if(catResult <= -1) {
-			printf("Error while writing the image to the FPGA.\n");
+		// system() returns the exit status of the shell
+		if(catResult == -1 || !WIFEXITED(catResult) || WEXITSTATUS(catResult) != 0) {
+			printf("Error while writing the image to the FPGA (status %d).\n", catResult);
+			return -1;
 		}
-		else {
-			printf("Bitstream loaded\n");
-		}
+		printf("Bitstream loaded\n");
 
 		FILE* fp = fopen("/tmp/bitstreamLoaded", "a");
 		int writeResult = fprintf(fp, "loaded \n");
@@ -134,7 +136,7 @@ void loadBitstream() {
 
 		fclose(fp);
 	}
-
+	return 0;
 }
 
 int init() {
@@ -144,8 +146,13 @@ int init() {
 		return 1;
 	}
 
-	// Map memory
+	// Map memory; the image is loaded before any PL register is mapped
 	slcr = mmap(NULL, sysconf(_SC_PAGESIZE), PROT_READ|PROT_WRITE, MAP_SHARED, mmapfd, 0xF8000000);
+	if(loadBitstream() != 0) {
+		munmap((void *) slcr, sysconf(_SC_PAGESIZE));
+		close(mmapfd);
+		return 1;
+	}
 	axi_hp0 = mmap(NULL, sysconf(_SC_PAGESIZE), PROT_READ|PROT_WRITE, MAP_SHARED, mmapfd, 0xF8008000);
 	dac_cfg = mmap(NULL, sysconf(_SC_PAGESIZE), PROT_READ|PROT_WRITE, MAP_SHARED, mmapfd, 0x40000000);
 	adc_sts = mmap(NULL, sysconf(_SC_PAGESIZE), PROT_READ|PROT_WRITE, MAP_SHARED, mmapfd, 0x40001000);
@@ -162,9 +169,6 @@ int init() {
 	awg_1_cfg = mmap(NULL, AWG_BUFF_SIZE*sizeof(uint32_t)/2, PROT_READ|PROT_WRITE, MAP_SHARED, mmapfd, 0x80028000);
 	version_sts  = mmap(NULL, sysconf(_SC_PAGESIZE), PROT_READ|PROT_WRITE, MAP_SHARED, mmapfd, 0x40009000);
 
-
-	
-	loadBitstream();
 	printf("FPGA Image Version %u\n", getFPGAImageVersion());
 	printf("Server Version %u\n", getServerVersion());
 
@@ -546,7 +550,7 @@ int setArbitraryWaveform(float* values, int channel) {
 	}
 	else if (channel == 1) {
 		awg_cfg = awg_1_cfg;
-		calib_scale = calib.dac_ch1_fs;
+		calib_scale = calib.dac_ch2_fs;
 	}
 	else {
 		return INVALID_CHANNEL;
@@ -627,8 +631,16 @@ uint32_t getWritePointerOverflows() {
 	return getTotalWritePointer() >> ADC_BUFF_NUM_BITS; // Extract upper bits
 }
 
+// The 64-bit counter is read in two 32-bit accesses: read high, low, high and repeat until
+// both high words agree, so a carry into the high word between the reads is not missed.
 uint64_t getTotalWritePointer() {
-	return *adc_sts;
+	volatile uint32_t *words = (volatile uint32_t *) adc_sts;
+	uint32_t hi, lo;
+	do {
+		hi = words[1];
+		lo = words[0];
+	} while (hi != words[1]);
+	return ((uint64_t) hi << 32) | lo;
 }
 
 uint32_t getWritePointerDistance(uint32_t start_pos, uint32_t end_pos) {

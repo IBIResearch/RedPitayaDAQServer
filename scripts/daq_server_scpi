@@ -9,6 +9,8 @@ command_args=""
 pidfile="/run/$RC_SVCNAME/$RC_SVCNAME.pid"
 #start_stop_daemon_args="--quiet"
 command_background="yes"
+# stderr carries the log when the log file on the SD card cannot be written
+error_log="/var/log/$RC_SVCNAME/stderr.log"
 
 depend() {
         need net

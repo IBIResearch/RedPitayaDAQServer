@@ -376,7 +376,7 @@ corrupted(rp::RedPitaya) = query(rp, scpiCommand(corrupted), scpiReturn(corrupte
 scpiCommand(::typeof(corrupted)) = "RP:STATus:CORRupted?"
 scpiReturn(::typeof(corrupted)) = Bool
 
-serverStatus(rp::RedPitaya) = query(rp, scpiCommand(serverStatus), scpiReturn(serverStatus)) 
+serverStatus(rp::RedPitaya) = parseReturn(serverStatus, query(rp, scpiCommand(serverStatus)))
 scpiCommand(::typeof(serverStatus)) = "RP:STATus?"
 scpiReturn(::typeof(serverStatus)) = RPStatus
 parseReturn(::typeof(serverStatus), ret) = RPStatus(parse(Int64, ret))
@@ -388,8 +388,10 @@ function readServerStatus(rp::RedPitaya)
 end
 
 function performanceData(rp::RedPitaya, numSamples = 0)
-  send(rp, "RP:PERF?")
-  return readPerformanceData(rp, numSamples)
+  lock(rp.lock) do
+    send(rp, "RP:PERF?")
+    return readPerformanceData(rp, numSamples)
+  end
 end
 
 function readPerformanceData(rp::RedPitaya, numSamples = 0)

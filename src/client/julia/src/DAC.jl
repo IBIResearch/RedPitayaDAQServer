@@ -30,9 +30,11 @@ ArbitraryWaveform(samples::Vector{T}) where T <: AbstractFloat = ArbitraryWavefo
 ArbitraryWaveform(f::Function, min=0, max=_awgBufferSize) = ArbitraryWaveform([f(x) for x = range(min, max, length = _awgBufferSize)])
 
 function waveform!_(rp::RedPitaya, channel::Integer, wave::ArbitraryWaveform)
-  send(rp, "RP:DAC:CH$(channel-1):AWG")
-  write(rp.dataSocket, wave[1:end])
-  return parseErrorCodes(receive(rp), "RP:DAC:CH$(channel-1):AWG")
+  lock(rp.lock) do
+    send(rp, "RP:DAC:CH$(channel-1):AWG")
+    write(rp.dataSocket, wave[1:end])
+    return parseErrorCodes(receive(rp), "RP:DAC:CH$(channel-1):AWG")
+  end
 end
 
 """

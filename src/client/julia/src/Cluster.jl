@@ -17,12 +17,18 @@ struct RedPitayaCluster
 end
 
 """
-    RedPitayaCluster(hosts::Vector{String} [, port = 5025])
+    RedPitayaCluster(hosts::Vector{String} [, port = 5025, dataPort = 5026]; triggerMode = ALL_INTERNAL)
 
 Construct a `RedPitayaCluster`.
 
-During the construction the first host is labelled the master RedPitaya of a cluster and all RedPitayas
-are set to using the `EXTERNAL` trigger mode.
+During the construction the first host is labelled the master RedPitaya of a cluster. The trigger
+mode of each RedPitaya follows `triggerMode`: `ALL_INTERNAL` sets all RedPitayas to `INTERNAL`,
+`ALL_EXTERNAL` sets all to `EXTERNAL`, and `MASTER_EXTERNAL` sets the master to `EXTERNAL` and the
+others to `INTERNAL`. Trigger propagation is enabled on all RedPitayas except the last one.
+
+A master trigger that an earlier session left on is switched off with a warning: a sequence
+started while it is on would begin without a trigger edge. The constructor throws if a
+RedPitaya refuses a mode change.
 
 See also [`RedPitaya`](@ref), [`master`](@ref).
 
@@ -38,7 +44,10 @@ true
 """
 function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int64=5026; triggerMode::ClusterTriggerSetup=ALL_INTERNAL)
   # the first RP is the master
-  rps = RedPitaya[ RedPitaya(host, port, dataPort, i==1) for (i,host) in enumerate(hosts) ]
+  rps = RedPitaya[]
+  connectInOrder!(rps, hosts) do i, host
+    RedPitaya(host, port, dataPort, i==1)
+  end
 
   modes = nothing
   if triggerMode == ALL_INTERNAL
@@ -52,15 +61,37 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
 
   @sync for (i, rp) ∈ enumerate(rps)
     @async begin
-      serverMode!(rp, CONFIGURATION)
-      triggerMode!(rp, modes[i])
-      triggerPropagation!(rp, true)
+      # The trigger can only be switched off in ACQUISITION mode.
+      if masterTrigger(rp)
+        @warn "RedPitaya $(rp.host): the master trigger was left on by an earlier session, switching it off"
+        serverMode!(rp, ACQUISITION) || error("RedPitaya $(rp.host) refused ACQUISITION mode")
+        masterTrigger!(rp, false) || error("RedPitaya $(rp.host) refused to switch the master trigger off")
+      end
+      serverMode!(rp, CONFIGURATION) || error("RedPitaya $(rp.host) refused CONFIGURATION mode")
+      triggerMode!(rp, modes[i]) || error("RedPitaya $(rp.host) refused trigger mode $(modes[i])")
+      triggerPropagation!(rp, true) || error("RedPitaya $(rp.host) refused to enable trigger propagation")
     end
   end
 
   triggerPropagation!(rps[end], false)
 
   return RedPitayaCluster(rps)
+end
+
+# Connect one RedPitaya after the other, the master first: a RedPitaya loads its FPGA image at
+# the first connection, and the master's image drives the clock of the others, whose first
+# register access hangs without that clock. If one fails, those connected so far are
+# disconnected and the error is rethrown.
+function connectInOrder!(connectOne, connected::Vector{RedPitaya}, items)
+  try
+    for (i, item) in enumerate(items)
+      push!(connected, connectOne(i, item))
+    end
+  catch
+    foreach(disconnect, connected)
+    rethrow()
+  end
+  return connected
 end
 
 """
@@ -161,21 +192,31 @@ for op in [:clearSequence!, :sequence!, :stopTransmission, :enableInstantReset, 
   end
 end
 
-for op in [:disconnect, :connect]
-  @eval begin
-    @doc """
-        $($op)(rpc::RedPitayaCluster)
+"""
+    connect(rpc::RedPitayaCluster)
 
-    As with single RedPitaya, but applied to all RedPitayas in a cluster.
-    """
-    function $op(rpc::RedPitayaCluster)
-      @sync for rp in rpc
-        @async $op(rp)
-      end
-    end
-    batchIndices(::typeof($op), rpc::RedPitayaCluster) = collect(1:length(rpc))
+As with single RedPitaya, but applied to all RedPitayas in a cluster, one after the other and
+the master first. If one fails, the RedPitayas connected so far are disconnected again.
+"""
+function connect(rpc::RedPitayaCluster)
+  connectInOrder!(RedPitaya[], rpc) do _, rp
+    connect(rp)
+    rp
   end
+  return nothing
 end
+batchIndices(::typeof(connect), rpc::RedPitayaCluster) = collect(1:length(rpc))
+
+"""
+    disconnect(rpc::RedPitayaCluster)
+
+As with single RedPitaya, but applied to all RedPitayas in a cluster.
+"""
+function disconnect(rpc::RedPitayaCluster)
+  foreach(disconnect, rpc)
+  return nothing
+end
+batchIndices(::typeof(disconnect), rpc::RedPitayaCluster) = collect(1:length(rpc))
 
 """
     masterTrigger(rpc::RedPitayaCluster, val::Bool)
@@ -318,6 +359,18 @@ function execute!(rpc::RedPitayaCluster, batch::ScpiBatch)
       push!(cmds[idx], scpiCommand(f, batchTransformArgs(f, rpc, idx, args...)...))
     end
   end
+  # Hold the locks of all affected RedPitayas from the first send to the last reply.
+  # Taking them in index order keeps two concurrent batches from deadlocking.
+  affected = findall(!isempty, cmds)
+  foreach(i -> lock(rpc[i].lock), affected)
+  try
+    return execute_!(rpc, batch, cmds)
+  finally
+    foreach(i -> unlock(rpc[i].lock), reverse(affected))
+  end
+end
+
+function execute_!(rpc::RedPitayaCluster, batch::ScpiBatch, cmds::Vector{Vector{String}})
   @sync for (i, cmd) in enumerate(cmds)
     @async begin
       if !isempty(cmd)
@@ -330,7 +383,8 @@ function execute!(rpc::RedPitayaCluster, batch::ScpiBatch)
   results = []
   # Retrieve results from each "affected" RedPitaya for each cmd
   for (f, args) in batch.cmds
-    result = Array{Union{Nothing, scpiReturn(f)}}(nothing, length(rpc))
+    # Untyped: parseReturn can return a different type than scpiReturn(f).
+    result = Array{Any}(nothing, length(rpc))
     indices = batchIndices(f, rpc, args...)
     @sync for idx in indices
       @async begin

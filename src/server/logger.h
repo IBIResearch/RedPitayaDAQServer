@@ -14,11 +14,24 @@ extern "C" {
  #define __FILENAME__ (strrchr(__FILE__, '/') ? strrchr(__FILE__, '/') + 1 : __FILE__)
 #endif /* defined(_WIN32) || defined(_WIN64) */
 
+#include <time.h>
+
 #define LOG_TRACE(fmt, ...) logger_log(LogLevel_TRACE, __FILENAME__, __LINE__, fmt, ##__VA_ARGS__)
 #define LOG_DEBUG(fmt, ...) logger_log(LogLevel_DEBUG, __FILENAME__, __LINE__, fmt, ##__VA_ARGS__)
 #define LOG_INFO(fmt, ...)  logger_log(LogLevel_INFO , __FILENAME__, __LINE__, fmt, ##__VA_ARGS__)
 #define LOG_WARN(fmt, ...)  logger_log(LogLevel_WARN , __FILENAME__, __LINE__, fmt, ##__VA_ARGS__)
 #define LOG_ERROR(fmt, ...) logger_log(LogLevel_ERROR, __FILENAME__, __LINE__, fmt, ##__VA_ARGS__)
+/* Recurring messages (e.g. per data chunk): LOG_RATE_LIMITED(level, fmt, ...) writes at most one line
+ * per second per call site and appends how many were left out since the last one. */
+#define LOG_RATE_LIMITED(level, fmt, ...) do { \
+        static struct timespec last_ = {0, 0}; static unsigned long skipped_ = 0; \
+        struct timespec now_; clock_gettime(CLOCK_MONOTONIC, &now_); \
+        if (last_.tv_sec == 0 || now_.tv_sec - last_.tv_sec >= 1) { \
+            if (skipped_ > 0) logger_log(level, __FILENAME__, __LINE__, fmt " (and %lu more in the last second)", ##__VA_ARGS__, skipped_); \
+            else logger_log(level, __FILENAME__, __LINE__, fmt, ##__VA_ARGS__); \
+            last_ = now_; skipped_ = 0; \
+        } else { skipped_++; } \
+    } while (0)
 #define LOG_FATAL(fmt, ...) logger_log(LogLevel_FATAL, __FILENAME__, __LINE__, fmt, ##__VA_ARGS__)
 
 typedef enum {
