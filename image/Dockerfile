@@ -1,0 +1,79 @@
+# syntax=docker/dockerfile:1.7
+#
+# Stages of the SD card image build. Build one stage from the root of a git clone (not a
+# worktree) with
+#
+#   docker build -f image/Dockerfile --target <stage> .
+
+# ---------------------------------------------------------------------------------------
+# Versions. Every download is pinned by digest, commit or SHA-256; apt installs from the
+# Debian snapshot of the base image's date.
+ARG DEBIAN_IMAGE=debian:trixie-20261123-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+ARG DEBIAN_SNAPSHOT=20261123T000000Z
+ARG ARM_GNU_VERSION=13.3.rel1
+ARG ARM_GNU_SHA256=95c011cee430e64dd6087c75c800f04b9c49832cc1000127a92a97f9c8d83af4
+ARG LOPPER_COMMIT=5f1c62dc0226054bc9ea57b75127715765119842
+ARG EMBEDDEDSW_COMMIT=c0aed2eff7a30f307238ec853fa8fbc45dcabdda
+ARG BOOTGEN_COMMIT=7a2efe227896df91e57f7d4bd32a7a60c2b1afde
+
+# ---------------------------------------------------------------------------------------
+# x86-64 tools: ARM Linux cross compiler with the kernel and U-Boot build dependencies,
+# FSBL tool chain (arm-none-eabi, lopper, embeddedsw), bootgen
+FROM ${DEBIAN_IMAGE} AS tools
+
+ARG DEBIAN_SNAPSHOT
+RUN sed -i \
+      -e "s|^URIs: http://deb.debian.org/debian$|URIs: http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|" \
+      -e "s|^URIs: http://deb.debian.org/debian-security$|URIs: http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|" \
+      /etc/apt/sources.list.d/debian.sources \
+ && ! grep -q deb.debian.org /etc/apt/sources.list.d/debian.sources \
+ && apt-get -o Acquire::Check-Valid-Until=false update \
+ && apt-get install -y --no-install-recommends \
+      bc bison ca-certificates cpio curl device-tree-compiler file flex g++ gcc \
+      gcc-arm-linux-gnueabihf git kmod libc6-dev libgnutls28-dev libssl-dev make patch \
+      python3 python3-dev python3-setuptools python3-venv squashfs-tools swig \
+      u-boot-tools xxd xz-utils zip \
+ && rm -rf /var/lib/apt/lists/*
+
+# Bare-metal compiler for the FSBL
+ARG ARM_GNU_VERSION
+ARG ARM_GNU_SHA256
+ADD --checksum=sha256:${ARM_GNU_SHA256} \
+    https://developer.arm.com/-/media/Files/downloads/gnu/${ARM_GNU_VERSION}/binrel/arm-gnu-toolchain-${ARM_GNU_VERSION}-x86_64-arm-none-eabi.tar.xz /tmp/arm.tar.xz
+RUN mkdir -p /opt/arm-none-eabi \
+ && tar -xJf /tmp/arm.tar.xz --strip-components=1 -C /opt/arm-none-eabi \
+ && rm /tmp/arm.tar.xz
+
+# lopper and the build tools of the embeddedsw scripts, at the versions that built the
+# FSBL tested on the boards
+ARG LOPPER_COMMIT
+RUN python3 -m venv /opt/fsbl-venv \
+ && /opt/fsbl-venv/bin/pip install --no-cache-dir \
+      anytree==2.12.1 cmake==3.31.10 configparser==7.3.0 humanfriendly==10.0 \
+      ninja==1.13.2 packaging==24.2 pcpp==1.30 pylibfdt==1.7.2.post2 pyyaml==6.0.2 \
+      ruamel.yaml==0.18.10 ruamel.yaml.clib==0.2.15 setuptools==75.8.0 six==1.17.0 \
+      "lopper @ git+https://github.com/Xilinx/lopper.git@${LOPPER_COMMIT}"
+
+# FSBL sources
+ARG EMBEDDEDSW_COMMIT
+RUN git init -q /opt/embeddedsw \
+ && git -C /opt/embeddedsw fetch -q --depth 1 https://github.com/Xilinx/embeddedsw.git ${EMBEDDEDSW_COMMIT} \
+ && git -C /opt/embeddedsw checkout -q FETCH_HEAD \
+ && rm -rf /opt/embeddedsw/.git
+
+# bootgen, which writes boot.bin
+ARG BOOTGEN_COMMIT
+RUN git init -q /tmp/bootgen \
+ && git -C /tmp/bootgen fetch -q --depth 1 https://github.com/Xilinx/bootgen.git ${BOOTGEN_COMMIT} \
+ && git -C /tmp/bootgen checkout -q FETCH_HEAD \
+ && make -C /tmp/bootgen -j4 \
+ && install -m 755 /tmp/bootgen/build/bin/bootgen /usr/local/bin/bootgen \
+ && rm -rf /tmp/bootgen
+
+ENV PATH=/opt/fsbl-venv/bin:/opt/arm-none-eabi/bin:$PATH \
+    ESW_REPO=/opt/embeddedsw \
+    LOPPER_DTC_FLAGS="-b 0 -@"
+
+# Parallel make jobs; the default leaves two cores free
+ARG JOBS
+ENV JOBS=${JOBS}
