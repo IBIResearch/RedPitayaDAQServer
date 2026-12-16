@@ -80,20 +80,24 @@ end
 //---------------------------------------------------------------------------------
 //  IIR 1
 
+// r3 = (r2 + r3) - r3 * AA / 2^25, kept as the 48-bit register r3_p with
+// r3 = r3_p[47:25]. Written as P = C - A*B with the state in the P register,
+// so the recursive loop fits into one DSP48 at 125 MHz. Only bits up to 47
+// of the sum are used, so 48 bits give the same r3 as a 49-bit sum.
 wire [ 41-1: 0] aa_mult   ;
-wire [ 49-1: 0] r3_sum    ; //24 + 25
-reg  [ 23-1: 0] r3_reg    ;
-
+wire [ 23-1: 0] r23_sum   ;
+reg  [ 48-1: 0] r3_p      ;
+wire [ 23-1: 0] r3_reg = r3_p[48-1:25];
 
 assign aa_mult = $signed(r3_reg) * $signed(cfg_aa_r);
-assign r3_sum  = $signed({r2_reg,25'h0}) + $signed({r3_reg,25'h0}) - $signed(aa_mult[41-1:0]);
+assign r23_sum = r2_reg + r3_reg;
 
 always @(posedge adc_clk_i) begin
    if (adc_rstn_i == 1'b0) begin
-      r3_reg  <= 23'h0 ;
+      r3_p  <= 48'h0 ;
    end
    else begin
-      r3_reg  <= r3_sum[49-2:25] ;
+      r3_p  <= {r23_sum, 25'h0} - {{7{aa_mult[41-1]}}, aa_mult};
    end
 end
 
