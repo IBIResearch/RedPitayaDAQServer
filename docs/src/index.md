@@ -11,7 +11,7 @@ This project contains software to be used with the STEMlab 125-14 device from Re
 * SCPI Server for accessing the functionality over TCP/IP
 * SCPI Client to access the server
 
-The code is contained in this [repository](https://github.com/tknopp/RedPitayaDAQServer).
+The code is contained in this [repository](https://github.com/IBIResearch/RedPitayaDAQServer).
 
 
 ## License / Terms of Usage
@@ -23,7 +23,7 @@ by citing the project.
 ## Contact
 
 If you have problems using the software, find mistakes, or have general questions please use
-the [issue tracker](https://github.com/tknopp/RedPitayaDAQServer/issues) to contact us.
+the [issue tracker](https://github.com/IBIResearch/RedPitayaDAQServer/issues) to contact us.
 
 ## Contributors
 

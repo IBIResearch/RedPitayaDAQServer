@@ -1,5 +1,5 @@
 # Installation
-The RedPitayaDAQServer project uses a custom RedPitaya image. It consists of an Alpine Linux with some development tools installed, as well as the server and the FPGA images; its Linux kernel carries the drivers of the [red-pitaya-notes](https://github.com/pavel-demin/red-pitaya-notes) project for loading FPGA images and allocating contiguous memory. The Linux image reserves the upper 128 MB of main memory for the FPGA, which is used as a buffer for recording the data from the ADCs. The latest releases of the project can be downloaded [here](https://github.com/tknopp/RedPitayaDAQServer/releases).
+The RedPitayaDAQServer project uses a custom RedPitaya image. It consists of an Alpine Linux with some development tools installed, as well as the server and the FPGA images; its Linux kernel carries the drivers of the [red-pitaya-notes](https://github.com/pavel-demin/red-pitaya-notes) project for loading FPGA images and allocating contiguous memory. The Linux image reserves the upper 128 MB of main memory for the FPGA, which is used as a buffer for recording the data from the ADCs. The latest releases of the project can be downloaded [here](https://github.com/IBIResearch/RedPitayaDAQServer/releases).
 
 To install the project on a RedPitaya, format an SD card in FAT32 and enable the bootable flag. On Linux this can be done with:
 ```
@@ -110,7 +110,7 @@ sdtgen image/hw/sdt.tcl
 To build the FPGA images yourself, install [Vivado 2025.1](https://www.xilinx.com/support/download/index.html/content/xilinx/en/downloadNav/vivado-design-tools/archive.html) and clone the project with
 
 ```
-git clone https://github.com/tknopp/RedPitayaDAQServer
+git clone https://github.com/IBIResearch/RedPitayaDAQServer
 ```
 
 Then switch into this directory. With
@@ -132,7 +132,7 @@ After logging into the RedPitaya go to the folder
 ```
 and clone the RedPitayaDAQServer project if it does not exist already:
 ```
-git clone https://github.com/tknopp/RedPitayaDAQServer
+git clone https://github.com/IBIResearch/RedPitayaDAQServer
 ```
 Sometimes you might need to make the file system writable by entering
 ```
