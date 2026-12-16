@@ -104,3 +104,19 @@ RUN test -d /context/.git \
  && git rev-parse HEAD > /sbom/commit \
  && git submodule --quiet foreach --recursive 'echo "$displaypath $(git rev-parse HEAD)"' > /sbom/submodules.txt \
  && (cd bitfiles && sha256sum *.bit) > /sbom/bitfiles.sha256
+
+# ---------------------------------------------------------------------------------------
+# FSBL from the committed PS export (image/hw/sdt). The build directory is fixed, because
+# the FSBL contains the source paths of its assertions.
+FROM tools AS fsbl
+COPY image/hw/sdt /in/sdt
+COPY --from=source /epoch /epoch
+WORKDIR /work
+RUN export SOURCE_DATE_EPOCH=$(cat /epoch) \
+ && P=$ESW_REPO/scripts/pyesw \
+ && python3 $P/repo.py -st $ESW_REPO \
+ && python3 $P/create_bsp.py -t zynq_fsbl -s /in/sdt/system-top.dts -p ps7_cortexa9_0 -w bsp -r .repo.yaml \
+ && python3 $P/build_bsp.py -d bsp \
+ && python3 $P/create_app.py -t zynq_fsbl -d bsp -w app -r .repo.yaml \
+ && python3 $P/build_app.py -w app \
+ && mkdir /out && cp app/build/zynq_fsbl.elf /out/fsbl.elf
