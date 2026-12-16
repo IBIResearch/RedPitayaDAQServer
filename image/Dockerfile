@@ -4,6 +4,9 @@
 # worktree) with
 #
 #   docker build -f image/Dockerfile --target <stage> .
+#
+# The stage source and the stages that use it need --build-context bitfiles=<folder>,
+# a folder with daq_xc7z010clg400-1.bit and daq_xc7z020clg400-1.bit.
 
 # ---------------------------------------------------------------------------------------
 # Versions. Every download is pinned by digest, commit or SHA-256; apt installs from the
@@ -77,3 +80,27 @@ ENV PATH=/opt/fsbl-venv/bin:/opt/arm-none-eabi/bin:$PATH \
 # Parallel make jobs; the default leaves two cores free
 ARG JOBS
 ENV JOBS=${JOBS}
+
+# ---------------------------------------------------------------------------------------
+# Server checkout for the SD card: a clone of the build context's HEAD with submodules,
+# plus the bitfiles. /epoch holds the commit time, which every stage uses as the build
+# time (SOURCE_DATE_EPOCH), so that two builds of one commit give the same files.
+FROM tools AS source
+COPY . /context
+COPY --from=bitfiles daq_xc7z010clg400-1.bit daq_xc7z020clg400-1.bit /bitfiles/
+RUN test -d /context/.git \
+      || { echo "The build context must be a git clone with a .git folder (a worktree does not work)." >&2; exit 1; } \
+ && git -C /context log -1 --format=%ct HEAD > /epoch \
+ # The reflogs of the clone record this identity and time.
+ && export GIT_COMMITTER_NAME=builder GIT_COMMITTER_EMAIL=builder@red-pitaya-image \
+      GIT_COMMITTER_DATE="@$(cat /epoch) +0000" \
+ && git clone -q --no-checkout /context /out/RedPitayaDAQServer \
+ && cd /out/RedPitayaDAQServer \
+ && git checkout -q "$(git -C /context rev-parse HEAD)" \
+ && git submodule -q update --init \
+ && git remote set-url origin https://github.com/IBIResearch/RedPitayaDAQServer.git \
+ && mkdir -p bitfiles && cp /bitfiles/*.bit bitfiles/ \
+ && mkdir /sbom \
+ && git rev-parse HEAD > /sbom/commit \
+ && git submodule --quiet foreach --recursive 'echo "$displaypath $(git rev-parse HEAD)"' > /sbom/submodules.txt \
+ && (cd bitfiles && sha256sum *.bit) > /sbom/bitfiles.sha256
