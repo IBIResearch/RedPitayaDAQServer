@@ -1499,7 +1499,7 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
     CONFIG.Coefficient_Fractional_Bits {24} \
     CONFIG.Coefficient_Sets {1} \
     CONFIG.Coefficient_Sign {Signed} \
-    CONFIG.Coefficient_Structure {Non_Symmetric} \
+    CONFIG.Coefficient_Structure {Symmetric} \
     CONFIG.Coefficient_Width {24} \
     CONFIG.ColumnConfig {12} \
     CONFIG.Data_Fractional_Bits {0} \
