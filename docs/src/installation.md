@@ -27,8 +27,6 @@ add RedPitayaDAQServer
 the latest release of the Julia client is added. To install a different version, please consult the [Pkg documentation](https://pkgdocs.julialang.org/dev/managing-packages/#Adding-packages). The Julia client and the RedPitaya image should be from the same release to avoid errors due to communication protocol changes.
 
 To try out the Julia examples one can either download them from Github directly, clone the whole repository or use the alternative way of installing Julia packages described [here](installation.md#julia-client-library).
-# Updating
-The Julia client offers function to automatically update the server and FPGA of a RedPitaya. More on this can be found [here](client.md#utility). Note that this process deletes all data in the `RedPitayaDAQServer` folder on the RedPitaya.
 # Network Connection
 The system as provided here should not be made accessible from the internet since it uses a default public password and ssh-key.
 
