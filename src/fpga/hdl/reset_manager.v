@@ -208,16 +208,31 @@ begin
     end
 end
 
+// Glitch filter for the external and the SATA trigger: a high level passes at
+// once, so the start of a cluster stays aligned; a low level passes only once
+// it has lasted TRIG_LOW_CYCLES consecutive cycles, so shorter low glitches do
+// not stop the output.
+localparam integer TRIG_LOW_CYCLES = 8;
+reg [TRIG_LOW_CYCLES-2:0] sata_trigger_hist = 0;
+reg [TRIG_LOW_CYCLES-2:0] trigger_in_hist = 0;
+always @(posedge clk)
+begin
+    sata_trigger_hist <= {sata_trigger_hist[TRIG_LOW_CYCLES-3:0], sata_trigger_int};
+    trigger_in_hist <= {trigger_in_hist[TRIG_LOW_CYCLES-3:0], trigger_in_int};
+end
+wire sata_trigger_filt = sata_trigger_int | (|sata_trigger_hist);
+wire trigger_in_filt = trigger_in_int | (|trigger_in_hist);
+
 // Master Trigger State
 always @(posedge clk)
 begin
     if (reset_cfg[4] == 0) // internal trigger mode
     begin
-        triggerState <= (reset_cfg[5] & counter_trigger) || (!isMaster & sata_trigger_int); // counter_trigger must always be high if not enabled
+        triggerState <= (reset_cfg[5] & counter_trigger) || (!isMaster & sata_trigger_filt); // counter_trigger must always be high if not enabled
     end
     else
     begin
-        triggerState <= trigger_in_int;
+        triggerState <= trigger_in_filt;
     end
 
     masterTriggerState_pre <= reset_cfg[5] & counter_trigger; // counter_trigger must always be high if not enabled
