@@ -186,11 +186,13 @@ static void checkDataConnection() {
 }
 
 // Send len bytes of buf. While the socket buffer is full, commands are handled, so the client
-// can stop the transfer. A failed send (client gone, or data unacknowledged for longer than
-// the TCP user timeout) ends the session.
-static int writeAll(int fd, const void *buf, size_t len) {
+// can stop the transfer. With transferOnly, sending ends when the transfer is stopped
+// (data of a transfer); without, the data is sent also outside a transfer (replies to
+// commands). A failed send (client gone, or data unacknowledged for longer than the TCP
+// user timeout) ends the session.
+static int writeAll(int fd, const void *buf, size_t len, bool transferOnly) {
 	size_t bytesSent = 0;
-	while (bytesSent < len && commThreadRunning && transmissionState != IDLE) {
+	while (bytesSent < len && commThreadRunning && (!transferOnly || transmissionState != IDLE)) {
 		ssize_t n = send(fd, buf + bytesSent, len - bytesSent, MSG_DONTWAIT);
 		if (n >= 0) {
 			bytesSent += n;
@@ -268,7 +270,7 @@ static bool sendBufferedSamplesToClient(uint64_t wpTotal, uint64_t numSamples) {
 		wasCorrupted |= ((daqTotal - (wpTotal + sendSamples + samplesToCopy)) > ADC_BUFF_SIZE && daqTotal > (wpTotal + sendSamples + samplesToCopy));
 
 		//Send samples to client
-		n = writeAll(newdatasockfd, userspaceBuffer, copiedBytes);
+		n = writeAll(newdatasockfd, userspaceBuffer, copiedBytes, true);
 		if (n < 0) {
 			LOG_RATE_LIMITED(LogLevel_ERROR, "Error in writeSamplesChunked.writeAll");
 		}
@@ -369,7 +371,7 @@ void sendPipelinedDataToClient(uint64_t wpTotal, uint64_t numSamples, uint64_t c
 		}
 
 		sendStatusToClient();
-		sendPerformanceDataToClient();
+		sendPerformanceDataToClient(true);
 		
 
 		sendSamples = 0;
@@ -399,25 +401,26 @@ void sendFileToClient(FILE* file) {
 	}
 }
 
-void sendPerformanceDataToClient() {
-	sendADCPerformanceDataToClient();
-	sendDACPerformanceDataToClient();
+// transferOnly: part of a transfer (ends with it), otherwise a reply to RP:PERF?
+void sendPerformanceDataToClient(bool transferOnly) {
+	sendADCPerformanceDataToClient(transferOnly);
+	sendDACPerformanceDataToClient(transferOnly);
 }
 
-void sendADCPerformanceDataToClient() {
+void sendADCPerformanceDataToClient(bool transferOnly) {
 	uint64_t deltas[2] = {perf.deltaRead, perf.deltaSend};
 	int n = 0;
-	n = writeAll(newdatasockfd, deltas, sizeof(uint64_t) *2);
+	n = writeAll(newdatasockfd, deltas, sizeof(uint64_t) *2, transferOnly);
 	if (n < 0) {
 		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending ADC performance data");
 	}
 }
 
-void sendDACPerformanceDataToClient() {
+void sendDACPerformanceDataToClient(bool transferOnly) {
 	// TODO update performance values to larger bit size
 	uint8_t perfValues[4] = {avgDeltaControl, avgDeltaSet, minDeltaControl, maxDeltaSet};
 	int n = 0;
-	n = writeAll(newdatasockfd, perfValues, sizeof(uint8_t) * 4);
+	n = writeAll(newdatasockfd, perfValues, sizeof(uint8_t) * 4, transferOnly);
 	if (n < 0) {
 		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending DAC performance data");
 	}
@@ -427,7 +430,7 @@ void sendDACPerformanceDataToClient() {
 
 void sendStatusToClient() {
 	uint8_t status = getStatus();
-	int n = writeAll(newdatasockfd, &status, sizeof(uint8_t) * 1);
+	int n = writeAll(newdatasockfd, &status, sizeof(uint8_t) * 1, true);
 	if (n < 0) {
 		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending status");
 	}

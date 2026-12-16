@@ -177,9 +177,9 @@ extern uint8_t minDeltaControl;
 extern uint8_t maxDeltaSet;
 
 // Client communication
-extern void sendPerformanceDataToClient();
-extern void sendADCPerformanceDataToClient();
-extern void sendDACPerformanceDataToClient();
+extern void sendPerformanceDataToClient(bool);
+extern void sendADCPerformanceDataToClient(bool);
+extern void sendDACPerformanceDataToClient(bool);
 extern void sendDataToClient(uint64_t, uint64_t, bool);
 extern void sendPipelinedDataToClient(uint64_t, uint64_t, uint64_t);
 extern void sendSlowFramesToHost(int64_t, int64_t);

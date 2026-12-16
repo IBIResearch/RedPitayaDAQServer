@@ -61,11 +61,13 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
 
   @sync for (i, rp) ∈ enumerate(rps)
     @async begin
-      # The trigger can only be switched off in ACQUISITION mode.
+      # The trigger can only be switched off in ACQUISITION mode, and CONFIGURATION is
+      # refused while it is on.
       if masterTrigger(rp)
-        @warn "RedPitaya $(rp.host): the master trigger was left on by an earlier session, switching it off"
+        @warn "RedPitaya $(rp.host): the master trigger was left on by an earlier session, stopping it"
         serverMode!(rp, ACQUISITION) || error("RedPitaya $(rp.host) refused ACQUISITION mode")
-        masterTrigger!(rp, false) || error("RedPitaya $(rp.host) refused to switch the master trigger off")
+        stopSequence!(rp)
+        masterTrigger(rp) && error("RedPitaya $(rp.host) refused to switch the master trigger off")
       end
       serverMode!(rp, CONFIGURATION) || error("RedPitaya $(rp.host) refused CONFIGURATION mode")
       triggerMode!(rp, modes[i]) || error("RedPitaya $(rp.host) refused trigger mode $(modes[i])")

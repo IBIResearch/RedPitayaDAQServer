@@ -57,7 +57,7 @@ double getCalibDACOffset(int channel) {
 	if (channel == 0) 
 		return calib.dac_ch1_offs;
 	else if (channel == 1)
-		return calib.dac_ch1_offs;
+		return calib.dac_ch2_offs;
 	else
 		return 0;
 }

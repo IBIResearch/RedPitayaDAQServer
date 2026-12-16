@@ -64,6 +64,25 @@ static bool readAll(int fd, void *buf,  size_t len) {
 	return true;
 }
 
+// A refused binary upload: the client has sent its data already. If its length is
+// known, the data is read and discarded; otherwise the bytes that follow cannot be
+// matched to a command, and the session ends.
+static void discardUpload(size_t len, bool lengthKnown) {
+	if (!lengthKnown) {
+		LOG_WARN("Refused upload of unknown length: session ended");
+		commThreadRunning = false;
+		return;
+	}
+	char scratch[4096];
+	while (len > 0) {
+		size_t n = len < sizeof(scratch) ? len : sizeof(scratch);
+		if (!readAll(newdatasockfd, scratch, n)) {
+			return;
+		}
+		len -= n;
+	}
+}
+
 static sequenceData_t * configSeq = NULL; 
 
 static scpi_result_t returnSCPIBool(scpi_t* context, bool val) {
@@ -176,6 +195,12 @@ static scpi_result_t RP_SetServerMode(scpi_t * context) {
 
 	serverMode_t current = getServerMode();
 	if (current != TRANSMISSION && (tmpMode == CONFIGURATION || tmpMode == ACQUISITION)) {
+		// Configuration mode needs the master trigger off (issue #97): RP:TRIGger is
+		// refused in configuration mode, so a trigger left on could not be switched off.
+		// On secondary boards the trigger comes over SATA and this bit is off.
+		if (tmpMode == CONFIGURATION && current != CONFIGURATION && getMasterTrigger() == ON) {
+			return returnSCPIStatus(context, INVALID_MODE);
+		}
 		// Configuration mode implies a stopped sequence. With an external trigger the
 		// sequence stops on the control thread's next pass after the trigger goes off.
 		if (tmpMode == CONFIGURATION && !waitSequenceStopped(SEQUENCE_STOP_TIMEOUT_MS)) {
@@ -1435,6 +1460,7 @@ static scpi_result_t RP_DAC_SetValueLUT(scpi_t * context) {
 		return returnSCPIStatus(context, SUCCESS);
 	}
 	else {
+		discardUpload((size_t) numSlowDACChan * stepsPerRepetition * sizeof(float), numSlowDACChan > 0 && stepsPerRepetition >= 0);
 		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
 	}
 }
@@ -1460,6 +1486,9 @@ static scpi_result_t RP_DAC_SetEnableLUT(scpi_t * context) {
 		return returnSCPIStatus(context, SUCCESS);
 	}
 	else {
+		// the client sends one value per channel and step of its value LUT
+		discardUpload((size_t) numSlowDACChan * (configSeq->LUT != NULL ? configSeq->numStepsPerRepetition : 0) * sizeof(bool),
+			configSeq->LUT != NULL && numSlowDACChan > 0);
 		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
 	}
 }
@@ -1487,6 +1516,9 @@ static scpi_result_t RP_DAC_SetResyncLUT(scpi_t * context) {
 		return returnSCPIStatus(context, SUCCESS);
 	}
 	else {
+		int numChan = numSlowDACChan > 2 ? 2 : numSlowDACChan;
+		discardUpload((size_t) numChan * (configSeq->LUT != NULL ? configSeq->numStepsPerRepetition : 0) * sizeof(bool),
+			configSeq->LUT != NULL && numSlowDACChan > 0);
 		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
 	}
 
@@ -1529,6 +1561,7 @@ static scpi_result_t RP_DAC_SetUpLUT(scpi_t * context) {
 		return returnSCPIStatus(context, SUCCESS);
 	}
 	else {
+		discardUpload((size_t) numSlowDACChan * stepsPerRepetition * sizeof(float), numSlowDACChan > 0 && stepsPerRepetition >= 0);
 		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
 	}
 }
@@ -1569,6 +1602,7 @@ static scpi_result_t RP_DAC_SetDownLUT(scpi_t * context) {
 		return returnSCPIStatus(context, SUCCESS);
 	}
 	else {
+		discardUpload((size_t) numSlowDACChan * stepsPerRepetition * sizeof(float), numSlowDACChan > 0 && stepsPerRepetition >= 0);
 		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
 	}
 }
@@ -1643,7 +1677,7 @@ static scpi_result_t RP_GetLog(scpi_t * context) {
 }
 
 static scpi_result_t RP_GetPerformance(scpi_t * context) {
-	sendPerformanceDataToClient();
+	sendPerformanceDataToClient(false);
 	return SCPI_RES_OK;
 }
 
