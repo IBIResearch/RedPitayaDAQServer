@@ -31,6 +31,7 @@ uint32_t *version_sts;
 volatile uint32_t *ctrl_cfg;
 volatile uint32_t *clk_guard;
 static bool clockGuardPresent = false;
+static volatile uint32_t *amplitudeWord(int channel, int component);
 static uint32_t cachedImageVersion = 0;
 volatile int32_t *xadc;
 
@@ -307,6 +308,22 @@ void initDefaults() {
 	setWatchdogAlive(OFF);
 	setWatchdogMode(ON);
 	clearStatusFlags();
+
+	// Sine components without chirp and I/Q mode
+	for (int channel = 0; channel < 2; channel++) {
+		for (int component = 0; component < 3; component++) {
+			setChirpRate(0, channel, component);
+			amplitudeWord(channel, component)[0] &= ~(1u << 16);
+			amplitudeWord(channel, component)[1] = 0;
+		}
+	}
+
+	// Input filter bypassed, coefficients of the official default for the LV
+	// range with KK scaled so the gain does not exceed 1 (its maximum is at DC)
+	for (int channel = 0; channel < 2; channel++) {
+		setInputFilterEnabled(channel, OFF);
+		setInputFilterCoefficients(channel, INPUT_FILTER_LV_AA, INPUT_FILTER_LV_BB, INPUT_FILTER_LV_KK, INPUT_FILTER_LV_PP);
+	}
 	setRAMWriterMode(ADC_MODE_TRIGGERED);
 	setFIREnabled(ON);
 	setMasterTrigger(OFF);
@@ -344,6 +361,120 @@ uint16_t getAmplitude(int channel, int component) {
 	return amplitude;
 }
 
+// Chirp of the sine components 0..2 (image 12): the phase increment grows by
+// rate*t, t in clock cycles since the start of the waveform (trigger or resync
+// of the sequence step). Words 11..16 of the configuration register at
+// 0x40002000 (components 0..2 of channel 0, then channel 1) hold the rate as a
+// signed fixed-point number with 12 fractional bits in phase-increment LSB per
+// clock cycle; one LSB of the phase increment per cycle is BASE_FREQUENCY^2/2^48 Hz/s.
+#define CHIRP_FRACTION_BITS 12
+
+int setChirpRate(double rate, int channel, int component) {
+	if (channel < 0 || channel > 1) {
+		return INVALID_CHANNEL;
+	}
+	if (component < 0 || component > 2) {
+		return INVALID_COMPONENT;
+	}
+	double k = rate * pow(2, 48 + CHIRP_FRACTION_BITS) / ((double) BASE_FREQUENCY * BASE_FREQUENCY);
+	if (!(k >= (double) INT32_MIN && k <= (double) INT32_MAX)) {
+		return INVALID_VALUE;
+	}
+	ctrl_cfg[11 + 3*channel + component] = (uint32_t)(int32_t) round(k);
+	return 0;
+}
+
+double getChirpRate(int channel, int component) {
+	if (channel < 0 || channel > 1 || component < 0 || component > 2) {
+		return NAN;
+	}
+	int32_t k = (int32_t) ctrl_cfg[11 + 3*channel + component];
+	return k * ((double) BASE_FREQUENCY * BASE_FREQUENCY) / pow(2, 48 + CHIRP_FRACTION_BITS);
+}
+
+// I/Q weights of a sine component (image 12). The 64-bit amplitude word of a
+// component holds the amplitude in bits 63:48, q in bits 47:32, the I/Q mode in
+// bit 16 and the signal type in bits 15:0. In I/Q mode the component outputs
+// i*sine + q*cosine of its DDS phase, with i the amplitude field read as signed
+// at half the amplitude scale; i and q are in the upper 32-bit word and change
+// together with one write.
+static volatile uint32_t *amplitudeWord(int channel, int component) {
+	return (volatile uint32_t *)(dac_cfg + COMPONENT_START_OFFSET + AMPLITUDE_OFFSET + COMPONENT_OFFSET*component + CHANNEL_OFFSET*channel);
+}
+
+int getIQMode(int channel, int component) {
+	if (channel < 0 || channel > 1) {
+		return INVALID_CHANNEL;
+	}
+	if (component < 0 || component > 2) {
+		return INVALID_COMPONENT;
+	}
+	return (amplitudeWord(channel, component)[0] >> 16) & 1;
+}
+
+// Switching keeps the output: ON turns the amplitude A into i = A/2, q = 0; OFF
+// needs q = 0 and i >= 0 and turns them into A = 2i.
+int setIQMode(int mode, int channel, int component) {
+	int current = getIQMode(channel, component);
+	if (current < 0) {
+		return current;
+	}
+	if (mode != ON && mode != OFF) {
+		return INVALID_VALUE;
+	}
+	if (mode == current) {
+		return 0;
+	}
+	volatile uint32_t *word = amplitudeWord(channel, component);
+	uint16_t field = word[1] >> 16;
+	int16_t q = (int16_t)(word[1] & 0xFFFF);
+	if (mode == ON) {
+		word[1] = (uint32_t)(field >> 1) << 16;
+		word[0] |= (1u << 16);
+	} else {
+		if (q != 0 || (int16_t) field < 0) {
+			return INVALID_VALUE;
+		}
+		word[0] &= ~(1u << 16);
+		word[1] = (uint32_t)(field << 1) << 16;
+	}
+	return 0;
+}
+
+// i and q in volts at the output (calibrated like setAmplitudeVolt); the
+// amplitude sqrt(i^2 + q^2) must not exceed 1 V. Only in I/Q mode.
+int setIQVolt(double i, double q, int channel, int component) {
+	int mode = getIQMode(channel, component);
+	if (mode < 0) {
+		return mode;
+	}
+	if (mode != ON) {
+		return INVALID_MODE;
+	}
+	if (!(sqrt(i*i + q*q) <= 1.0)) {
+		return INVALID_VALUE;
+	}
+	double scale = DAC_BASESCALE * getCalibDACScale(channel, false);
+	double iField = round(i * scale), qField = round(q * scale);
+	if (iField < -32768 || iField > 32767 || qField < -32768 || qField > 32767) {
+		return INVALID_VALUE;
+	}
+	amplitudeWord(channel, component)[1] = ((uint32_t)(uint16_t)(int16_t) iField << 16) | (uint16_t)(int16_t) qField;
+	return 0;
+}
+
+int getIQVolt(double *iq, int channel, int component) {
+	int mode = getIQMode(channel, component);
+	if (mode < 0) {
+		return mode;
+	}
+	uint32_t upper = amplitudeWord(channel, component)[1];
+	double scale = DAC_BASESCALE * getCalibDACScale(channel, false);
+	iq[0] = (int16_t)(upper >> 16) / scale;
+	iq[1] = (int16_t)(upper & 0xFFFF) / scale;
+	return 0;
+}
+
 int setAmplitudeVolt(double amplitude, int channel, int component) {
 
 	double scaledAmplitude = amplitude*DAC_BASESCALE*getCalibDACScale(channel, false)*2.0; // The factor of two is corrected in the FPGA, but allows more discrete amplitude values
@@ -353,6 +484,7 @@ int setAmplitudeVolt(double amplitude, int channel, int component) {
 	return setAmplitude((uint16_t)(scaledAmplitude), channel, component);
 }
 
+// In I/Q mode the amplitude field holds i; use setIQVolt then.
 int setAmplitude(uint16_t amplitude, int channel, int component) {
 
 	if(channel < 0 || channel > 1) {
@@ -361,6 +493,10 @@ int setAmplitude(uint16_t amplitude, int channel, int component) {
 
 	if(component < 0 || component > 3) {
 		return INVALID_COMPONENT;
+	}
+
+	if(component < 3 && getIQMode(channel, component) == ON) {
+		return INVALID_MODE;
 	}
 
 	uint64_t register_value = *(dac_cfg + COMPONENT_START_OFFSET + AMPLITUDE_OFFSET + COMPONENT_OFFSET*component + CHANNEL_OFFSET*channel);
@@ -1121,6 +1257,56 @@ int getSaturation(int channel) {
 	return ((sts >> (9 + channel)) & 1) | (((sts >> (11 + channel)) & 1) << 1) | (((sts >> (13 + channel)) & 1) << 2);
 }
 
+// Input correction filter of receive channel 0 (A) or 1 (B), image 12: words
+// 4*channel .. 4*channel+3 of the configuration register at 0x40002000 hold AA
+// (18 bit), BB, KK, PP (25 bit each, signed in the FPGA; only positive values are
+// meaningful); bit channel of word 8 enables the filter, which is bypassed
+// otherwise. The bypass path has the same delay as the filter.
+int setInputFilterCoefficients(int channel, uint32_t aa, uint32_t bb, uint32_t kk, uint32_t pp) {
+	if (channel < 0 || channel > 1) {
+		return INVALID_CHANNEL;
+	}
+	if (aa >= (1u << 17) || bb >= (1u << 24) || kk >= (1u << 24) || pp >= (1u << 24)) {
+		return INVALID_VALUE;
+	}
+	ctrl_cfg[4*channel + 0] = aa;
+	ctrl_cfg[4*channel + 1] = bb;
+	ctrl_cfg[4*channel + 2] = kk;
+	ctrl_cfg[4*channel + 3] = pp;
+	return 0;
+}
+
+int getInputFilterCoefficients(int channel, uint32_t *coeffs) {
+	if (channel < 0 || channel > 1) {
+		return INVALID_CHANNEL;
+	}
+	for (int i = 0; i < 4; i++) {
+		coeffs[i] = ctrl_cfg[4*channel + i];
+	}
+	return 0;
+}
+
+int setInputFilterEnabled(int channel, int mode) {
+	if (channel < 0 || channel > 1) {
+		return INVALID_CHANNEL;
+	}
+	if (mode == ON) {
+		ctrl_cfg[8] |= (1u << channel);
+	} else if (mode == OFF) {
+		ctrl_cfg[8] &= ~(1u << channel);
+	} else {
+		return INVALID_VALUE;
+	}
+	return 0;
+}
+
+int getInputFilterEnabled(int channel) {
+	if (channel < 0 || channel > 1) {
+		return INVALID_CHANNEL;
+	}
+	return (ctrl_cfg[8] >> channel) & 1;
+}
+
 // Clears the latched saturation flags and the latched watchdog trip.
 void clearStatusFlags() {
 	ctrl_cfg[8] |= 4;
@@ -1654,15 +1840,12 @@ void stopTx() {
 }
 
 void stopTxImmediately() {
-	// Stop Fast
-	setAmplitude(0, 0, 0);
-	setAmplitude(0, 0, 1);
-	setAmplitude(0, 0, 2);
-	setAmplitude(0, 0, 3);
-	setAmplitude(0, 1, 0);
-	setAmplitude(0, 1, 1);
-	setAmplitude(0, 1, 2);
-	setAmplitude(0, 1, 3);
+	// Stop Fast: amplitude (i in I/Q mode) and q of every component
+	for (int channel = 0; channel < 2; channel++) {
+		for (int component = 0; component < 4; component++) {
+			amplitudeWord(channel, component)[1] = 0;
+		}
+	}
 
 	// Stop AWG
 	float reset[AWG_BUFF_SIZE];

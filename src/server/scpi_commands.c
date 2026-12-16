@@ -973,6 +973,151 @@ static scpi_result_t RP_ADC_GetSaturation(scpi_t * context) {
 	return SCPI_RES_OK;
 }
 
+static scpi_result_t RP_ADC_GetInputFilterCoefficients(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	uint32_t coeffs[4];
+	int result = getInputFilterCoefficients(numbers[0], coeffs);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	SCPI_ResultArrayUInt32(context, coeffs, 4, SCPI_FORMAT_ASCII);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_ADC_SetInputFilterCoefficients(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	uint32_t coeffs[4];
+	for (int i = 0; i < 4; i++) {
+		if (!SCPI_ParamUInt32(context, &coeffs[i], TRUE)) {
+			return returnSCPIStatus(context, INVALID_SCPI);
+		}
+	}
+	int result = setInputFilterCoefficients(numbers[0], coeffs[0], coeffs[1], coeffs[2], coeffs[3]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+static scpi_result_t RP_ADC_GetInputFilter(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	int result = getInputFilterEnabled(numbers[0]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	const char * name;
+	SCPI_ChoiceToName(onoff_modes, result, &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_ADC_SetInputFilter(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	int32_t mode;
+	if (!SCPI_ParamChoice(context, onoff_modes, &mode, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setInputFilterEnabled(numbers[0], mode);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+static scpi_result_t RP_DAC_GetChirp(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	SCPI_ResultDouble(context, getChirpRate(numbers[0], numbers[1]));
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_DAC_SetChirp(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	double rate;
+	if (!SCPI_ParamDouble(context, &rate, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setChirpRate(rate, numbers[0], numbers[1]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+static scpi_result_t RP_DAC_GetIQMode(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	int result = getIQMode(numbers[0], numbers[1]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	const char * name;
+	SCPI_ChoiceToName(onoff_modes, result, &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_DAC_SetIQMode(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	int32_t mode;
+	if (!SCPI_ParamChoice(context, onoff_modes, &mode, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setIQMode(mode, numbers[0], numbers[1]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+static scpi_result_t RP_DAC_GetIQ(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	double iq[2];
+	int result = getIQVolt(iq, numbers[0], numbers[1]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	SCPI_ResultArrayDouble(context, iq, 2, SCPI_FORMAT_ASCII);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_DAC_SetIQ(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	double i, q;
+	if (!SCPI_ParamDouble(context, &i, TRUE) || !SCPI_ParamDouble(context, &q, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setIQVolt(i, q, numbers[0], numbers[1]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
 static scpi_result_t RP_ClearStatusFlags(scpi_t * context) {
 	REQUIRE_IMAGE(12);
 	clearStatusFlags();
@@ -2027,6 +2172,12 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:FREQuency?", .callback = RP_DAC_GetFrequency,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:FREQuency", .callback = RP_DAC_SetFrequency,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:PHAse?", .callback = RP_DAC_GetPhase,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP", .callback = RP_DAC_SetChirp,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP?", .callback = RP_DAC_GetChirp,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:IQMode", .callback = RP_DAC_SetIQMode,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:IQMode?", .callback = RP_DAC_GetIQMode,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:IQ", .callback = RP_DAC_SetIQ,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:IQ?", .callback = RP_DAC_GetIQ,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:PHAse", .callback = RP_DAC_SetPhase,},
 	//{.pattern = "RP:DAC:MODe", .callback = RP_DAC_SetDACMode,},
 	//{.pattern = "RP:DAC:MODe?", .callback = RP_DAC_GetDACMode,},
@@ -2094,6 +2245,10 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:WatchDog:ALIVE?", .callback = RP_GetWatchdogAlive,},
 	{.pattern = "RP:WatchDog:STATus?", .callback = RP_GetWatchdogState,},
 	{.pattern = "RP:ADC:CHannel#:SATurated?", .callback = RP_ADC_GetSaturation,},
+	{.pattern = "RP:ADC:CHannel#:FILTer:COEFficients", .callback = RP_ADC_SetInputFilterCoefficients,},
+	{.pattern = "RP:ADC:CHannel#:FILTer:COEFficients?", .callback = RP_ADC_GetInputFilterCoefficients,},
+	{.pattern = "RP:ADC:CHannel#:FILTer", .callback = RP_ADC_SetInputFilter,},
+	{.pattern = "RP:ADC:CHannel#:FILTer?", .callback = RP_ADC_GetInputFilter,},
 	{.pattern = "RP:STATus:FLAGs:CLEar", .callback = RP_ClearStatusFlags,},
 	{.pattern = "RP:TRIGger:ALiVe", .callback = RP_SetKeepAliveReset,},
 	{.pattern = "RP:TRIGger:ALiVe?", .callback = RP_GetKeepAliveReset,},

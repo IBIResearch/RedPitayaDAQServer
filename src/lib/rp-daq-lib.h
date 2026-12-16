@@ -76,6 +76,12 @@
 
 #define DEFAULT_WATCHDOG_TIMEOUT 0.1 // s
 
+// Input filter: official LV defaults, KK scaled from 0xD9999A to a maximum gain of 1
+#define INPUT_FILTER_LV_AA 0x7D93
+#define INPUT_FILTER_LV_BB 0x437C7
+#define INPUT_FILTER_LV_KK 0xCA7342
+#define INPUT_FILTER_LV_PP 0x2666
+
 #define IMAGE_FEATURE_CLOCK_GUARD (1u << 24)
 #define CLOCK_GUARD_POISON 0xDEADC10Cu
 #define CLOCK_STATUS_LINK_OK (1u << 3)
@@ -120,6 +126,16 @@ extern int getWatchdogAlive();
 extern int getWatchdogState();
 extern int getSaturation(int);
 extern void clearStatusFlags();
+extern int setInputFilterCoefficients(int, uint32_t, uint32_t, uint32_t, uint32_t);
+extern int getInputFilterCoefficients(int, uint32_t *);
+extern int setInputFilterEnabled(int, int);
+extern int getInputFilterEnabled(int);
+extern int setChirpRate(double, int, int);
+extern double getChirpRate(int, int);
+extern int getIQMode(int, int);
+extern int setIQMode(int, int, int);
+extern int setIQVolt(double, double, int, int);
+extern int getIQVolt(double *, int, int);
 extern int loadBitstream();
 extern uint32_t getFPGAImageVersion();
 extern uint32_t getServerVersion();

@@ -485,6 +485,8 @@ include("CounterTrigger.jl")
 include("Counter.jl")
 include("Clock.jl")
 include("Status.jl")
+include("InputFilter.jl")
+include("ChirpIQ.jl")
 #include("Utility.jl")
 
 function destroy(rp::RedPitaya)
