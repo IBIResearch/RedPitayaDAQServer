@@ -23,6 +23,8 @@ ARG LINUX_SHA256=5101aecb9198c8153f6915b5f5186333b8e5f01b7f19ae465f39c14dc3a0a54
 # red-pitaya-notes commit that image/kernel/linux-6.18.patch, cma.c, xilinx_devcfg.c and
 # xilinx_zynq_defconfig come from
 ARG RPN_COMMIT=71c3402a015df6136bdb751e8b1531388b8e4f92
+ARG UBOOT_VERSION=2026.10
+ARG UBOOT_SHA256=2f880997fd893bc73f9bb17ae41c1eb6042bcbeda0d4a26b5eefe31db4fd0740
 
 # ---------------------------------------------------------------------------------------
 # x86-64 tools: ARM Linux cross compiler with the kernel and U-Boot build dependencies,
@@ -164,3 +166,29 @@ RUN export SOURCE_DATE_EPOCH=$(cat /epoch) KBUILD_BUILD_TIMESTAMP="@$(cat /epoch
       -undef -D__DTS__ -x assembler-with-cpp /in/kernel/zynq-red-pitaya.dts -o /work/devicetree.pp \
  && dtc -@ -I dts -O dtb -W no-unit_address_vs_reg -o /out/devicetree.dtb /work/devicetree.pp \
  && echo "$krel" > /out/kernelrelease
+
+# ---------------------------------------------------------------------------------------
+# U-Boot from the release sources, with the board's device tree, defconfig and default
+# environment added
+FROM tools AS uboot
+ARG UBOOT_VERSION
+ARG UBOOT_SHA256
+ADD --checksum=sha256:${UBOOT_SHA256} \
+    https://source.denx.de/u-boot/u-boot/-/archive/v${UBOOT_VERSION}/u-boot-v${UBOOT_VERSION}.tar.gz /dl/u-boot.tar.gz
+COPY image/uboot /in/uboot
+COPY --from=source /epoch /epoch
+WORKDIR /work/u-boot
+RUN export SOURCE_DATE_EPOCH=$(cat /epoch) \
+ && tar -xzf /dl/u-boot.tar.gz --strip-components=1 \
+ && test "$(grep -c -P '^\tzynq-zybo-z7\.dtb' arch/arm/dts/Makefile)" = 1 \
+ && sed -i 's|^\tzynq-zybo-z7.dtb|\tzynq-zybo-z7.dtb \\\n\tzynq-red-pitaya.dtb|' arch/arm/dts/Makefile \
+ && cp /in/uboot/zynq-red-pitaya.dts arch/arm/dts/ \
+ && cp /in/uboot/zynq_red_pitaya_defconfig configs/ \
+ && cp /in/uboot/red-pitaya-default.env board/xilinx/zynq/ \
+ && make ARCH=arm zynq_red_pitaya_defconfig \
+ # Every option of the defconfig must survive Kconfig (renamed options vanish silently).
+ && grep -v '^#' configs/zynq_red_pitaya_defconfig | grep . | while IFS= read -r line; do \
+      grep -qxF "$line" .config || { echo "not in .config: $line" >&2; exit 1; }; done \
+ && jobs=${JOBS:-$(( $(nproc) > 2 ? $(nproc) - 2 : 1 ))} \
+ && make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- -j"$jobs" all \
+ && mkdir /out && cp u-boot.bin /out/
