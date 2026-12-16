@@ -17,6 +17,10 @@
 #include <limits.h>
 #include "rp-daq-lib.h"
 
+#ifndef MAX
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#endif
+
 bool verbose = false;
 
 int mmapfd;
@@ -1599,19 +1603,32 @@ int getKeepAliveReset() {
 	return INVALID_VALUE;
 }
 
+// Keep-alive keeps the RAM writer running while the trigger is off. OFF releases it
+// once the write pointer stands still, waiting at most 500 ms: KEEPALIVE_TRIGGER_ON
+// (nothing changed) if the master trigger is still on, KEEPALIVE_TIMEOUT if the
+// write pointer kept moving (keep-alive is released anyway; the RAM writer resets
+// only between bursts).
 int setKeepAliveReset(int mode) {
 	if(mode == OFF) {
-		if(getMasterTrigger() == OFF) { // we only disable the Ram Writer if the trigger is off
-			uint32_t wp, wp_old, size;
-			wp_old = getWritePointer();
-			do {
-				usleep(100);
-				wp = getWritePointer();
-				size = getWritePointerDistance(wp_old, wp) - 1;
-				wp_old = wp;
-				printf("setRamWriterEnabled: wp %d  wp_old %d  size  %d \n", wp, wp_old, size);
-			} while(size > 0);
-			*((uint8_t *)(cfg + 1)) &= ~64;
+		if(getMasterTrigger() != OFF) {
+			return KEEPALIVE_TRIGGER_ON;
+		}
+		// one sample period plus margin, at least 100 us
+		int pollUs = MAX(100, (int)(4.0 * getDecimation() / 125.0));
+		int maxPolls = MAX(10, 500000 / pollUs);
+		int polls = 0;
+		uint32_t wp, wp_old, size;
+		wp_old = getWritePointer();
+		do {
+			usleep(pollUs);
+			wp = getWritePointer();
+			size = getWritePointerDistance(wp_old, wp) - 1;
+			wp_old = wp;
+		} while(size > 0 && ++polls < maxPolls);
+		*((uint8_t *)(cfg + 1)) &= ~64;
+		if(size > 0) {
+			printf("setKeepAliveReset: write pointer still moving after %d polls\n", polls);
+			return KEEPALIVE_TIMEOUT;
 		}
 	} else if(mode == ON) {
 		*((uint8_t *)(cfg + 1)) |= 64;
