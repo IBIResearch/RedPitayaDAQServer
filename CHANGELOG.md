@@ -3,7 +3,7 @@
 ## Unreleased
 
 - The server compiles with GCC 15 (Alpine 3.25): fixes in `rp-daq-lib.h`.
-- New build of the SD card image in `image/` (Alpine 3.25, Linux 6.18, U-Boot 2026.10): one `docker build` command builds it on Windows, Linux or macOS from pinned sources, and two builds of the same commit give the same zip. The new image has no Wi-Fi support, and each board creates its own `/etc/machine-id`.
+- New build of the SD card image in `image/` (Alpine 3.25, Linux 6.18, U-Boot 2026.10): one `docker build` command builds it on Windows, Linux or macOS from pinned sources, and two builds of the same commit give the same zip. The new image has no Wi-Fi support, and each board creates its own `/etc/machine-id`. The build also writes a CycloneDX SBOM that lists every package and version in the image and in the build tools.
 
 ## 0.11.3
 

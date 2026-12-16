@@ -9,12 +9,13 @@
 # image/ are not in it. Docker must run linux/arm/v7 containers (QEMU user emulation;
 # Docker Desktop has it, Docker Engine needs it registered once).
 #
-# Output: the SD card zip and its SHA-256.
+# Output: the SD card zip, its SHA-256, and a CycloneDX SBOM of everything that went into
+# the image or built it.
 
 # ---------------------------------------------------------------------------------------
 # Versions. Every download is pinned by digest, commit or SHA-256; apt installs from the
 # Debian snapshot of the base image's date. Alpine packages are the latest of the branch
-# at build time.
+# at build time; the SBOM lists them.
 ARG DEBIAN_IMAGE=debian:trixie-20261123-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 ARG DEBIAN_SNAPSHOT=20261123T000000Z
 ARG ARM_GNU_VERSION=13.3.rel1
@@ -213,7 +214,7 @@ COPY image/rootfs/build_root.sh /in/
 RUN sh /in/build_root.sh
 
 # ---------------------------------------------------------------------------------------
-# SD card content and zip
+# SD card content, zip and SBOM
 FROM tools AS assemble
 ARG ALPINE_BRANCH
 ARG ALPINE_UBOOT_VERSION
@@ -226,7 +227,7 @@ COPY --from=kernel /out /work/kernel
 COPY --from=rootfs /out /work/rootfs
 COPY --from=source /sbom /work/source
 COPY --from=source /epoch /epoch
-COPY image/boot.bif image/uEnv.txt /in/
+COPY image/boot.bif image/uEnv.txt image/sbom.py /in/
 WORKDIR /work
 # initramfs of Alpine, without the parts that the modloop and the apkovl provide. All
 # archives get sorted entries and the commit time as file time.
@@ -253,6 +254,29 @@ RUN export SOURCE_DATE_EPOCH=$(cat /epoch) LC_ALL=C \
  && mkdir /result \
  && (cd sd && find . -mindepth 1 -printf '%P\n' | sort | zip -q -X -@ /result/$name.zip) \
  && (cd /result && sha256sum $name.zip > $name.zip.sha256)
+
+# sbom.py reads the versions from the environment, where RUN finds these ARGs.
+ARG DEBIAN_IMAGE
+ARG DEBIAN_SNAPSHOT
+ARG ARM_GNU_VERSION
+ARG ARM_GNU_SHA256
+ARG LOPPER_COMMIT
+ARG EMBEDDEDSW_COMMIT
+ARG BOOTGEN_COMMIT
+ARG LINUX_VERSION
+ARG LINUX_SHA256
+ARG RPN_COMMIT
+ARG UBOOT_VERSION
+ARG UBOOT_SHA256
+ARG ALPINE_IMAGE
+ARG ALPINE_BRANCH
+ARG ALPINE_UBOOT_VERSION
+ARG ALPINE_UBOOT_SHA256
+RUN export SOURCE_DATE_EPOCH=$(cat /epoch) \
+ && dpkg-query -W -f '${Package} ${Version} ${Architecture}\n' > /work/dpkg.txt \
+ && pip list --format=json > /work/pip.json \
+ && name=$(basename /result/*.zip .zip) \
+ && python3 /in/sbom.py /work /result/$name.zip > /result/$name.cdx.json
 
 FROM scratch
 COPY --from=assemble /result /
