@@ -59,7 +59,7 @@ cat > /etc/motd <<'EOF_CAT'
 Welcome to the Red Pitaya DAQ Server Alpine Linux!
 
 Please head to ~/apps/RedPitayaDAQServer for working with the server and its components.
-For further help please refer to the documentation at https://tknopp.github.io/RedPitayaDAQServer/dev/index.html.
+For further help please refer to the documentation at https://ibiresearch.github.io/RedPitayaDAQServer/dev/index.html.
 EOF_CAT
 
 ln -sfn $sd/apps /root/apps
