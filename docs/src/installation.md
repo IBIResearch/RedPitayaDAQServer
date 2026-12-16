@@ -88,6 +88,8 @@ The SD card image is built by `image/Dockerfile` with a single `docker build` co
 docker run --privileged --rm tonistiigi/binfmt --install arm
 ```
 
+Docker Engine is open source (Apache 2.0) and free for any use. Docker Desktop requires a paid subscription for commercial use in companies with 250 or more employees or more than USD 10 million annual revenue. Free alternatives are Docker Engine installed in a Linux distribution under WSL2 on Windows, or [Rancher Desktop](https://rancherdesktop.io/), which runs Docker Engine on Windows and macOS.
+
 The build takes the FPGA images as a required input: a folder with `daq_xc7z010clg400-1.bit` and `daq_xc7z020clg400-1.bit`, either built as described [below](#FPGA-Images) or taken from a release. From the root of a git clone of the repository (not a `git worktree`, whose `.git` points outside the build context) run
 ```
 docker build -f image/Dockerfile --build-context bitfiles=<folder> --output build/image .
