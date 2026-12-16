@@ -9,11 +9,14 @@
 //
 // i is the amplitude field read as signed, so i = amplitude/2 gives the same
 // wave as mode 0. Latency 3 cycles from x to wave; cos_in and valid come from
-// the DDS and are delayed by the latency of the signal generator (COS_DELAY)
-// to stay aligned with x. While valid is low (the DDS after its reset has not
-// delivered its first sample yet), x and cos_in count as 0, so the output
-// starts at the first DDS sample instead of with the values the DDS shows
-// before it.
+// the DDS and are delayed by the latency of the signal generator (COS_DELAY,
+// at least 2) to stay aligned with x.
+//
+// After its reset the DDS repeats the sample at its phase offset while valid
+// is low, and its first valid sample is one phase increment later. x and
+// cos_in count as 0 up to the last sample before the first valid one, so the
+// output starts with exactly one sample at the phase offset, followed by the
+// valid samples.
 module component_mult #
 (
     parameter integer COS_DELAY = 2
@@ -48,8 +51,8 @@ reg signed [33:0] sum = 0;
 always @(posedge clk) begin
     m1 <= iq_mode ? {amplitude, 1'b0} : {1'b0, amplitude};
     m2 <= iq_mode ? {q, 1'b0} : 17'sd0;
-    x_r <= valid_d[COS_DELAY-1] ? x : 16'sd0;
-    c_r <= valid_d[COS_DELAY-1] ? cos_d[COS_DELAY-1] : 16'sd0;
+    x_r <= valid_d[COS_DELAY-2] ? x : 16'sd0;
+    c_r <= valid_d[COS_DELAY-2] ? cos_d[COS_DELAY-1] : 16'sd0;
     p1 <= m1 * x_r;
     p2 <= m2 * c_r;
     sum <= p1 + p2;
