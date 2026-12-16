@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The server compiles with GCC 15 (Alpine 3.25): fixes in `rp-daq-lib.h`.
+
 ## 0.11.3
 
 This release tries to fix as many different sources of potential hangs or crashes as possible, aiming at improving stability without major FPGA changes.
