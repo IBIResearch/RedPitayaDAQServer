@@ -30,7 +30,7 @@ module reset_manager #
     input [1:0] ramp_state_0,
     input [1:0] ramp_state_1,
     input [5:0] saturation,
-    input [351:0] ctrl_cfg,
+    input [543:0] ctrl_cfg,
     output [1:0] ramping_enable,
     output [1:0] start_ramp_down,
     output [3:0] pdm_output_on,

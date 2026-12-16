@@ -129,12 +129,10 @@ set bCheckIPsPassed 1
 set bCheckIPs 1
 if { $bCheckIPs == 1 } {
    set list_check_ips "\ 
-pavel-demin:user:axis_variable:1.0\
 xilinx.com:ip:dds_compiler:6.0\
-xilinx.com:ip:mult_gen:12.0\
 jbeuke:user:signal_generator:1.0\
 xilinx.com:ip:util_vector_logic:2.0\
-xilinx.com:ip:xlconcat:2.1\
+xilinx.com:ip:xlslice:1.0\
 "
 
    set list_ips_missing ""
@@ -152,6 +150,32 @@ xilinx.com:ip:xlconcat:2.1\
       set bCheckIPsPassed 0
    }
 
+}
+
+##################################################################
+# CHECK Modules
+##################################################################
+set bCheckModules 1
+if { $bCheckModules == 1 } {
+   set list_check_mods "\ 
+chirp_pinc\
+component_mult\
+"
+
+   set list_mods_missing ""
+   common::send_gid_msg -ssname BD::TCL -id 2020 -severity "INFO" "Checking if the following modules exist in the project's sources: $list_check_mods ."
+
+   foreach mod_vlnv $list_check_mods {
+      if { [can_resolve_reference $mod_vlnv] == 0 } {
+         lappend list_mods_missing $mod_vlnv
+      }
+   }
+
+   if { $list_mods_missing ne "" } {
+      catch {common::send_gid_msg -ssname BD::TCL -id 2021 -severity "ERROR" "The following module(s) are not found in the project: $list_mods_missing" }
+      common::send_gid_msg -ssname BD::TCL -id 2022 -severity "INFO" "Please add source files for the missing module(s) above."
+      set bCheckIPsPassed 0
+   }
 }
 
 if { $bCheckIPsPassed != 1 } {
@@ -207,17 +231,35 @@ proc create_root_design { parentCell } {
   set amplitude [ create_bd_port -dir I -from 15 -to 0 -type data amplitude ]
   set aresetn [ create_bd_port -dir I -type rst aresetn ]
   set cfg_data [ create_bd_port -dir I -from 47 -to 0 cfg_data ]
+  set chirp_rate [ create_bd_port -dir I -from 31 -to 0 chirp_rate ]
   set freq [ create_bd_port -dir I -from 47 -to 0 freq ]
   set m_axis_data_tvalid_1 [ create_bd_port -dir O m_axis_data_tvalid_1 ]
   set phase [ create_bd_port -dir I -from 47 -to 0 phase ]
   set resync [ create_bd_port -dir I resync ]
   set wave [ create_bd_port -dir O -from 15 -to 0 -type data wave ]
 
-  # Create instance: axis_variable_A_channel_1, and set properties
-  set axis_variable_A_channel_1 [ create_bd_cell -type ip -vlnv pavel-demin:user:axis_variable:1.0 axis_variable_A_channel_1 ]
-  set_property CONFIG.AXIS_TDATA_WIDTH {96} $axis_variable_A_channel_1
-
-
+  # Create instance: chirp_pinc_0, and set properties
+  set block_name chirp_pinc
+  set block_cell_name chirp_pinc_0
+  if { [catch {set chirp_pinc_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   } elseif { $chirp_pinc_0 eq "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   }
+  
+  # Create instance: component_mult_0, and set properties
+  set block_name component_mult
+  set block_cell_name component_mult_0
+  if { [catch {set component_mult_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   } elseif { $component_mult_0 eq "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   }
+  
   # Create instance: dds_compiler_A_channel_1, and set properties
   set dds_compiler_A_channel_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:dds_compiler:6.0 dds_compiler_A_channel_1 ]
   set_property -dict [list \
@@ -238,7 +280,7 @@ proc create_root_design { parentCell } {
     CONFIG.Noise_Shaping {Taylor_Series_Corrected} \
     CONFIG.Optimization_Goal {Auto} \
     CONFIG.Output_Frequency1 {0} \
-    CONFIG.Output_Selection {Sine} \
+    CONFIG.Output_Selection {Sine_and_Cosine} \
     CONFIG.Output_Width {16} \
     CONFIG.PINC1 {0} \
     CONFIG.POFF1 {0} \
@@ -252,22 +294,6 @@ proc create_root_design { parentCell } {
     CONFIG.S_PHASE_Has_TUSER {Not_Required} \
     CONFIG.Spurious_Free_Dynamic_Range {45} \
   ] $dds_compiler_A_channel_1
-
-
-  # Create instance: mult_gen_0, and set properties
-  set mult_gen_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:mult_gen:12.0 mult_gen_0 ]
-  set_property -dict [list \
-    CONFIG.Multiplier_Construction {Use_Mults} \
-    CONFIG.OutputWidthHigh {30} \
-    CONFIG.OutputWidthLow {15} \
-    CONFIG.PipeStages {3} \
-    CONFIG.PortAType {Unsigned} \
-    CONFIG.PortAWidth {16} \
-    CONFIG.PortBType {Signed} \
-    CONFIG.PortBWidth {16} \
-    CONFIG.SyncClear {false} \
-    CONFIG.Use_Custom_Output_Width {true} \
-  ] $mult_gen_0
 
 
   # Create instance: signal_generator_0, and set properties
@@ -292,53 +318,90 @@ proc create_root_design { parentCell } {
   set_property CONFIG.C_SIZE {1} $util_vector_logic_1
 
 
-  # Create instance: xlconcat_A_channel_1, and set properties
-  set xlconcat_A_channel_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 xlconcat_A_channel_1 ]
+  # Create instance: cos_slice, and set properties
+  set cos_slice [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 cos_slice ]
   set_property -dict [list \
-    CONFIG.IN0_WIDTH {48} \
-    CONFIG.IN1_WIDTH {48} \
-    CONFIG.IN2_WIDTH {8} \
-    CONFIG.NUM_PORTS {2} \
-  ] $xlconcat_A_channel_1
+    CONFIG.DIN_FROM {15} \
+    CONFIG.DIN_TO {0} \
+    CONFIG.DIN_WIDTH {32} \
+  ] $cos_slice
+
+  # Create instance: iq_mode_slice, and set properties
+  set iq_mode_slice [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 iq_mode_slice ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {16} \
+    CONFIG.DIN_TO {16} \
+    CONFIG.DIN_WIDTH {48} \
+  ] $iq_mode_slice
+
+  # Create instance: q_slice, and set properties
+  set q_slice [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 q_slice ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {47} \
+    CONFIG.DIN_TO {32} \
+    CONFIG.DIN_WIDTH {48} \
+  ] $q_slice
+
+  # Create instance: sin_slice, and set properties
+  set sin_slice [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 sin_slice ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {31} \
+    CONFIG.DIN_TO {16} \
+    CONFIG.DIN_WIDTH {32} \
+  ] $sin_slice
 
 
   # Create interface connections
-  connect_bd_intf_net -intf_net axis_variable_A_channel_1_M_AXIS [get_bd_intf_pins axis_variable_A_channel_1/M_AXIS] [get_bd_intf_pins dds_compiler_A_channel_1/S_AXIS_CONFIG]
-  connect_bd_intf_net -intf_net dds_compiler_A_channel_1_M_AXIS_DATA [get_bd_intf_pins dds_compiler_A_channel_1/M_AXIS_DATA] [get_bd_intf_pins signal_generator_0/s_axis]
+  connect_bd_intf_net -intf_net chirp_pinc_0_m_axis [get_bd_intf_pins chirp_pinc_0/m_axis] [get_bd_intf_pins dds_compiler_A_channel_1/S_AXIS_CONFIG]
   connect_bd_intf_net -intf_net dds_compiler_A_channel_1_M_AXIS_PHASE [get_bd_intf_pins dds_compiler_A_channel_1/M_AXIS_PHASE] [get_bd_intf_pins signal_generator_0/s_axis_phase]
 
   # Create port connections
   connect_bd_net -net amplitude_A_channel_1_slice1_Dout  [get_bd_ports amplitude] \
-  [get_bd_pins mult_gen_0/A]
+  [get_bd_pins component_mult_0/amplitude]
   connect_bd_net -net aresetn_1  [get_bd_ports aresetn] \
-  [get_bd_pins axis_variable_A_channel_1/aresetn] \
   [get_bd_pins signal_generator_0/aresetn] \
   [get_bd_pins util_vector_logic_1/Op2]
+  connect_bd_net -net chirp_rate_1  [get_bd_ports chirp_rate] \
+  [get_bd_pins chirp_pinc_0/rate]
   connect_bd_net -net clk_wiz_0_clk_internal  [get_bd_ports aclk] \
-  [get_bd_pins axis_variable_A_channel_1/aclk] \
+  [get_bd_pins chirp_pinc_0/aclk] \
+  [get_bd_pins component_mult_0/clk] \
   [get_bd_pins dds_compiler_A_channel_1/aclk] \
-  [get_bd_pins mult_gen_0/CLK] \
   [get_bd_pins signal_generator_0/clk]
+  connect_bd_net -net cos_slice_Dout  [get_bd_pins cos_slice/Dout] \
+  [get_bd_pins component_mult_0/cos_in]
+  connect_bd_net -net dds_compiler_A_channel_1_m_axis_data_tdata  [get_bd_pins dds_compiler_A_channel_1/m_axis_data_tdata] \
+  [get_bd_pins cos_slice/Din] \
+  [get_bd_pins sin_slice/Din]
+  connect_bd_net -net dds_compiler_A_channel_1_m_axis_data_tvalid  [get_bd_pins dds_compiler_A_channel_1/m_axis_data_tvalid] \
+  [get_bd_pins signal_generator_0/s_axis_tvalid]
   connect_bd_net -net freq_1  [get_bd_ports freq] \
-  [get_bd_pins xlconcat_A_channel_1/In0]
-  connect_bd_net -net mult_gen_0_P  [get_bd_pins mult_gen_0/P] \
+  [get_bd_pins chirp_pinc_0/pinc0]
+  connect_bd_net -net component_mult_0_wave  [get_bd_pins component_mult_0/wave] \
   [get_bd_ports wave]
+  connect_bd_net -net iq_mode_slice_Dout  [get_bd_pins iq_mode_slice/Dout] \
+  [get_bd_pins component_mult_0/iq_mode]
   connect_bd_net -net phase_1  [get_bd_ports phase] \
-  [get_bd_pins xlconcat_A_channel_1/In1]
+  [get_bd_pins chirp_pinc_0/poff]
   connect_bd_net -net phase_A_channel_1_slice1_Dout  [get_bd_ports cfg_data] \
+  [get_bd_pins iq_mode_slice/Din] \
+  [get_bd_pins q_slice/Din] \
   [get_bd_pins signal_generator_0/cfg_data]
+  connect_bd_net -net q_slice_Dout  [get_bd_pins q_slice/Dout] \
+  [get_bd_pins component_mult_0/q]
   connect_bd_net -net resync_1  [get_bd_ports resync] \
   [get_bd_pins util_vector_logic_0/Op1]
   connect_bd_net -net signal_generator_0_m_axis_tdata  [get_bd_pins signal_generator_0/m_axis_tdata] \
-  [get_bd_pins mult_gen_0/B]
+  [get_bd_pins component_mult_0/x]
   connect_bd_net -net signal_generator_0_m_axis_tvalid  [get_bd_pins signal_generator_0/m_axis_tvalid] \
   [get_bd_ports m_axis_data_tvalid_1]
   connect_bd_net -net util_vector_logic_0_Res  [get_bd_pins util_vector_logic_0/Res] \
   [get_bd_pins util_vector_logic_1/Op1]
+  connect_bd_net -net sin_slice_Dout  [get_bd_pins sin_slice/Dout] \
+  [get_bd_pins signal_generator_0/s_axis_tdata]
   connect_bd_net -net util_vector_logic_1_Res  [get_bd_pins util_vector_logic_1/Res] \
+  [get_bd_pins chirp_pinc_0/aresetn] \
   [get_bd_pins dds_compiler_A_channel_1/aresetn]
-  connect_bd_net -net xlconcat_A_channel_1_dout  [get_bd_pins xlconcat_A_channel_1/dout] \
-  [get_bd_pins axis_variable_A_channel_1/cfg_data]
 
   # Create address segments
 

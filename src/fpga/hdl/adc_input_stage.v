@@ -17,10 +17,11 @@
 //   4..7  channel B: same
 //   8     bit 0: filter enable channel A, bit 1: filter enable channel B
 //   9, 10 used by reset_manager
+//   11..16 chirp rates of the sine components 1..3 of channel A, then B
 module adc_input_stage (
     input clk,
     input aresetn,
-    input [351:0] ctrl_cfg,
+    input [543:0] ctrl_cfg,
     input [31:0] adc_in,         // channel A in [13:0], channel B in [29:16]
     output [31:0] adc_out,       // same layout, sign-extended to 16 bit
     output [1:0] adc_overload,   // ADC code at -8192 or 8191, per channel

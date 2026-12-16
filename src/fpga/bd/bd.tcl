@@ -856,6 +856,7 @@ proc create_hier_cell_signal_compose1 { parentCell nameHier } {
   create_bd_pin -dir O -from 15 -to 0 -type data S
   create_bd_pin -dir I -type clk aclk
   create_bd_pin -dir I -type rst aresetn
+  create_bd_pin -dir I -from 95 -to 0 chirp_rates
   create_bd_pin -dir I disable_dac
   create_bd_pin -dir I enable_ramping
   create_bd_pin -dir O -from 0 -to 0 m_axis_data_tvalid_1
@@ -962,6 +963,33 @@ proc create_hier_cell_signal_compose1 { parentCell nameHier } {
   # Create instance: xlconstant_0, and set properties
   set xlconstant_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 xlconstant_0 ]
 
+  # Create instance: chirp_rate_0, and set properties
+  set chirp_rate_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_rate_0 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {31} \
+    CONFIG.DIN_TO {0} \
+    CONFIG.DIN_WIDTH {96} \
+    CONFIG.DOUT_WIDTH {32} \
+  ] $chirp_rate_0
+
+  # Create instance: chirp_rate_1, and set properties
+  set chirp_rate_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_rate_1 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {63} \
+    CONFIG.DIN_TO {32} \
+    CONFIG.DIN_WIDTH {96} \
+    CONFIG.DOUT_WIDTH {32} \
+  ] $chirp_rate_1
+
+  # Create instance: chirp_rate_2, and set properties
+  set chirp_rate_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_rate_2 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {95} \
+    CONFIG.DIN_TO {64} \
+    CONFIG.DIN_WIDTH {96} \
+    CONFIG.DOUT_WIDTH {32} \
+  ] $chirp_rate_2
+
   # Create interface connections
   connect_bd_intf_net -intf_net awg_bram_1 [get_bd_intf_pins awg_bram] [get_bd_intf_pins waveform_awg1/awg_bram]
 
@@ -1060,6 +1088,17 @@ proc create_hier_cell_signal_compose1 { parentCell nameHier } {
   connect_bd_net -net xlconstant_0_dout  [get_bd_pins xlconstant_0/dout] \
   [get_bd_pins signal_composer_0/valid3]
 
+  connect_bd_net -net chirp_rates_1  [get_bd_pins chirp_rates] \
+  [get_bd_pins chirp_rate_0/Din] \
+  [get_bd_pins chirp_rate_1/Din] \
+  [get_bd_pins chirp_rate_2/Din]
+  connect_bd_net -net chirp_rate_0_Dout  [get_bd_pins chirp_rate_0/Dout] \
+  [get_bd_pins waveform_gen_0/chirp_rate]
+  connect_bd_net -net chirp_rate_1_Dout  [get_bd_pins chirp_rate_1/Dout] \
+  [get_bd_pins waveform_gen_1/chirp_rate]
+  connect_bd_net -net chirp_rate_2_Dout  [get_bd_pins chirp_rate_2/Dout] \
+  [get_bd_pins waveform_gen_2/chirp_rate]
+
   # Restore current instance
   current_bd_instance $oldCurInst
 }
@@ -1107,6 +1146,7 @@ proc create_hier_cell_signal_compose { parentCell nameHier } {
   create_bd_pin -dir O -from 15 -to 0 -type data S
   create_bd_pin -dir I -type clk aclk
   create_bd_pin -dir I -type rst aresetn
+  create_bd_pin -dir I -from 95 -to 0 chirp_rates
   create_bd_pin -dir I disable_dac
   create_bd_pin -dir I enable_ramping
   create_bd_pin -dir O -from 0 -to 0 m_axis_data_tvalid_1
@@ -1213,6 +1253,33 @@ proc create_hier_cell_signal_compose { parentCell nameHier } {
   # Create instance: xlconstant_0, and set properties
   set xlconstant_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 xlconstant_0 ]
 
+  # Create instance: chirp_rate_0, and set properties
+  set chirp_rate_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_rate_0 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {31} \
+    CONFIG.DIN_TO {0} \
+    CONFIG.DIN_WIDTH {96} \
+    CONFIG.DOUT_WIDTH {32} \
+  ] $chirp_rate_0
+
+  # Create instance: chirp_rate_1, and set properties
+  set chirp_rate_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_rate_1 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {63} \
+    CONFIG.DIN_TO {32} \
+    CONFIG.DIN_WIDTH {96} \
+    CONFIG.DOUT_WIDTH {32} \
+  ] $chirp_rate_1
+
+  # Create instance: chirp_rate_2, and set properties
+  set chirp_rate_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_rate_2 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {95} \
+    CONFIG.DIN_TO {64} \
+    CONFIG.DIN_WIDTH {96} \
+    CONFIG.DOUT_WIDTH {32} \
+  ] $chirp_rate_2
+
   # Create interface connections
   connect_bd_intf_net -intf_net awg_bram_1 [get_bd_intf_pins awg_bram] [get_bd_intf_pins waveform_awg/awg_bram]
 
@@ -1310,6 +1377,17 @@ proc create_hier_cell_signal_compose { parentCell nameHier } {
   [get_bd_pins signal_composer_0/wave2]
   connect_bd_net -net xlconstant_0_dout  [get_bd_pins xlconstant_0/dout] \
   [get_bd_pins signal_composer_0/valid3]
+
+  connect_bd_net -net chirp_rates_1  [get_bd_pins chirp_rates] \
+  [get_bd_pins chirp_rate_0/Din] \
+  [get_bd_pins chirp_rate_1/Din] \
+  [get_bd_pins chirp_rate_2/Din]
+  connect_bd_net -net chirp_rate_0_Dout  [get_bd_pins chirp_rate_0/Dout] \
+  [get_bd_pins waveform_gen_0/chirp_rate]
+  connect_bd_net -net chirp_rate_1_Dout  [get_bd_pins chirp_rate_1/Dout] \
+  [get_bd_pins waveform_gen_1/chirp_rate]
+  connect_bd_net -net chirp_rate_2_Dout  [get_bd_pins chirp_rate_2/Dout] \
+  [get_bd_pins waveform_gen_2/chirp_rate]
 
   # Restore current instance
   current_bd_instance $oldCurInst
@@ -1722,7 +1800,7 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   create_bd_pin -dir O -from 127 -to 0 cfg_data
   create_bd_pin -dir O clk_in_sel
   create_bd_pin -dir O -from 95 -to 0 counter_trigger_cfg
-  create_bd_pin -dir O -from 351 -to 0 ctrl_cfg
+  create_bd_pin -dir O -from 543 -to 0 ctrl_cfg
   create_bd_pin -dir I -from 63 -to 0 counter_trigger_sts
   create_bd_pin -dir I -from 31 -to 0 curr_pdm_values
   create_bd_pin -dir O -from 1663 -to 0 dac_cfg
@@ -1755,7 +1833,7 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   set axi_cfg_register_ctrl [ create_bd_cell -type ip -vlnv pavel-demin:user:axi_cfg_register:1.0 axi_cfg_register_ctrl ]
   set_property -dict [list \
     CONFIG.AXI_ADDR_WIDTH {32} \
-    CONFIG.CFG_DATA_WIDTH {352} \
+    CONFIG.CFG_DATA_WIDTH {544} \
   ] $axi_cfg_register_ctrl
 
 
@@ -2611,6 +2689,7 @@ proc create_hier_cell_fourier_synth_standard { parentCell nameHier } {
   create_bd_pin -dir I -type clk aclk
   create_bd_pin -dir I -from 1 -to 0 aresetn
   create_bd_pin -dir I -from 1663 -to 0 cfg_data
+  create_bd_pin -dir I -from 191 -to 0 chirp_rates
   create_bd_pin -dir I -from 1 -to 0 enable_dac
   create_bd_pin -dir I -from 1 -to 0 enable_ramping
   create_bd_pin -dir I -from 31 -to 0 oa_dac
@@ -2753,6 +2832,24 @@ proc create_hier_cell_fourier_synth_standard { parentCell nameHier } {
   ] $xlslice_9
 
 
+  # Create instance: chirp_rates_A, and set properties
+  set chirp_rates_A [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_rates_A ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {95} \
+    CONFIG.DIN_TO {0} \
+    CONFIG.DIN_WIDTH {192} \
+    CONFIG.DOUT_WIDTH {96} \
+  ] $chirp_rates_A
+
+  # Create instance: chirp_rates_B, and set properties
+  set chirp_rates_B [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_rates_B ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {191} \
+    CONFIG.DIN_TO {96} \
+    CONFIG.DIN_WIDTH {192} \
+    CONFIG.DOUT_WIDTH {96} \
+  ] $chirp_rates_B
+
   # Create interface connections
   connect_bd_intf_net -intf_net awg_0_bram_1 [get_bd_intf_pins awg_0_bram] [get_bd_intf_pins signal_compose/awg_bram]
   connect_bd_intf_net -intf_net awg_1_bram_1 [get_bd_intf_pins awg_1_bram] [get_bd_intf_pins signal_compose1/awg_bram]
@@ -2828,6 +2925,14 @@ proc create_hier_cell_fourier_synth_standard { parentCell nameHier } {
   [get_bd_pins signal_compose/resync_dac]
   connect_bd_net -net xlslice_7_Dout  [get_bd_pins xlslice_7/Dout] \
   [get_bd_pins signal_compose1/resync_dac]
+
+  connect_bd_net -net chirp_rates_1  [get_bd_pins chirp_rates] \
+  [get_bd_pins chirp_rates_A/Din] \
+  [get_bd_pins chirp_rates_B/Din]
+  connect_bd_net -net chirp_rates_A_Dout  [get_bd_pins chirp_rates_A/Dout] \
+  [get_bd_pins signal_compose/chirp_rates]
+  connect_bd_net -net chirp_rates_B_Dout  [get_bd_pins chirp_rates_B/Dout] \
+  [get_bd_pins signal_compose1/chirp_rates]
 
   # Restore current instance
   current_bd_instance $oldCurInst
@@ -4085,6 +4190,15 @@ proc create_root_design { parentCell } {
      return 1
    }
   
+  # Create instance: chirp_rates_slice, and set properties
+  set chirp_rates_slice [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_rates_slice ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {543} \
+    CONFIG.DIN_TO {352} \
+    CONFIG.DIN_WIDTH {544} \
+    CONFIG.DOUT_WIDTH {192} \
+  ] $chirp_rates_slice
+
   # Create instance: xlconcat_saturation, and set properties
   set xlconcat_saturation [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 xlconcat_saturation ]
   set_property -dict [list \
@@ -4320,7 +4434,10 @@ proc create_root_design { parentCell } {
   [get_bd_pins reset_manager_0/saturation]
   connect_bd_net -net system_ctrl_cfg  [get_bd_pins system/ctrl_cfg] \
   [get_bd_pins adc_input_stage_0/ctrl_cfg] \
+  [get_bd_pins chirp_rates_slice/Din] \
   [get_bd_pins reset_manager_0/ctrl_cfg]
+  connect_bd_net -net chirp_rates_slice_Dout  [get_bd_pins chirp_rates_slice/Dout] \
+  [get_bd_pins fourier_synth_standard/chirp_rates]
   connect_bd_net -net axis_red_pitaya_adc_0_m_axis_tvalid  [get_bd_pins axis_red_pitaya_adc_0/m_axis_tvalid] \
   [get_bd_pins write_to_ram/s_axis_data_tvalid]
   connect_bd_net -net axis_red_pitaya_dac_0_dac_clk  [get_bd_pins axis_red_pitaya_dac_0/dac_clk] \
