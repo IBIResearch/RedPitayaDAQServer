@@ -10,7 +10,7 @@
 //    reset after losing its input clock) and the interconnect/registers are reset
 //    once the clock is back, so the AXI domain is clean again. Sticky bits tell the
 //    server that the PL configuration was lost.
-//  * link_ok / ds_aresetn gate the AXI guards and reset the FCLK side of the
+//  * link_ok / ds_aresetn gate the AXI guard and reset the FCLK side of the
 //    interconnect clock converters together with the clk_internal side.
 module clk_supervisor #
 (
@@ -27,11 +27,8 @@ module clk_supervisor #
   input  wire [31:0] ctrl,             // bit0 force MMCM reset, bit1 auto relock, bit2 relatch pin, bit3 request PL AXI reset
   input  wire        clr,              // clear sticky bits and counters
   input  wire        dead0,
-  input  wire        dead1,
   input  wire        timeout0,
-  input  wire        timeout1,
   input  wire        blocked0,
-  input  wire        blocked1,
   (* X_INTERFACE_INFO = "xilinx.com:signal:reset:1.0 fclk_aresetn RST", X_INTERFACE_PARAMETER = "POLARITY ACTIVE_LOW" *)
   output wire        fclk_aresetn,     // FCLK_RESET0_N synchronized to fclk
   (* X_INTERFACE_INFO = "xilinx.com:signal:reset:1.0 mmcm0_reset RST", X_INTERFACE_PARAMETER = "POLARITY ACTIVE_HIGH" *)
@@ -59,8 +56,8 @@ module clk_supervisor #
     else              rstn_meta <= {rstn_meta[0], 1'b1};
   wire frst_n = rstn_meta[1];
   assign fclk_aresetn = frst_n;
-  wire timeout_evt = timeout0 | timeout1;
-  wire blocked_evt = blocked0 | blocked1;
+  wire timeout_evt = timeout0;
+  wire blocked_evt = blocked0;
 
   always @(posedge fclk)
   begin
@@ -220,7 +217,7 @@ module clk_supervisor #
                     st_dead,               // [10] clk_internal stopped at least once
                     st_lk1,                // [9]  MMCM1 (SATA) lost lock
                     st_lk0,                // [8]  MMCM0 lost lock
-                    dead1,                 // [7]  GP1 guard dead
+                    1'b0,                  // [7]
                     dead0,                 // [6]  GP0 guard dead
                     pin,                   // [5]  DIO0_N now
                     clk_in_sel,            // [4]  latched clock source (1 = master)
