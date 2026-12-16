@@ -96,9 +96,63 @@ scpi_choice_def_t server_modes[] = {
 	SCPI_CHOICE_LIST_END
 };
 
+// Commands for functions of a newer FPGA image fail on older images, whose
+// registers do not exist.
+#define REQUIRE_IMAGE(version) \
+	if (getFPGAImageVersion() < (version)) { \
+		return returnSCPIStatus(context, INVALID_IMAGE); \
+	}
+
 static scpi_result_t RP_GetImageVersion(scpi_t * context) {
 	SCPI_ResultUInt32(context, getFPGAImageVersion());
 	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_GetClockStatus(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultUInt32(context, getClockStatus());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_GetClockCounters(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultUInt32(context, getClockCounters());
+	return SCPI_RES_OK;
+}
+
+// Resets both MMCMs; the PL registers are reset with them, so the PL defaults are
+// applied afterwards. Only in configuration mode.
+static scpi_result_t RP_ResetClock(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int result = resetPLClock();
+	if (result != 0) {
+		return returnSCPIStatus(context, result < 0 ? result : INVALID_VALUE);
+	}
+	plDefaultsPending = true;
+	applyPLDefaultsIfClockOK();
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+// Clears the sticky clock status (lock losses, configuration lost). If the PL
+// configuration was lost or never applied, the PL defaults are applied first.
+// Only in configuration mode; fails while the PL clock is missing.
+static scpi_result_t RP_ClearClockStatus(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	if (!isPLClockOK()) {
+		return returnSCPIStatus(context, INVALID_VALUE);
+	}
+	if (isPLConfigLost()) {
+		plDefaultsPending = true;
+	}
+	applyPLDefaultsIfClockOK();
+	clearClockStatus();
+	return returnSCPIStatus(context, SUCCESS);
 }
 
 static scpi_result_t RP_GetServerVersion(scpi_t * context) {
@@ -862,6 +916,68 @@ static scpi_result_t RP_SetWatchdogMode(scpi_t * context) {
 	return returnSCPIStatus(context, SUCCESS);
 }
 
+static scpi_result_t RP_GetWatchdogTimeout(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultDouble(context, getWatchdogTimeout());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_SetWatchdogTimeout(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	double timeout;
+	if (!SCPI_ParamDouble(context, &timeout, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setWatchdogTimeout(timeout);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+static scpi_result_t RP_GetWatchdogAlive(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	const char * name;
+	SCPI_ChoiceToName(onoff_modes, getWatchdogAlive(), &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_SetWatchdogAlive(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t mode;
+	if (!SCPI_ParamChoice(context, onoff_modes, &mode, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setWatchdogAlive(mode);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+static scpi_result_t RP_GetWatchdogState(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultInt32(context, getWatchdogState());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_ADC_GetSaturation(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	SCPI_ResultInt32(context, getSaturation(numbers[0]));
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_ClearStatusFlags(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	clearStatusFlags();
+	return returnSCPIStatus(context, SUCCESS);
+}
 
 static scpi_result_t RP_ADC_GetFIREnabled(scpi_t * context) {
 	const char * name;
@@ -1896,6 +2012,10 @@ const scpi_command_t scpi_commands[] = {
 
 	/* RP-DAQ */
 	{.pattern = "RP:VERsion:IMAGe?", .callback = RP_GetImageVersion,},
+	{.pattern = "RP:CLOCK:STATus?", .callback = RP_GetClockStatus,},
+	{.pattern = "RP:CLOCK:COUNTers?", .callback = RP_GetClockCounters,},
+	{.pattern = "RP:CLOCK:RESet", .callback = RP_ResetClock,},
+	{.pattern = "RP:CLOCK:CLEar", .callback = RP_ClearClockStatus,},
 	{.pattern = "RP:VERsion:SERVer?", .callback = RP_GetServerVersion,},
 	{.pattern = "RP:MODe?", .callback = RP_GetServerMode,},
 	{.pattern = "RP:MODe", .callback = RP_SetServerMode,},
@@ -1968,6 +2088,13 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:DIO:Pin#:SideP:HBridge?", .callback = RP_DIO_GetDIOHBridgeP,},
 	{.pattern = "RP:WatchDogMode", .callback = RP_SetWatchdogMode,},
 	{.pattern = "RP:WatchDogMode?", .callback = RP_GetWatchdogMode,},
+	{.pattern = "RP:WatchDog:TIMEout", .callback = RP_SetWatchdogTimeout,},
+	{.pattern = "RP:WatchDog:TIMEout?", .callback = RP_GetWatchdogTimeout,},
+	{.pattern = "RP:WatchDog:ALIVE", .callback = RP_SetWatchdogAlive,},
+	{.pattern = "RP:WatchDog:ALIVE?", .callback = RP_GetWatchdogAlive,},
+	{.pattern = "RP:WatchDog:STATus?", .callback = RP_GetWatchdogState,},
+	{.pattern = "RP:ADC:CHannel#:SATurated?", .callback = RP_ADC_GetSaturation,},
+	{.pattern = "RP:STATus:FLAGs:CLEar", .callback = RP_ClearStatusFlags,},
 	{.pattern = "RP:TRIGger:ALiVe", .callback = RP_SetKeepAliveReset,},
 	{.pattern = "RP:TRIGger:ALiVe?", .callback = RP_GetKeepAliveReset,},
 	{.pattern = "RP:TRIGger:MODe", .callback = RP_DAC_SetTriggerMode,},

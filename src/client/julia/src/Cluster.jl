@@ -231,6 +231,7 @@ See also [`master`](@ref), [`keepAliveReset!`](@ref).
 """
 function masterTrigger!(rpc::RedPitayaCluster, val::Bool)
     if val
+        foreach(checkPLClock, rpc)
         masterTrigger!(master(rpc), val)
     else
         keepAliveReset!(rpc, true)

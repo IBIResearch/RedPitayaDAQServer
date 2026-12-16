@@ -28,6 +28,10 @@ uint16_t *pdm_cfg;
 uint64_t *adc_sts, *dac_cfg;
 uint32_t *awg_0_cfg, *awg_1_cfg;
 uint32_t *version_sts;
+volatile uint32_t *ctrl_cfg;
+volatile uint32_t *clk_guard;
+static bool clockGuardPresent = false;
+static uint32_t cachedImageVersion = 0;
 volatile int32_t *xadc;
 
 // static const uint32_t ANALOG_OUT_MASK            = 0xFF;
@@ -93,12 +97,100 @@ bool isZynq7045() {
 }
 
 
+// Bits 15:0 of the version register hold the image version, bit 24 marks an image
+// with the clock guard. Without PL clock the guard answers every read with
+// CLOCK_GUARD_POISON; the last version read with clock is returned then.
 uint32_t getFPGAImageVersion() {
-	return *version_sts;
+	uint32_t raw = *version_sts;
+	if (raw == CLOCK_GUARD_POISON)
+		return cachedImageVersion;
+	cachedImageVersion = raw & 0xFFFF;
+	return cachedImageVersion;
+}
+
+bool hasClockGuard() {
+	return clockGuardPresent;
+}
+
+// Clock guard register window at 0x4000A000, readable without PL clock:
+// word 0 status, word 1 counters, word 2 control (write bit 4 clears the sticky
+// status bits and counters).
+uint32_t getClockStatus() {
+	return clockGuardPresent ? clk_guard[0] : 0;
+}
+
+uint32_t getClockCounters() {
+	return clockGuardPresent ? clk_guard[1] : 0;
+}
+
+// PL clock locked and running, PL side of the AXI bus out of reset. Images
+// without the clock guard cannot tell; they are assumed to have the clock.
+bool isPLClockOK() {
+	if (!clockGuardPresent)
+		return true;
+	return (clk_guard[0] & CLOCK_STATUS_LINK_OK) != 0;
+}
+
+bool waitForPLClock(int timeoutMs) {
+	for (int i = 0; i < timeoutMs; i++) {
+		if (isPLClockOK())
+			return true;
+		usleep(1000);
+	}
+	return isPLClockOK();
+}
+
+// Sticky: the PL registers were reset after a loss of the PL clock since the
+// last clearClockStatus(), so the configuration is lost.
+bool isPLConfigLost() {
+	if (!clockGuardPresent)
+		return false;
+	return (clk_guard[0] & CLOCK_STATUS_CONFIG_LOST) != 0;
+}
+
+void clearClockStatus() {
+	if (clockGuardPresent)
+		clk_guard[2] = (clk_guard[2] & 0xF) | 0x10;
+}
+
+// Resets both MMCMs (control bit 0) and waits up to 200 ms for the PL clock.
+int resetPLClock() {
+	if (!clockGuardPresent)
+		return INVALID_MODE;
+	uint32_t ctrl = clk_guard[2] & 0xF;
+	clk_guard[2] = ctrl | 0x1;
+	usleep(100);
+	clk_guard[2] = ctrl & ~0x1u;
+	return waitForPLClock(200) ? 0 : PL_CLOCK_MISSING;
+}
+
+// FCLK0 clocks the clock guard and GP0/GP1; without it every PL access hangs.
+// Linux stops unused FPGA clocks unless the devicetree has fclk-enable set, so it
+// is enabled explicitly before the image is loaded.
+int enableFCLK0() {
+	FILE *f = fopen("/sys/class/fclk/fclk0/enable", "w");
+	if (f == NULL) {
+		FILE *e = fopen("/sys/devices/soc0/amba/f8007000.devcfg/fclk_export", "w");
+		if (e != NULL) {
+			fprintf(e, "fclk0");
+			fclose(e);
+		}
+		f = fopen("/sys/class/fclk/fclk0/enable", "w");
+	}
+	if (f == NULL) {
+		printf("Could not enable FCLK0 (/sys/class/fclk/fclk0/enable)\n");
+		return -1;
+	}
+	int written = fprintf(f, "1");
+	if (fclose(f) != 0 || written != 1) {
+		printf("Could not enable FCLK0\n");
+		return -1;
+	}
+	return 0;
 }
 
 uint32_t getServerVersion() {
-	return 11;
+	return 12;
 }
 
 
@@ -146,9 +238,10 @@ int init() {
 		return 1;
 	}
 
-	// Map memory; the image is loaded before any PL register is mapped
+	// Map memory; the image is loaded before any PL register is mapped. The clock
+	// guard and GP0/GP1 run on FCLK0, so no PL access is made without it.
 	slcr = mmap(NULL, sysconf(_SC_PAGESIZE), PROT_READ|PROT_WRITE, MAP_SHARED, mmapfd, 0xF8000000);
-	if(loadBitstream() != 0) {
+	if(enableFCLK0() != 0 || loadBitstream() != 0) {
 		munmap((void *) slcr, sysconf(_SC_PAGESIZE));
 		close(mmapfd);
 		return 1;
@@ -168,26 +261,52 @@ int init() {
 	awg_0_cfg = mmap(NULL, AWG_BUFF_SIZE*sizeof(uint32_t)/2, PROT_READ|PROT_WRITE, MAP_SHARED, mmapfd, 0x80020000);
 	awg_1_cfg = mmap(NULL, AWG_BUFF_SIZE*sizeof(uint32_t)/2, PROT_READ|PROT_WRITE, MAP_SHARED, mmapfd, 0x80028000);
 	version_sts  = mmap(NULL, sysconf(_SC_PAGESIZE), PROT_READ|PROT_WRITE, MAP_SHARED, mmapfd, 0x40009000);
+	ctrl_cfg = mmap(NULL, sysconf(_SC_PAGESIZE), PROT_READ|PROT_WRITE, MAP_SHARED, mmapfd, 0x40002000);
+	clk_guard = mmap(NULL, sysconf(_SC_PAGESIZE), PROT_READ|PROT_WRITE, MAP_SHARED, mmapfd, 0x4000A000);
 
+	// Release the PL resets (FCLK_RESET0_N) and set the HP0 bus width to 64 bits
+	slcr[2] = 0xDF0D;
+	slcr[144] = 0;
+	axi_hp0[0] &= ~1;
+	axi_hp0[5] &= ~1;
+
+	// With the clock guard this read is answered also without PL clock (secondary
+	// board without SATA clock); on images without it, it would hang then.
+	uint32_t versionRaw = *version_sts;
+	clockGuardPresent = (versionRaw == CLOCK_GUARD_POISON) || ((versionRaw & IMAGE_FEATURE_CLOCK_GUARD) != 0);
+	if (clockGuardPresent && !waitForPLClock(2000)) {
+		printf("PL clock missing (clock status 0x%08x), PL defaults not applied\n", getClockStatus());
+		calib_Init();
+		calib_validate(&calib);
+		return PL_CLOCK_MISSING;
+	}
 	printf("FPGA Image Version %u\n", getFPGAImageVersion());
 	printf("Server Version %u\n", getServerVersion());
 
 	calib_Init(); // Load calibration from EEPROM
 	calib_validate(&calib);
 	printf("Using calibration version %d with: %u\n", calib.version, calib.set_flags);
-	calib_apply();
 
-	// Set HP0 bus width to 64 bits
-	slcr[2] = 0xDF0D;
-	slcr[144] = 0;
-	axi_hp0[0] &= ~1;
-	axi_hp0[5] &= ~1;
+	initDefaults();
+	clearClockStatus();
+	return 0;
+}
+
+// Default PL configuration, also applied after the PL registers were reset by a
+// loss of the PL clock.
+void initDefaults() {
+	calib_apply();
 
 	// Explicitly set default values
 	setDecimation(16);
 	printf("Decimation = %d \n", getDecimation());
 	setDACMode(DAC_MODE_STANDARD);
-	setWatchdogMode(OFF);
+	// The control thread of the server feeds the watchdog in every pass (at most
+	// about 1 ms apart); the timeout leaves room for scheduling delays.
+	setWatchdogTimeout(DEFAULT_WATCHDOG_TIMEOUT);
+	setWatchdogAlive(OFF);
+	setWatchdogMode(ON);
+	clearStatusFlags();
 	setRAMWriterMode(ADC_MODE_TRIGGERED);
 	setFIREnabled(ON);
 	setMasterTrigger(OFF);
@@ -207,8 +326,6 @@ int init() {
 
 	setOffset(0, 0);
 	setOffset(0, 1);
-
-	return 0;
 }
 
 // fast DAC
@@ -940,6 +1057,74 @@ int setWatchdogMode(int mode) {
 	}
 
 	return 0;
+}
+
+// Watchdog (image 12): enabled by setWatchdogMode(ON), fed by every change of bit 0
+// of word 10 of the configuration register at 0x40002000, timeout in word 9 in
+// clock cycles. When it is not fed within the timeout while the trigger is on,
+// the FPGA ramps down like on an instant reset and keeps the output off until
+// the trigger goes off.
+static uint32_t watchdogHeartbeat = 0;
+static uint32_t watchdogAlive = 0;
+
+static void writeWatchdogControl() {
+	ctrl_cfg[10] = (watchdogAlive << 1) | watchdogHeartbeat;
+}
+
+void feedWatchdog() {
+	watchdogHeartbeat ^= 1;
+	writeWatchdogControl();
+}
+
+int setWatchdogTimeout(double seconds) {
+	double cycles = seconds * BASE_FREQUENCY;
+	if (!(cycles >= 1.0 && cycles <= (double) UINT32_MAX)) {
+		return INVALID_VALUE;
+	}
+	ctrl_cfg[9] = (uint32_t) round(cycles);
+	return 0;
+}
+
+double getWatchdogTimeout() {
+	return (double) ctrl_cfg[9] / BASE_FREQUENCY;
+}
+
+// With ON, the alive signal on DIO4_P pauses while the watchdog is not fed.
+int setWatchdogAlive(int mode) {
+	if (mode != ON && mode != OFF) {
+		return INVALID_VALUE;
+	}
+	watchdogAlive = (mode == ON);
+	writeWatchdogControl();
+	return 0;
+}
+
+int getWatchdogAlive() {
+	return (ctrl_cfg[10] >> 1) & 1;
+}
+
+// Bit 0: the watchdog tripped since the last clearStatusFlags() (latched),
+// bit 1: the watchdog is not fed within the timeout now.
+int getWatchdogState() {
+	uint32_t sts = *((uint32_t *) reset_sts);
+	return ((sts >> 15) & 1) | (((sts >> 19) & 1) << 1);
+}
+
+// Latched saturation flags of channel 0 (A) or 1 (B): bit 0 ADC code at its
+// limit, bit 1 input filter output at its limit, bit 2 receive chain output
+// limited to 16 bit; since the last clearStatusFlags().
+int getSaturation(int channel) {
+	if (channel < 0 || channel > 1) {
+		return INVALID_CHANNEL;
+	}
+	uint32_t sts = *((uint32_t *) reset_sts);
+	return ((sts >> (9 + channel)) & 1) | (((sts >> (11 + channel)) & 1) << 1) | (((sts >> (13 + channel)) & 1) << 2);
+}
+
+// Clears the latched saturation flags and the latched watchdog trip.
+void clearStatusFlags() {
+	ctrl_cfg[8] |= 4;
+	ctrl_cfg[8] &= ~4u;
 }
 
 int getFIREnabled() {

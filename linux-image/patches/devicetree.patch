@@ -40,7 +40,8 @@ diff -rupN pcw.dtsi.old pcw.dtsi
 +	xlnx,phy-reset-gpio = <&gpio0 48 0>;
  };
  &clkc {
- 	fclk-enable = <0x0>;
+-	fclk-enable = <0x0>;
++	fclk-enable = <0x1>;
  	ps-clk-frequency = <33333333>;
  };
 +&adc {

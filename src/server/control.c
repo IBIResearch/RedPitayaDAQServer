@@ -367,9 +367,12 @@ void *controlThread(void *ch) {
 	printf("Entering control loop\n");
 
 	while (controlThreadRunning) {
+		feedWatchdog();
 		if (getMasterTrigger() && (seqState == PREPARED || seqState == RUNNING)) {
 			if (seqState == PREPARED) {
 				printf("Sequence started\n");
+				// The status flags (saturation, watchdog trip) refer to this trigger window
+				clearStatusFlags();
 				seqState = RUNNING;
 			}
 

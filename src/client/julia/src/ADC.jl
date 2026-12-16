@@ -25,9 +25,12 @@ struct RPStatus
   stepsLost::Bool
   adcEnabled::Bool
   dacEnabled::Bool
+  plClockMissing::Bool
+  plConfigLost::Bool
 end
 
-RPStatus(statusRaw::Integer) = RPStatus((statusRaw >> 0) & 1, (statusRaw >> 1) & 1, (statusRaw >> 2) & 1, (statusRaw >> 3) & 1, (statusRaw >> 4) & 1)
+RPStatus(statusRaw::Integer) = RPStatus((statusRaw >> 0) & 1, (statusRaw >> 1) & 1, (statusRaw >> 2) & 1, (statusRaw >> 3) & 1, (statusRaw >> 4) & 1,
+                                        (statusRaw >> 5) & 1, (statusRaw >> 6) & 1)
 
 """
     PerformanceData
@@ -237,6 +240,9 @@ true
 ```
 """
 function masterTrigger!(rp::RedPitaya, val)
+  if val == true || val == "ON"
+    checkPLClock(rp)
+  end
   return query(rp, scpiCommand(masterTrigger!, val), scpiReturn(masterTrigger!))
 end
 scpiCommand(::typeof(masterTrigger!), val::Bool) = scpiCommand(masterTrigger!, val ? "ON" : "OFF")

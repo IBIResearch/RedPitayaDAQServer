@@ -147,6 +147,9 @@ const ERROR_CODES = Dict(
   -5=>"Server is in invalid mode! Use serverMode! to switch",
   -6=>"Error during parsing of the SCPI command!",
   -7=>"Sequence is in invalid state",
+  -8=>"Master trigger is on",
+  -9=>"RAM writer did not stop within 500 ms",
+  -10=>"Not supported by the FPGA image of this RedPitaya",
 )
 
 parseReturn(f::Function, ret) = parseReturn(scpiReturn(f), ret, f)
@@ -480,6 +483,8 @@ include("SlowIO.jl")
 include("EEPROM.jl")
 include("CounterTrigger.jl")
 include("Counter.jl")
+include("Clock.jl")
+include("Status.jl")
 #include("Utility.jl")
 
 function destroy(rp::RedPitaya)

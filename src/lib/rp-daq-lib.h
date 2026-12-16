@@ -66,6 +66,20 @@
 #define INVALID_MODE -5
 #define INVALID_SCPI -6
 #define INVALID_SEQUENCESTATE -7
+#define KEEPALIVE_TRIGGER_ON -8
+#define KEEPALIVE_TIMEOUT -9
+#define INVALID_IMAGE -10
+
+// init(): image loaded and PS configured, but the PL clock is missing; the PL
+// defaults are not applied (initDefaults() once the clock is there)
+#define PL_CLOCK_MISSING 2
+
+#define DEFAULT_WATCHDOG_TIMEOUT 0.1 // s
+
+#define IMAGE_FEATURE_CLOCK_GUARD (1u << 24)
+#define CLOCK_GUARD_POISON 0xDEADC10Cu
+#define CLOCK_STATUS_LINK_OK (1u << 3)
+#define CLOCK_STATUS_CONFIG_LOST (1u << 13)
 
 extern bool verbose;
 
@@ -78,6 +92,7 @@ extern uint16_t *pdm_cfg;
 extern uint64_t *adc_sts, *dac_cfg; 
 extern uint32_t *awg_0_cfg, *awg_1_cfg;
 extern uint32_t *version_sts;
+extern volatile uint32_t *ctrl_cfg, *clk_guard;
 
 // init routines
 extern uint32_t getFPGAId();
@@ -87,6 +102,24 @@ extern bool isZynq7020();
 extern bool isZynq7030();
 extern bool isZynq7045();
 extern int init();
+extern void initDefaults();
+extern int enableFCLK0();
+extern bool hasClockGuard();
+extern uint32_t getClockStatus();
+extern uint32_t getClockCounters();
+extern bool isPLClockOK();
+extern bool waitForPLClock(int);
+extern bool isPLConfigLost();
+extern void clearClockStatus();
+extern int resetPLClock();
+extern void feedWatchdog();
+extern int setWatchdogTimeout(double);
+extern double getWatchdogTimeout();
+extern int setWatchdogAlive(int);
+extern int getWatchdogAlive();
+extern int getWatchdogState();
+extern int getSaturation(int);
+extern void clearStatusFlags();
 extern int loadBitstream();
 extern uint32_t getFPGAImageVersion();
 extern uint32_t getServerVersion();

@@ -152,6 +152,8 @@ struct status {
 };
 extern struct status err;
 extern uint8_t getStatus();
+extern bool plDefaultsPending;
+extern bool applyPLDefaultsIfClockOK();
 extern uint8_t getErrorStatus();
 extern uint8_t getOverwrittenStatus();
 extern void clearOverwrittenStatus();

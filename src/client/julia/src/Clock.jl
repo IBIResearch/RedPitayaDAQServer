@@ -1,0 +1,76 @@
+export ClockStatus, clockStatus, clockCounters, resetClock!, clearClockStatus!
+
+"""
+    ClockStatus
+
+Status of the PL clock as reported by the clock guard of FPGA images from version 12 on.
+
+- `locked`, `sataLocked`: lock of the main and of the SATA clock MMCM
+- `running`: the PL clock is running
+- `linkOK`: register accesses reach the PL
+- `primary`: latched role of the board (own clock) or secondary (SATA clock)
+- `configLost`: the PL registers were reset after a loss of the PL clock since the last [`clearClockStatus!`](@ref)
+- `relocks`: number of automatic MMCM resets
+- `raw`: the status word
+"""
+struct ClockStatus
+  locked::Bool
+  sataLocked::Bool
+  running::Bool
+  linkOK::Bool
+  primary::Bool
+  configLost::Bool
+  relocks::Int
+  raw::UInt32
+end
+
+function ClockStatus(raw::UInt32)
+  bit(n) = (raw >> n) & 1 == 1
+  return ClockStatus(bit(0), bit(1), bit(2), bit(3), bit(4), bit(13), Int((raw >> 16) & 0xFF), raw)
+end
+
+"""
+    clockStatus(rp::RedPitaya)
+
+Return the [`ClockStatus`](@ref) of `rp`. Images without clock guard (version below 12) report 0.
+"""
+clockStatus(rp::RedPitaya) = ClockStatus(query(rp, "RP:CLOCK:STATus?", UInt32))
+
+"""
+    clockCounters(rp::RedPitaya)
+
+Return the number of register accesses that timed out and the number that were answered by the
+clock guard because the PL clock was missing, as `(timeouts, blocked)`.
+"""
+function clockCounters(rp::RedPitaya)
+  raw = query(rp, "RP:CLOCK:COUNTers?", UInt32)
+  return (timeouts = Int(raw >> 16), blocked = Int(raw & 0xFFFF))
+end
+
+"""
+    resetClock!(rp::RedPitaya)
+
+Reset the MMCMs of `rp` and apply the default configuration of the PL afterwards. Only in
+configuration mode. Return `true` if the PL clock came back.
+"""
+resetClock!(rp::RedPitaya) = query(rp, "RP:CLOCK:RESet", Bool)
+
+"""
+    clearClockStatus!(rp::RedPitaya)
+
+Clear the sticky clock status of `rp`. If the PL configuration was lost, the default
+configuration is applied first. Only in configuration mode and with PL clock; return `true`
+on success.
+"""
+clearClockStatus!(rp::RedPitaya) = query(rp, "RP:CLOCK:CLEar", Bool)
+
+# Throws if the PL clock of `rp` is missing or its configuration was lost.
+function checkPLClock(rp::RedPitaya)
+  status = serverStatus(rp)
+  if status.plClockMissing
+    error("RP $(rp.host): the PL clock is missing (secondary without SATA clock?)")
+  elseif status.plConfigLost
+    error("RP $(rp.host): the PL configuration was lost after a loss of the PL clock; configure the board again and call clearClockStatus!")
+  end
+  return nothing
+end

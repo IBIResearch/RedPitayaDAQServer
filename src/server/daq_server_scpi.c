@@ -102,6 +102,10 @@ uint8_t maxDeltaSet = 0;
 int64_t channel;
 
 bool initialized = false;
+// The PL defaults are applied once the PL clock is there (init() without it on a
+// secondary board without SATA clock); only on a new connection or by
+// RP:CLOCK:RESet/CLEar, never during a session.
+bool plDefaultsPending = false;
 // Run flags of the control and communication threads (read in their loops from other threads)
 volatile bool controlThreadRunning = false;
 volatile bool commThreadRunning = false;
@@ -144,8 +148,32 @@ void getprio( pthread_t id ) {
 	}
 }
 
+// Applies the PL defaults if they are pending and the PL clock is there; returns
+// whether the PL is configured.
+bool applyPLDefaultsIfClockOK() {
+	if (!plDefaultsPending)
+		return true;
+	if (!isPLClockOK())
+		return false;
+	initDefaults();
+	clearClockStatus();
+	plDefaultsPending = false;
+	LOG_INFO("PL clock there: PL defaults applied\r\n");
+	return true;
+}
+
+// Bits 0-2: errors (getErrorStatus), 3: master trigger on, 4: sequence running,
+// 5: PL clock missing, 6: PL configuration lost since the last RP:CLOCK:CLEar.
+// Without PL clock the trigger register cannot be read; bit 3 is 0 then.
 uint8_t getStatus() {
-	return getErrorStatus() | getMasterTrigger()  << 3 | (seqState == RUNNING) << 4; 
+	uint8_t status = getErrorStatus() | (seqState == RUNNING) << 4;
+	if (isPLClockOK())
+		status |= (getMasterTrigger() == ON) << 3;
+	else
+		status |= 1 << 5;
+	if (isPLConfigLost())
+		status |= 1 << 6;
+	return status;
 }
 
 uint8_t getErrorStatus() {
@@ -377,13 +405,21 @@ int main(int argc, char** argv) {
 			joinThreads();
 
 			// The next connection tries again after a failed initialization (e.g. a broken bitfile)
-			if (!initialized && init() != 0) {
-				LOG_ERROR("Initialization failed: connection closed\r\n");
-				close(datafdTmp);
-				close(clifdTmp);
-				continue;
+			if (!initialized) {
+				int initResult = init();
+				if (initResult == PL_CLOCK_MISSING) {
+					LOG_WARN("PL clock missing: PL defaults are applied once it is there\r\n");
+					plDefaultsPending = true;
+				} else if (initResult != 0) {
+					LOG_ERROR("Initialization failed: connection closed\r\n");
+					close(datafdTmp);
+					close(clifdTmp);
+					continue;
+				}
+				initialized = true;
+			} else if (plDefaultsPending) {
+				applyPLDefaultsIfClockOK();
 			}
-			initialized = true;
 
 			clifd = clifdTmp;
 			scpi_context.user_context = &clifd;

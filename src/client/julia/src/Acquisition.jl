@@ -61,6 +61,16 @@ function readSamplesHeartbeat(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaCl
   end
 end
 
+# The samples of a chunk are not valid if a board lost its PL clock during the acquisition.
+function checkChunkStatus(rpu, chunk::SampleChunk)
+  for (i, perf) in enumerate(chunk.performance)
+    if perf.status.plClockMissing || perf.status.plConfigLost
+      error("RedPitaya $i lost its PL clock during the acquisition; the samples are not valid")
+    end
+  end
+  return nothing
+end
+
 correctFilterDelay(rpu::Union{RedPitaya, RedPitayaCluster}, wpStart; kwargs...) = correctFilterDelay(wpStart, decimation(rpu); fir_enabled=firEnabled(rpu), kwargs...)
 correctFilterDelay(rpcv::RedPitayaClusterView, wpStart; kwargs...) = correctFilterDelay(rpcv.rpc, wpStart; kwargs...)
 function correctFilterDelay(wpStart::Int64, dec::Int64; fir_enabled::Bool = true)
@@ -114,7 +124,8 @@ function readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView
     collectSamples!(rpu, wpRead, chunk, channel, chunkBuffer)
     numOfReceivedSamples += chunk
     temp = take!(channel)
-    
+    checkChunkStatus(rpu, temp)
+
     # Add Samples
     samples = temp.samples
     rawData[:, index:(index + chunk - 1)] = samples
@@ -127,6 +138,7 @@ function readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView
       end
     end
   end
+  checkSaturation(rpu)
   return rawData
 end
 
