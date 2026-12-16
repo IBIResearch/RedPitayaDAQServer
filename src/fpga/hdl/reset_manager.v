@@ -29,6 +29,8 @@ module reset_manager #
     input [7:0] ramping_cfg,
     input [1:0] ramp_state_0,
     input [1:0] ramp_state_1,
+    input [5:0] saturation,
+    input [351:0] ctrl_cfg,
     output [1:0] ramping_enable,
     output [1:0] start_ramp_down,
     output [3:0] pdm_output_on,
@@ -49,6 +51,16 @@ Bit 6 => keep alive reset
 Bit 7 => unused
 
 reset_ack: high if reset active (either watchdog failed or instant reset)
+*/
+
+/*
+saturation (one pulse per event; latched in reset_sts[14:9]):
+Bit 0, 1 => ADC code at its limit, channel A, B
+Bit 2, 3 => input filter output at its limit, channel A, B
+Bit 4, 5 => receive chain output limited to 16 bit, channel A, B
+
+ctrl_cfg (configuration register at 0x40002000), word 8:
+Bit 2 => clear the latched status flags while high
 */
 
 /*
@@ -182,6 +194,17 @@ begin
     instant_reset_in_int <= instant_reset_in_int_pre;
     peripheral_aresetn_int_pre <= peripheral_aresetn;
     peripheral_aresetn_int <= peripheral_aresetn_int_pre;
+end
+
+// Latched status flags
+reg [5:0] saturation_sts = 0;
+wire clear_sts = ctrl_cfg[258];
+always @(posedge clk)
+begin
+    if (clear_sts)
+        saturation_sts <= 0;
+    else
+        saturation_sts <= saturation_sts | saturation;
 end
 
 // Create alive signal
@@ -319,7 +342,8 @@ assign reset_sts[5] = trigger_in_int;
 assign reset_sts[6] = watchdog_in_int;
 assign reset_sts[7] = instant_reset_in_int;
 assign reset_sts[8] = triggerState;
-assign reset_sts[15:9] = 7'b0;
+assign reset_sts[14:9] = saturation_sts;
+assign reset_sts[15] = 1'b0;
 assign reset_sts[16] = ramping_cfg[0];
 assign reset_sts[18:17] = ramp_state_0[1:0];
 assign reset_sts[19] = 1'b0;
