@@ -94,6 +94,35 @@ During an active trigger the buffer is periodically updated by the server. If th
 |RP:CALib:DAC:CHannel#:LIMit:LOWer | channel (0, 1), lower limit| Store the DAC lower limit value (in V) for given channel in EEPROM | C | RP:CAL:DAC:CH1:LIM:LOW -1.0 |
 |RP:CALib:DAC:CHannel#:LIMit:LOWer? | channel (0, 1) | Return the DAC lower limit value (in V) for given channel from EEPROM | Any | RP:CAL:DAC:CH1:LIM:LOW? |
 |RP:CALib:RESet |  | Reset all EEPROM calibration values to their default | C | RP:CAL:RES |
+## FPGA Image 12 Functions
+
+These commands need FPGA image 12 or later; on older images they return error −10. `RP:STATus?` reports a missing PL clock in bit 5 and a lost PL configuration in bit 6.
+
+| Command | Arguments | Description | Mode | Example |
+| :--- | :--- | :--- | :---: | :--- |
+| RP:ADC:CHannel#:FILTer | ON, OFF | Enable the input correction filter of a receive channel (OFF: bypassed, the default) | C | RP:ADC:CH0:FILT ON |
+| RP:ADC:CHannel#:FILTer? | | Return whether the input filter is enabled | Any | RP:ADC:CH0:FILT? |
+| RP:ADC:CHannel#:FILTer:COEFficients | aa, bb, kk, pp | Set the input filter coefficients (aa < 2^17; bb, kk, pp < 2^24) | C | RP:ADC:CH0:FILT:COEF 32147,276423,13267778,9830 |
+| RP:ADC:CHannel#:FILTer:COEFficients? | | Return the input filter coefficients | Any | RP:ADC:CH0:FILT:COEF? |
+| RP:ADC:CHannel#:SATurated? | | Return the latched saturation flags: bit 0 ADC at its limit, bit 1 input filter at its limit, bit 2 output limited to 16 bit | Any | RP:ADC:CH0:SAT? |
+| RP:STATus:FLAGs:CLEar | | Clear the saturation flags and the latched watchdog trip (also done at the start of every sequence) | Any | RP:STAT:FLAG:CLE |
+| RP:DAC:CHannel#:COMPonent#:CHIRP | rate in Hz/s | Set the linear chirp rate of sine component 0 to 2; the frequency restarts at every start of the waveform (trigger, resync) | Any | RP:DAC:CH0:COMP0:CHIRP -100000 |
+| RP:DAC:CHannel#:COMPonent#:CHIRP? | | Return the chirp rate | Any | RP:DAC:CH0:COMP0:CHIRP? |
+| RP:DAC:CHannel#:COMPonent#:IQMode | ON, OFF | Switch a sine component to I/Q weights; the output is kept | Any | RP:DAC:CH0:COMP0:IQM ON |
+| RP:DAC:CHannel#:COMPonent#:IQ | i, q in V | Set the I/Q weights: output i sin φ + q cos φ, amplitude at most 1 V | Any | RP:DAC:CH0:COMP0:IQ 0.3,0.4 |
+| RP:DAC:CHannel#:COMPonent#:IQ? | | Return the I/Q weights | Any | RP:DAC:CH0:COMP0:IQ? |
+| RP:WatchDog:TIMEout | seconds | Set the watchdog timeout (default 0.1 s) | C | RP:WD:TIME 0.2 |
+| RP:WatchDog:TIMEout? | | Return the watchdog timeout | Any | RP:WD:TIME? |
+| RP:WatchDog:ALIVE | ON, OFF | Pause the alive signal on DIO4_P while the watchdog is not fed | Any | RP:WD:ALIVE ON |
+| RP:WatchDog:STATus? | | Bit 0: the watchdog tripped (latched), bit 1: it is not fed now | Any | RP:WD:STAT? |
+| RP:CLOCK:STATus? | | Return the status word of the clock supervisor (bit 0 MMCM locked, 1 SATA MMCM locked, 2 clock running, 3 PL reachable, 4 primary, 13 configuration lost, 23:16 relocks) | Any | RP:CLOCK:STAT? |
+| RP:CLOCK:COUNTers? | | Return timed-out (bits 31:16) and blocked (15:0) register accesses | Any | RP:CLOCK:COUNT? |
+| RP:CLOCK:RESet | | Reset the MMCMs and apply the default configuration | C | RP:CLOCK:RES |
+| RP:CLOCK:CLEar | | Clear the sticky clock status; apply the default configuration if it was lost | C | RP:CLOCK:CLE |
+| RP:DELay? | | Digital DAC to ADC delay in clock cycles at the current decimation | Any | RP:DEL? |
+| RP:DELay:DAC? | | Clock cycles from the trigger to the first DAC sample | Any | RP:DEL:DAC? |
+| RP:DELay:ADC? | | ADC delay in clock cycles: a signal at the ADC at cycle t is at sample (t + delay)/decimation | Any | RP:DEL:ADC? |
+
 ## DIO
 
 | Command        | Arguments    | Description         | Example         |

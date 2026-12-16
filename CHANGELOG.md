@@ -2,7 +2,29 @@
 
 ## Unreleased
 
+Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clock FCLK0
+(devicetree `fclk-enable = <0x1>`, in `linux-image/patches/devicetree.patch`).
+
+### FPGA image 12
+- **Changed behavior:** the recorded samples are delayed by 8 clock cycles (64 ns) more than with image 11, with and without the new input filter. The client corrects the start of a readout for the delays of the image, see below.
+- **Changed behavior:** the receive chain limits values to ±32767 instead of wrapping around to the opposite sign, with the FIR filter on and off; the ADC code −8192 is passed on as −8191.
+- **Changed behavior:** low glitches on the external and the SATA trigger shorter than 64 ns are ignored; switching the trigger off acts 56 ns later.
+- **Changed behavior:** a watchdog between server and FPGA is on by default (timeout 0.1 s). If the server stops feeding it while the trigger is on (server killed or hanging), the channels with ramping enabled ramp down, the others and the slow DAC (PDM) outputs stop, and the output stays off until the trigger is switched off.
+- New input correction filter for the analog input stage of each receive channel, bypassed by default.
+- New saturation flags per receive channel (ADC at its limit, input filter at its limit, output limited).
+- New linear chirp of the sine components and I/Q weights (amplitude and phase set with one register write).
+- New clock guard: a secondary board without SATA clock no longer hangs at the first register access; the PL clock is monitored and relocked automatically, and a loss of the PL clock is reported.
+- Each sine component starts at its programmed phase; before, it started with 64 ns of a constant at the start value. In the first trigger window after the frequency or phase was changed, the first sample used the previous setting.
+- Fixes in the RAM writer: switching the trigger off during a memory burst no longer leaves an incomplete burst, and a slow sample stream can no longer shift the data against the write pointer.
+- The design fits the xc7z010 with all functions; fewer resources for the memory and register paths, the FIR filter uses 14 instead of 26 DSP slices.
+
 ### Client
+- **Changed behavior:** `readSamples` (with `correct_filter_delay = true`) shifts the start by the delays the server reports for image 12 (DAC and ADC path at the current decimation), so recorded and played samples are aligned; the previous correction missed half a sample of the FIR filter and the start of the filters (at decimation 8 with FIR it shifted 5.8 samples too far). `sampleDelay` returns the shift and the remaining fraction of a sample.
+- **Changed behavior:** `masterTrigger!` with `true` throws if a board has no PL clock or lost its configuration, and `readSamples` throws if a board lost its PL clock during the readout; it warns about saturated channels (`saturationCheck!` selects warning, error or nothing).
+- New functions for image 12: `inputFilter!`, `inputFilterBypass!` with `InputFilterCoefficients` and the official default sets; `saturated`, `clearStatusFlags!`; `chirpDAC!`, `checkChirp`; `iqModeDAC!`, `iqDAC!`; `watchdogMode!`, `watchdogTimeout!`, `watchdogAlive!`, `watchdogStatus`; `clockStatus`, `clockCounters`, `resetClock!`, `clearClockStatus!`. Getters of these functions throw a clear error on older images.
+- `serverStatus` reports a missing PL clock and a lost PL configuration.
+- `stopTransmission` discards the part of an interrupted chunk, so the next transfer starts with its own data.
+- The `RedPitayaCluster` constructor stops a trigger left on by an earlier session with `stopSequence!`.
 - **Changed behavior:** after a reply does not arrive within the timeout, every further command on that `RedPitaya` throws an error until `connect(rp)` is called. Before, a late reply was taken as the reply to the next command.
 - `readSamples` throws an error when the write pointer stops before the requested start is reached, and accepts a `cancel` flag that ends the wait.
 - New `stopSequence!` stops a running sequence with a ramp-down before switching the trigger off; new `waitSequenceStopped` waits until the server no longer reports a running sequence.
@@ -10,6 +32,13 @@
 - `slowADC(rp, channel)` reads the slow analog inputs AI0 to AI3 again and is exported; before, the server did not answer the query and the call ran into the timeout.
 
 ### Server
+- **Changed behavior:** `RP:MODe CONFIGURATION` is refused while the master trigger is on (issue #97).
+- **Changed behavior:** `RP:TRIGger:ALiVe OFF` returns error −8 while the master trigger is on and −9 if the RAM writer does not stop within 500 ms; before, it ignored the request or waited without limit.
+- New commands for image 12: `RP:ADC:CH#:FILTer`, `RP:ADC:CH#:FILTer:COEFficients`, `RP:ADC:CH#:SATurated?`, `RP:STATus:FLAGs:CLEar`, `RP:DAC:CH#:COMP#:CHIRP`, `RP:DAC:CH#:COMP#:IQMode`, `RP:DAC:CH#:COMP#:IQ`, `RP:WatchDog:TIMEout`, `:ALIVE`, `:STATus?`, `RP:CLOCK:STATus?`, `:COUNTers?`, `:RESet`, `:CLEar`, `RP:DELay?`, `RP:DELay:DAC?`, `RP:DELay:ADC?`; on older images they return error −10. `RP:STATus?` bit 5 reports a missing PL clock, bit 6 a lost PL configuration.
+- `RP:VERsion:IMAGe?` reports the image version without the feature bits of the version register.
+- `RP:PERF?` replies also outside a data transfer.
+- Fix a refused sequence upload leaving its data in the data connection, where a later transfer read it.
+- Fix the DAC offset calibration of channel 2 (also used for its limits): channel 1's value was used.
 - **Changed behavior:** when the server stops the output itself (client disconnects, a second client connects, end of a sequence), channels with ramping enabled ramp down first. Stopping with the trigger stays immediate.
 - **Changed behavior:** `RP:TRIGger OFF` and `RP:MODe CONFIGURATION` reply only after the sequence has stopped; the reply is `false` if it is still running after 1 s.
 - During a data transfer, commands are answered also while the server waits for new samples, and `RP:ADC:DATa:SToP?` ends the transfer then.

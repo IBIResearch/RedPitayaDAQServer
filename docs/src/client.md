@@ -87,6 +87,31 @@ RedPitayaDAQServer.readPeriods
 RedPitayaDAQServer.convertSamplesToFrames(::Union{RedPitaya, RedPitayaCluster, RedPitayaClusterView}, ::Any, ::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 RedPitayaDAQServer.convertSamplesToPeriods!(::Union{RedPitaya, RedPitayaCluster, RedPitayaClusterView}, ::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 ```
+## FPGA Image 12 Functions
+```@docs
+RedPitayaDAQServer.sampleDelay
+RedPitayaDAQServer.InputFilterCoefficients
+RedPitayaDAQServer.inputFilter!
+RedPitayaDAQServer.inputFilter
+RedPitayaDAQServer.inputFilterBypass!
+RedPitayaDAQServer.saturated
+RedPitayaDAQServer.clearStatusFlags!
+RedPitayaDAQServer.saturationCheck!
+RedPitayaDAQServer.chirpDAC!
+RedPitayaDAQServer.checkChirp
+RedPitayaDAQServer.iqModeDAC!
+RedPitayaDAQServer.iqDAC!
+RedPitayaDAQServer.watchdogMode!
+RedPitayaDAQServer.watchdogTimeout!
+RedPitayaDAQServer.watchdogAlive!
+RedPitayaDAQServer.watchdogStatus
+RedPitayaDAQServer.ClockStatus
+RedPitayaDAQServer.clockStatus
+RedPitayaDAQServer.clockCounters
+RedPitayaDAQServer.resetClock!
+RedPitayaDAQServer.clearClockStatus!
+RedPitayaDAQServer.stopTransmission
+```
 ## Slow IO
 ```@autodocs
 Modules = [RedPitayaDAQServer]

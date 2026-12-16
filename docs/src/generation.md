@@ -29,6 +29,14 @@ Comparable to the sample transmission of the acquisition, this updating of the L
 
 Sequences and their steps also have additional features. A step can be marked such that during its duration the signal is set to 0. Furthermore, a step can be marked such that it triggers the ramp down. To make this easier to manage the server actually manages three sequences, that can be set individually: A ramp up, regular and ramp down sequence. The ramp up sequence is moved to the FPGA LUT at the acquisition start, followed by the regular sequence. Afterwards the ramp down sequence is started and during its execution the ramp down flag is set. Steps can also be marked to resync the fast DACs. During a resync, the signals are set to 0 and afterwards start again with their set phase and frequency. This can be used to change frequency and phase during measurements and s.t. the new phase and frequency is synchronous to the steps.
 
+## Chirp and I/Q Weights
+With FPGA image 12, each of the three sine components of a channel can chirp linearly: its frequency starts at the set frequency whenever the waveform starts (trigger on, or a resync step of a sequence) and changes by a set rate in Hz/s (resolution about 0.014 Hz/s, range ±29 MHz/s). The FPGA does not limit the frequency; `checkChirp` checks a planned chirp. A sine component can also be switched to I/Q weights: it then outputs ``i \sin\varphi + q \cos\varphi`` of its phase ``\varphi``, so amplitude and phase change together with one register write.
+
+Every waveform starts with the sample at its programmed phase at the first DAC sample after the trigger.
+
+## Watchdog
+With FPGA image 12, a watchdog between server and FPGA is on by default. The server feeds it in every pass of its control loop; if it is not fed within its timeout (0.1 s) while the trigger is on, the FPGA acts like an instant reset: channels with ramping enabled ramp down, the others and the slow DAC outputs stop at once, and the output stays off until the trigger goes off. A restarted server cannot continue the old output. Optionally the alive signal on DIO4_P pauses while the watchdog is not fed, so an external controller detects a dead server.
+
 ## Calibration
 Similar to the signal acquisition, there are also calibration scale ``c_{i, scale}`` and offset ``c_{i, offset}`` values  for the signal generation. These are stored in the EEPROM of the RedPitaya and can be updated by a client. The calibration values are always applied, even when the master trigger is off.
 

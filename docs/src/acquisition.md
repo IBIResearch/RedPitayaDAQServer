@@ -8,6 +8,14 @@ Internally, the FPGA keeps track of a 64-bit writepointer register pointing into
 
 As the writepointer is reset and incremented based on a shared clock and trigger signal, it is synchronized across all FPGA images in a cluster. The logic implemented with the reprogrammable hardware is also the only logic of the RedPitayaDAQServer with predictable timing behaviour. All other components of the system implement their (timing related) logic in reference to the current writepointer values. With a known sampling rate, the writepointer can also be seen as the clock of the server and client components.
 
+## Input Filter, Saturation and Alignment (FPGA image 12)
+
+Each receive channel has a correction filter for the analog input stage of the Red Pitaya between the ADC and the CIC filter, with the coefficient format of the official Red Pitaya calibration. It is bypassed after a connection; both paths have the same delay, so enabling it changes only the frequency response. Coefficient sets with a gain above 1 clip signals near full scale.
+
+The receive chain limits values to the 16-bit range instead of wrapping around. Latched flags per channel report an ADC at its limit, an input filter at its limit and a limited output since the start of the sequence; `readSamples` warns about them.
+
+The digital delays of the DAC and ADC paths are known exactly for each image and decimation and are reported by the server; the client shifts the start of a readout by them in whole samples, so that recorded sample n belongs to the DAC output at sample n after the trigger. The remaining fraction of a sample can be corrected as a phase in the frequency domain (`sampleDelay`). The delays of the converters, the analog stages and the cables are not included.
+
 ## Sample Transmission
 
 To retrieve samples from the server a client can supply a similar pointer, called readpointer, together with the number of samples to retrieve. The server then extracts the buffer position from the readpointer and transmits the requested amount of samples over the data socket. This transmission happens either way, even if the samples are overwritten. However, the server uses the whole readpointer, including the buffer overflows, to check if the requested samples were overwritten.
