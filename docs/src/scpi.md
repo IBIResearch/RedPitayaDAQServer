@@ -19,15 +19,18 @@ After each SCPI command the server replies with `true` or `false` on the command
 
 | Command | Arguments | Description | Mode | Example |
 | :--- | :--- | :--- | :---: | :--- |
-| RP:DAC:CHannel#:COMPonent#:SIGnaltype | channel (0, 1), (0, 1, 2, 3), signal type (SINE, TRIANGLE, SAWTOOTH) | Set signal type of first component for given channel | Any | RP:DAC:CH0:SIG SINE |
-| RP:DAC:CHannel#:COMPonent#:SIGnaltype? | channel (0, 1), component (0, 1, 2, 3) | Return signal type of first component of given channel | Any | RP:DAC:CH1:SIG? |
+| RP:DAC:CHannel#:COMPonent#:SIGnaltype | channel (0, 1), component (0, 1, 2, 3), signal type (SINE, TRIANGLE, SAWTOOTH) | Set signal type of given channel and component | Any | RP:DAC:CH0:COMP0:SIG SINE |
+| RP:DAC:CHannel#:COMPonent#:SIGnaltype? | channel (0, 1), component (0, 1, 2, 3) | Return signal type of given channel and component, ARBITRARY for uploaded samples | Any | RP:DAC:CH1:COMP0:SIG? |
+| RP:DAC:CHannel#:COMPonent#:AWG | channel (0, 1), component (3) | Instruct the server to receive 16384 samples (Float32) of one period over the data socket. The output is the samples times the amplitude, which is kept | Any | RP:DAC:CH0:COMP3:AWG |
+| RP:DAC:CHannel#:COMPonent#:AWG? | channel (0, 1), component (3) | Send the samples of the component over the data socket, then the reply | Any | RP:DAC:CH0:COMP3:AWG? |
+| RP:DAC:CHannel#:AWG | channel (0, 1) | Like RP:DAC:CHannel#:COMPonent3:AWG, but set the amplitude to 1 | Any | RP:DAC:CH0:AWG |
 | RP:DAC:CHannel#:OFFset | channel (0, 1), offset [-1, ..., 1] | Set offset for given channel | Any | RP:DAC:CH1:OFF 0.1 |
 | RP:DAC:CHannel#:OFFset? | channel (0, 1) | Return offset of given channel | Any | RP:DAC:CH0:OFF?  |
 | RP:DAC:INTerval | clock cycles (1, 2, 4, 8) | Update both outputs only every so many clock cycles of 8 ns, which reduces the switching of the data lines to the DAC (image 12) | C | RP:DAC:INT 4 |
 | RP:DAC:INTerval? |  | Return the update interval | Any | RP:DAC:INT? |
 | RP:DAC:CHannel#:LOAD | channel (0, 1), load (HIGHZ, OHM50) | Set the load at the output of the channel. With OHM50 (Gen 2 boards only, else error −15) all voltages of the channel are at a 50 Ω load, i.e. doubled at the DAC; calibration and limits stay in volts into high impedance. A change sets the outputs to zero. HIGHZ after a connection | C | RP:DAC:CH0:LOAD OHM50 |
 | RP:DAC:CHannel#:LOAD? | channel (0, 1) | Return the load set for the channel | Any | RP:DAC:CH0:LOAD? |
-| RP:DAC:CHannel#:COMPonent#:AMPlitude | channel (0, 1), component (0, 1, 2, 3),  amplitude[0, ..., 1] | Set amplitude of given channel and component | Any | |
+| RP:DAC:CHannel#:COMPonent#:AMPlitude | channel (0, 1), component (0, 1, 2, 3),  amplitude[0, ..., 1] | Set amplitude of given channel and component. For component 3 the peak of samples times amplitude is limited instead | Any | |
 | RP:DAC:CHannel#:COMPonent#:AMPlitude? | channel (0, 1), component (0, 1, 2, 3) | Return amplitude of given channel and component | Any | |
 | RP:DAC:CHannel#:COMPonent#:FREQuency | channel (0, 1), component (0, 1, 2, 3), frequency | Set frequency of given channel and component | Any | |
 | RP:DAC:CHannel#:COMPonent#:FREQuency? | channel (0, 1), component (0, 1, 2, 3) | Return frequency of given channel and component | Any | |

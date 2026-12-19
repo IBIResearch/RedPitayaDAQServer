@@ -36,6 +36,11 @@ volatile uint32_t *ctrl_cfg;
 volatile uint32_t *clk_guard;
 static bool clockGuardPresent = false;
 static volatile uint32_t *amplitudeWord(int channel, int component);
+static float awgWaveform[2][AWG_BUFF_SIZE];
+static double awgAmplitude[2];
+static int awgSignalType[2];
+static int writeAWG(const float *values, double amplitude, int channel);
+static int setAWGSignalType(int signal_type, int channel);
 static uint32_t cachedImageVersion = 0;
 volatile int32_t *xadc;
 
@@ -456,6 +461,9 @@ void initDefaults() {
 	setCounterSamplesPerStep(0);
 
 	stopTxImmediately();
+	for (int channel = 0; channel < 2; channel++) {
+		setSignalType(SIGNAL_TYPE_SINE, channel, 3);
+	}
 
 	setPhase(0, 0, 0);
 	setPhase(0, 0, 1);
@@ -641,7 +649,24 @@ int getIQVolt(double *iq, int channel, int component) {
 	return 0;
 }
 
+double getAmplitudeVolt(int channel, int component) {
+	if ((channel == 0 || channel == 1) && component == 3) {
+		return awgAmplitude[channel];
+	}
+	return getAmplitude(channel, component) / DAC_BASESCALE / getDACScale(channel) / 2.0;
+}
+
 int setAmplitudeVolt(double amplitude, int channel, int component) {
+	if ((channel == 0 || channel == 1) && component == 3) {
+		if (!(amplitude >= 0)) {
+			return INVALID_VALUE;
+		}
+		int result = writeAWG(awgWaveform[channel], amplitude, channel);
+		if (result == 0) {
+			awgAmplitude[channel] = amplitude;
+		}
+		return result;
+	}
 
 	double scaledAmplitude = amplitude*DAC_BASESCALE*getDACScale(channel)*2.0; // The factor of two is corrected in the FPGA, but allows more discrete amplitude values
 	if (scaledAmplitude < 0 || scaledAmplitude > 2.0*DAC_BASESCALE){
@@ -842,6 +867,10 @@ int setSignalType(int signal_type, int channel, int component) {
 		return INVALID_CHANNEL;
 	}
 
+	if(component == 3) {
+		return setAWGSignalType(signal_type, channel);
+	}
+
 	if(component < 0 || component > 2) {
 		return INVALID_COMPONENT;
 	}
@@ -864,6 +893,10 @@ int setSignalType(int signal_type, int channel, int component) {
 int getSignalType(int channel, int component) {
 	if(channel < 0 || channel > 1) {
 		return INVALID_CHANNEL;
+	}
+
+	if(component == 3) {
+		return awgSignalType[channel];
 	}
 
 	if(component < 0 || component > 2) {
@@ -960,35 +993,71 @@ int setCalibDACUpperLimit(float value, int channel) {
 	return 0;
 }
 
-int setArbitraryWaveform(float* values, int channel) {
-	uint32_t *awg_cfg = NULL;
-	float calib_scale = getDACScale(channel);
-	if (channel == 0) {
-		awg_cfg = awg_0_cfg;
-	}
-	else if (channel == 1) {
-		awg_cfg = awg_1_cfg;
-	}
-	else {
-		return INVALID_CHANNEL;
-	}
-
-	int16_t intValues[AWG_BUFF_SIZE];
-	// First prepare and check values
-	for (int i = 0; i< AWG_BUFF_SIZE; i++) {
-		float scaledValue = values[i]*DAC_BASESCALE*calib_scale;
-		if (scaledValue < -DAC_BASESCALE || scaledValue > DAC_BASESCALE) {
+// Component 3 plays a table of one period. The FPGA does not scale it: the amplitude is applied here
+// to the samples, so a change rewrites the table and is not instantaneous while the output runs.
+// On an error nothing is changed.
+static int writeAWG(const float *values, double amplitude, int channel) {
+	double scale = amplitude * DAC_BASESCALE * getDACScale(channel);
+	for (int i = 0; i < AWG_BUFF_SIZE; i++) {
+		if (!(fabs(values[i] * scale) <= DAC_BASESCALE)) {
 			return INVALID_VALUE;
 		}
-		intValues[i] = (int16_t)scaledValue;
 	}
-
+	uint32_t *awg_cfg = (channel == 0) ? awg_0_cfg : awg_1_cfg;
 	for (int i = 0; i < AWG_BUFF_SIZE/2; i++) {
 		// Without cast to uint the sign is mistakenly taken into account
-		uint32_t bram_value = ((uint16_t) intValues[2*i+1] << 16 | (uint16_t)intValues[2*i]);
-		*(awg_cfg + i) = bram_value;
+		uint16_t lower = (uint16_t)(int16_t)(values[2*i] * scale);
+		uint16_t upper = (uint16_t)(int16_t)(values[2*i+1] * scale);
+		*(awg_cfg + i) = (uint32_t) upper << 16 | lower;
 	}
 	return 0;
+}
+
+int setArbitraryWaveform(const float *values, double amplitude, int channel) {
+	if (channel < 0 || channel > 1) {
+		return INVALID_CHANNEL;
+	}
+	if (!(amplitude >= 0)) {
+		return INVALID_VALUE;
+	}
+	int result = writeAWG(values, amplitude, channel);
+	if (result < 0) {
+		return result;
+	}
+	memcpy(awgWaveform[channel], values, sizeof(awgWaveform[channel]));
+	awgAmplitude[channel] = amplitude;
+	awgSignalType[channel] = SIGNAL_TYPE_ARBITRARY;
+	return 0;
+}
+
+const float *getArbitraryWaveform(int channel) {
+	return (channel == 0 || channel == 1) ? awgWaveform[channel] : NULL;
+}
+
+// The same shapes as the sine components, with a peak of 1
+static int setAWGSignalType(int signal_type, int channel) {
+	float values[AWG_BUFF_SIZE];
+	for (int i = 0; i < AWG_BUFF_SIZE; i++) {
+		double x = (double) i / AWG_BUFF_SIZE;
+		switch (signal_type) {
+			case SIGNAL_TYPE_SINE:
+				values[i] = sin(2*M_PI*x);
+				break;
+			case SIGNAL_TYPE_TRIANGLE:
+				values[i] = (x < 0.25) ? 4*x : (x < 0.75) ? 2 - 4*x : 4*x - 4;
+				break;
+			case SIGNAL_TYPE_SAWTOOTH:
+				values[i] = (x < 0.5) ? 2*x : 2*x - 2;
+				break;
+			default:
+				return INVALID_VALUE;
+		}
+	}
+	int result = setArbitraryWaveform(values, awgAmplitude[channel], channel);
+	if (result == 0) {
+		awgSignalType[channel] = signal_type;
+	}
+	return result;
 }
 
 
@@ -2127,10 +2196,8 @@ void stopTxImmediately() {
 	}
 
 	// Stop AWG
-	float reset[AWG_BUFF_SIZE];
-	memset(reset, 0, AWG_BUFF_SIZE*sizeof(float));
-	setArbitraryWaveform(reset, 0);
-	setArbitraryWaveform(reset, 1);
+	setAmplitudeVolt(0, 0, 3);
+	setAmplitudeVolt(0, 1, 3);
 
 	// Stop Sequence
 	for(int d=0; d<5; d++) {

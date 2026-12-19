@@ -23,20 +23,20 @@ triggerMode!(rp, INTERNAL) # or triggerMode!(rp, "INTERNAL")
 
 # DAC Configuration
 frequencyDAC!(rp, 1, 1, base_frequency / modulus)
-signalTypeDAC!(rp, 1, 1, SINE)
+waveformDAC!(rp, 1, 1, SINE)
 amplitudeDAC!(rp, 1, 1, 0.5)
 offsetDAC!(rp, 1, 0)
 phaseDAC!(rp, 1, 1, 0.0)
 
 ### Frequency component above the receive bandwidth, should not be visible in the spectrum
 frequencyDAC!(rp, 1, 2, base_frequency/modulus*101)
-signalTypeDAC!(rp, 1, 2, SINE)
+waveformDAC!(rp, 1, 2, SINE)
 amplitudeDAC!(rp, 1, 2, 0.2)
 phaseDAC!(rp, 1, 2, 0.0)
 
 ### Frequency component at edge of passband
 frequencyDAC!(rp, 1, 3, base_frequency/modulus*60)
-signalTypeDAC!(rp, 1, 3, SINE)
+waveformDAC!(rp, 1, 3, SINE)
 amplitudeDAC!(rp, 1, 3, 0.1)
 phaseDAC!(rp, 1, 3, 0.0)
 

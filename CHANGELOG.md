@@ -40,6 +40,10 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - New keyword `triggerWait` of `RedPitayaCluster`, new `triggerWait!` and `triggerWait`: all boards of a SATA cluster start together instead of about 30 ns after one another per cable (off by default).
 - New `leadIn!`, `leadIn`: with the lead-in, signals that are already present at the trigger are correct from the first sample of a readout on (off by default).
 - **Breaking:** the counter trigger only uses the digital pins as source. `COUNTER_TRIGGER_ADC`, `CounterTriggerSourceADCChannel`, `COUNTER_TRIGGER_IN1` and `COUNTER_TRIGGER_IN2` are removed; the trigger never fired with an ADC channel.
+- `waveformDAC!(rp, channel, component, wave)` sets the waveform of every component, with the new getter `waveformDAC`. Component 4 now takes the same signal types as the others, and samples as before.
+- **Changed behavior:** `amplitudeDAC!` scales component 4 as well; before, the value was stored without an effect.
+- Deprecated: `signalTypeDAC`, `signalTypeDAC!` (use `waveformDAC`, `waveformDAC!`), `waveformDAC!(rp, channel, wave)` without component (it also sets the amplitude of component 4 to 1) and `scaleWaveformDAC!` (use `amplitudeDAC!` with component 4; a negative scale is refused).
+- Fix `waveformDAC!` with `TRIANGLE` and `SAWTOOTH`, which threw a `TypeError`. The shapes are those of the components 1 to 3, between -1 and 1.
 - **Breaking:** the functions `offsetDACSeq!`, `frequencyDACSeq!` and `phaseDACSeq!` (not exported) are removed; the server never had their commands.
 - A connection that the server refuses because the last session is still ramping down throws an error that says so, instead of a timeout.
 - New `updateIntervalDAC!`, `updateIntervalDAC`: update the fast outputs every 1, 2, 4 or 8 clock cycles.
@@ -57,6 +61,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - **Changed behavior:** the server loads the FPGA image when it starts, also at boot, and no longer at the first connection. With FPGA images before 12, a secondary board that starts without SATA clock hangs then.
 - A damaged bitfile is detected and no longer hangs the board.
 - A new connection waits up to 3 s for the end of the last session, including its ramp-down. After that the server answers the first command with `BUSY` and closes the connection; before, the client ran into its timeout.
+- New commands `RP:DAC:CHannel#:COMPonent#:AWG` and `AWG?`; `:SIGnaltype` and `:AMPlitude` work for component 3.
 - I/Q mode is refused on a channel whose H-bridge is on, and the H-bridge on a channel with a component in I/Q mode (error −16).
 - **Changed behavior:** without an own calibration the server uses the factory calibration of the board instead of ideal values (typically 12 % for the ADC, 9 % for the DAC output). An existing calibration is kept.
 - **Changed behavior:** the calibration is stored as a new record (version 4) with LV and HV values, 64-bit numbers and a checksum, in the place of the old one. Calibrations of older servers (version 3) and the factory records of all 125-14 boards are converted. A server before 0.12 cannot read the new record and uses ideal values. See "Calibration Records" in the documentation.

@@ -183,6 +183,7 @@ extern void sendDataToClient(uint64_t, uint64_t, bool);
 extern void sendPipelinedDataToClient(uint64_t, uint64_t, uint64_t);
 extern void sendSlowFramesToHost(int64_t, int64_t);
 extern void sendFileToClient(FILE*);
+extern void sendWaveformToClient(const float*);
 extern void sendStatusToClient();
 
 #endif /* __DAQ_SERVER_SCPI_H_ */

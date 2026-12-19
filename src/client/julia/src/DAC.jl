@@ -1,4 +1,4 @@
-export SignalType, SINE, TRIANGLE, SAWTOOTH, DACPerformanceData, DACConfig, ArbitraryWaveform, waveformDAC!, scaleWaveformDAC!,
+export SignalType, SINE, TRIANGLE, SAWTOOTH, DACPerformanceData, DACConfig, ArbitraryWaveform, waveformDAC, waveformDAC!, scaleWaveformDAC!,
 amplitudeDAC, amplitudeDAC!, offsetDAC, offsetDAC!, outputLoad, outputLoad!, updateIntervalDAC, updateIntervalDAC!, normalize,
 frequencyDAC, frequencyDAC!, phaseDAC, phaseDAC!, signalTypeDAC, signalTypeDAC!,
 rampingDAC!, rampingDAC, enableRamping!, enableRamping, enableRampDown, enableRampDown!, RampingState, RampingStatus, rampingStatus, rampDownDone, rampUpDone, startRampDown!,
@@ -9,14 +9,14 @@ enableInstantReset!, enableInstantReset, instantResetPinStatus, instantResetTrig
 
 Represent the different types of signals the fast DAC can have. Valid values are `SINE`, `TRIANGLE` and `SAWTOOTH`.
 
-See [`signalTypeDAC`](@ref), [`signalTypeDAC!`](@ref).
+See [`waveformDAC`](@ref), [`waveformDAC!`](@ref).
 """
 @enum SignalType SINE TRIANGLE SAWTOOTH
 
 """
     ArbitraryWaveform <: AbstractArray
 
-Represents the arbitrary waveform component of the RedPitaya as a _awgBufferSize element vector of Float32
+One period of a waveform for component 4 as a vector of $(_awgBufferSize) `Float32` samples. See [`waveformDAC!`](@ref).
 """
 mutable struct ArbitraryWaveform <: AbstractArray{Float32, 1}
   samples::Vector{Float32}
@@ -29,52 +29,114 @@ Base.setindex!(wave::ArbitraryWaveform, v, i::Int) = wave.samples[i] = v
 ArbitraryWaveform(samples::Vector{T}) where T <: AbstractFloat = ArbitraryWaveform(convert(Vector{Float32}, samples))
 ArbitraryWaveform(f::Function, min=0, max=_awgBufferSize) = ArbitraryWaveform([f(x) for x = range(min, max, length = _awgBufferSize)])
 
-function waveform!_(rp::RedPitaya, channel::Integer, wave::ArbitraryWaveform)
+function uploadWaveform!(rp::RedPitaya, cmd::String, wave::ArbitraryWaveform)
   lock(rp.lock) do
-    send(rp, "RP:DAC:CH$(channel-1):AWG")
-    write(rp.dataSocket, wave[1:end])
-    return parseErrorCodes(receive(rp), "RP:DAC:CH$(channel-1):AWG")
+    send(rp, cmd)
+    write(rp.dataSocket, wave.samples)
+    return parseErrorCodes(receive(rp), cmd)
   end
 end
 
 """
-    waveformDAC!(rp::RedPitaya, channel::Integer, wave)
+    waveformDAC(rp::RedPitaya, channel, component)
 
-Set the arbitrary waveform component of `channel` to `wave`.
+Return the waveform of `component` for `channel`: a [`SignalType`](@ref), or the
+[`ArbitraryWaveform`](@ref) if samples were set for component 4.
 
-`wave` can either be an `ArbitraryWaveform`, `SignalType`, a vector of length $(_awgBufferSize), or `nothing` (sets waveform to zero).
+See [`waveformDAC!`](@ref).
+
+# Examples
+```julia
+julia> waveformDAC!(rp, 1, 1, SINE);
+true
+
+julia> waveformDAC(rp, 1, 1)
+SINE
+```
+"""
+function waveformDAC(rp::RedPitaya, channel, component)
+  reply = strip(query(rp, scpiCommand(waveformDAC, channel, component)), '\"')
+  reply == "ARBITRARY" || return stringToEnum(SignalType, reply)
+  samples = Vector{Float32}(undef, _awgBufferSize)
+  lock(rp.lock) do
+    cmd = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":AWG?")
+    send(rp, cmd)
+    read!(rp.dataSocket, samples)
+    parseErrorCodes(receive(rp), cmd) || error("RP $(rp.host) refused to send the waveform")
+  end
+  return ArbitraryWaveform(samples)
+end
+scpiCommand(::typeof(waveformDAC), channel, component) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":SIGnaltype?")
+scpiReturn(::typeof(waveformDAC)) = SignalType
+parseReturn(::typeof(waveformDAC), ret) = stringToEnum(SignalType, strip(ret, '\"'))
+
+"""
+    waveformDAC!(rp::RedPitaya, channel, component, wave)
+
+Set the waveform of `component` for `channel`. Return `true` if the command was successful.
+
+`wave` is a [`SignalType`](@ref) or its name. For component 4 it can also be one period of samples:
+an [`ArbitraryWaveform`](@ref) or a vector of $(_awgBufferSize) values. The output is the waveform
+times the amplitude set with [`amplitudeDAC!`](@ref), which starts at 0 for every component and is
+kept when the waveform changes. Components 1 to 3 take a new waveform at the next trigger.
+
+The FPGA does not scale component 4: the server writes all samples again when its waveform or
+amplitude changes. With the output on, the change is not instantaneous, and old and new samples
+are mixed for a short time.
+
+# Examples
+```julia
+julia> waveformDAC!(rp, 1, 1, SINE);
+true
+
+julia> waveformDAC!(rp, 1, 4, ArbitraryWaveform(x -> sin(x)^3, 0, 2pi));
+true
+
+julia> amplitudeDAC!(rp, 1, 4, 0.5);
+true
+```
+"""
+function waveformDAC!(rp::RedPitaya, channel::Integer, component::Integer, wave::Union{SignalType, AbstractString})
+  return query(rp, scpiCommand(waveformDAC!, channel, component, wave), Bool)
+end
+function waveformDAC!(rp::RedPitaya, channel::Integer, component::Integer, wave::ArbitraryWaveform)
+  component == 4 || throw(ArgumentError("only component 4 can play samples, not component $component"))
+  return uploadWaveform!(rp, string("RP:DAC:CH", channel-1, ":COMP3:AWG"), wave)
+end
+waveformDAC!(rp::RedPitaya, channel::Integer, component::Integer, samples::AbstractVector{<:Real}) =
+  waveformDAC!(rp, channel, component, ArbitraryWaveform(convert(Vector{Float32}, samples)))
+scpiCommand(::typeof(waveformDAC!), channel, component, wave::SignalType) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":SIGnaltype ", wave)
+scpiCommand(::typeof(waveformDAC!), channel, component, wave::AbstractString) = scpiCommand(waveformDAC!, channel, component, stringToEnum(SignalType, wave))
+scpiReturn(::typeof(waveformDAC!)) = Bool
+
+"""
+    waveformDAC!(rp::RedPitaya, channel, wave)
+
+Deprecated, use `waveformDAC!(rp, channel, 4, wave)` and [`amplitudeDAC!`](@ref). This form sets the
+waveform of component 4 and its amplitude to 1, so the samples are in volts. `nothing` sets the
+waveform to zero.
 """
 function waveformDAC!(rp::RedPitaya, channel::Integer, wave::ArbitraryWaveform)
-  reply = waveform!_(rp, channel, wave)
-  if reply
-    rp.awgs[:, channel] = wave[1:end]
-  end
-  return reply
+  Base.depwarn("waveformDAC!(rp, channel, wave) is deprecated, use waveformDAC!(rp, channel, 4, wave) and amplitudeDAC!(rp, channel, 4, amplitude)", :waveformDAC!)
+  return uploadWaveform!(rp, string("RP:DAC:CH", channel-1, ":AWG"), wave)
+end
+waveformDAC!(rp::RedPitaya, channel::Integer, samples::Vector{T}) where T <: AbstractFloat = waveformDAC!(rp, channel, ArbitraryWaveform(samples))
+waveformDAC!(rp::RedPitaya, channel::Integer, ::Nothing) = waveformDAC!(rp, channel, ArbitraryWaveform(zeros(Float32, _awgBufferSize)))
+function waveformDAC!(rp::RedPitaya, channel::Integer, signal::SignalType)
+  Base.depwarn("waveformDAC!(rp, channel, signal) is deprecated, use waveformDAC!(rp, channel, 4, signal) and amplitudeDAC!(rp, channel, 4, amplitude)", :waveformDAC!)
+  return waveformDAC!(rp, channel, 4, signal) && amplitudeDAC!(rp, channel, 4, 1.0)
 end
 
 """
     scaleWaveformDAC!(rp::RedPitaya, channel::Integer, scale)
 
-Scale the arbitrary waveform component set by `waveformDAC!` with `scale`.
-The resulting amplitude depends on the values originally set!
-If the waveform has amplitude 1, this is equivalent to `amplitudeDAC!` on the arbitrary waveform component.
+Deprecated, use [`amplitudeDAC!`](@ref) with component 4.
 """
-scaleWaveformDAC!(rp::RedPitaya, channel::Integer, scale::Real) = waveform!_(rp, channel, ArbitraryWaveform(scale.*rp.awgs[:, channel]))
-waveformDAC!(rp::RedPitaya, channel::Integer, samples::Vector{T}) where T <: AbstractFloat = waveformDAC!(rp, channel, ArbitraryWaveform(samples))
-waveformDAC!(rp::RedPitaya, channel::Integer, wave::Nothing) = waveformDAC!(rp, channel, ArbitraryWaveform(x-> Float32(0.0)))
-function waveformDAC!(rp::RedPitaya, channel::Integer, signal::SignalType)
-  wave = nothing
-  if signal == SINE
-    wave = ArbitraryWaveform(x->sin(x), 0, 2*pi)
-  elseif TRIANGLE
-    wave = ArbitraryWaveform(x->2*abs(x/_awgBufferSize - floor(x/_awgBufferSize + 1/2)))
-  elseif SAWTOOTH
-    wave = ArbitraryWaveform(x->2*(x/_awgBufferSize - 1/2))
-  else
-    error("Signal type $(string(signal)) not implemented yet")
-  end
-  waveformDAC!(rp, channel, wave)
+function scaleWaveformDAC!(rp::RedPitaya, channel::Integer, scale::Real)
+  Base.depwarn("scaleWaveformDAC!(rp, channel, scale) is deprecated, use amplitudeDAC!(rp, channel, 4, scale)", :scaleWaveformDAC!)
+  return amplitudeDAC!(rp, channel, 4, scale)
 end
+
 normalize(wave::ArbitraryWaveform) = ArbitraryWaveform(wave/maximum(abs.(wave)))
 
 
@@ -352,52 +414,27 @@ scpiReturn(::typeof(phaseDAC!)) = Bool
 """
     signalTypeDAC(rp::RedPitaya, channel, component)
 
-Return the signalType of composite waveform `component` for `channel`.
-
-See [`signalTypeDAC!`](@ref).
-
-# Examples
-```julia
-julia> signalTypeDAC!(rp, 1, 1, SINE);
-true
-
-julia> signalTypeDAC(rp, 1, 1)
-SINE
-```
+Deprecated, use [`waveformDAC`](@ref).
 """
 function signalTypeDAC(rp::RedPitaya, channel, component)
-  command = scpiCommand(signalTypeDAC, channel, component)
-  return stringToEnum(SignalType, strip(query(rp, command), '\"'))
+  Base.depwarn("signalTypeDAC is deprecated, use waveformDAC", :signalTypeDAC)
+  return waveformDAC(rp, channel, component)
 end
-scpiCommand(::typeof(signalTypeDAC), channel, component) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":SIGnaltype?")
-scpiReturn(::typeof(signalTypeDAC)) = SignalType
-parseReturn(::typeof(signalTypeDAC), ret) = stringToEnum(SignalType, strip(ret, '\"'))
+scpiCommand(::typeof(signalTypeDAC), args...) = scpiCommand(waveformDAC, args...)
+scpiReturn(::typeof(signalTypeDAC)) = scpiReturn(waveformDAC)
+parseReturn(::typeof(signalTypeDAC), ret) = parseReturn(waveformDAC, ret)
 
-
-function signalTypeDAC!(rp::RedPitaya, channel, component, sigType::String)
-  return signalTypeDAC!(rp, channel, component, stringToEnum(SignalType, sigType))
-end
 """
     signalTypeDAC!(rp::RedPitaya, channel, component, value)
 
-Set the signalType of composite waveform `component` for `channel`. Return `true` if the command was successful.
-
-See [`signalTypeDAC`](@ref).
-
-# Examples
-```julia
-julia> signalTypeDAC!(rp, 1, 1, SINE);
-true
-
-julia> signalTypeDAC(rp, 1, 1)
-SINE
-```
+Deprecated, use [`waveformDAC!`](@ref).
 """
-function signalTypeDAC!(rp::RedPitaya, channel, component, sigType::SignalType)
-  return query(rp, scpiCommand(signalTypeDAC!, channel, component, sigType), scpiReturn(signalTypeDAC!))
+function signalTypeDAC!(rp::RedPitaya, channel, component, sigType)
+  Base.depwarn("signalTypeDAC! is deprecated, use waveformDAC!", :signalTypeDAC!)
+  return waveformDAC!(rp, channel, component, sigType)
 end
-scpiCommand(::typeof(signalTypeDAC!), channel, component, sigType) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":SIGnaltype ", string(sigType))
-scpiReturn(::typeof(signalTypeDAC!)) = Bool
+scpiCommand(::typeof(signalTypeDAC!), args...) = scpiCommand(waveformDAC!, args...)
+scpiReturn(::typeof(signalTypeDAC!)) = scpiReturn(waveformDAC!)
 
 """
     rampingDAC!(rp::RedPitaya, channel, value)

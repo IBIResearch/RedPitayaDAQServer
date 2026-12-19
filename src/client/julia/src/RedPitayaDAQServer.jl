@@ -46,7 +46,6 @@ mutable struct RedPitaya
   isMaster::Bool
   destroyed::Bool
   calib::Matrix{Float64}
-  awgs::Matrix{Float32}
   # Set when a reply did not arrive in time: it may still arrive and would then be
   # taken as the reply to a later command. Cleared only by a new connection.
   outOfSync::Bool
@@ -542,7 +541,7 @@ julia> decimation(rp)
 """
 function RedPitaya(host::String, port::Int64=5025, dataPort::Int64=5026, isMaster::Bool=true)
 
-  rp = RedPitaya(host, port, dataPort, "\n", TCPSocket(), TCPSocket(), 1, 1, 1, false, isMaster, false, zeros(2, 2), zeros(Float32, _awgBufferSize, 2), false, ReentrantLock())
+  rp = RedPitaya(host, port, dataPort, "\n", TCPSocket(), TCPSocket(), 1, 1, 1, false, isMaster, false, zeros(2, 2), false, ReentrantLock())
 
   connect(rp)
 

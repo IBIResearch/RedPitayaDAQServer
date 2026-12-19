@@ -321,7 +321,7 @@ function masterTrigger!(rpc::RedPitayaCluster, val::Bool)
 end
 
 
-for op in [:signalTypeDAC, :amplitudeDAC, :frequencyDAC, :phaseDAC]
+for op in [:waveformDAC, :signalTypeDAC, :amplitudeDAC, :frequencyDAC, :phaseDAC]
   @eval begin
     @doc """
         $($op)(rpc::RedPitayaCluster, chan::Integer, component::Integer)
@@ -338,7 +338,7 @@ for op in [:signalTypeDAC, :amplitudeDAC, :frequencyDAC, :phaseDAC]
     batchTransformArgs(::typeof($op), rpc::RedPitayaCluster, idx, chan, component) = (mod1(chan, 2), component)
   end
 end
-for op in [:signalTypeDAC!, :amplitudeDAC!, :frequencyDAC!, :phaseDAC!]
+for op in [:waveformDAC!, :signalTypeDAC!, :amplitudeDAC!, :frequencyDAC!, :phaseDAC!]
   @eval begin
     @doc """
         $($op)(rpc::RedPitayaCluster, chan::Integer, component::Integer, value)

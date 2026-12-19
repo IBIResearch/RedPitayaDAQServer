@@ -62,8 +62,9 @@ RedPitayaDAQServer.frequencyDAC!
 RedPitayaDAQServer.phaseDAC
 RedPitayaDAQServer.phaseDAC!
 RedPitayaDAQServer.SignalType
-RedPitayaDAQServer.signalTypeDAC
-RedPitayaDAQServer.signalTypeDAC!
+RedPitayaDAQServer.ArbitraryWaveform
+RedPitayaDAQServer.waveformDAC
+RedPitayaDAQServer.waveformDAC!
 RedPitayaDAQServer.seqChan
 RedPitayaDAQServer.seqChan!
 RedPitayaDAQServer.samplesPerStep

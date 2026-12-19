@@ -24,7 +24,7 @@ triggerMode!(rp, INTERNAL)
 
 # Square waveform on first channel
 frequencyDAC!(rp,1,1, base_frequency / modulus)
-signalTypeDAC!(rp, 1, 1, SINE)
+waveformDAC!(rp, 1, 1, SINE)
 phaseDAC!(rp, 1, 1, 0.0)
 amplitudeDAC!(rp, 1, 1, 0.1)
 

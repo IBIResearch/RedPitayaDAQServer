@@ -46,6 +46,7 @@
 #define SIGNAL_TYPE_SQUARE 1
 #define SIGNAL_TYPE_TRIANGLE 2
 #define SIGNAL_TYPE_SAWTOOTH 3
+#define SIGNAL_TYPE_ARBITRARY 4 // uploaded samples, component 3 only
 
 #define ADC_MODE_CONTINUOUS 0
 #define ADC_MODE_TRIGGERED 1
@@ -167,6 +168,7 @@ extern uint32_t getServerVersion();
 // fast DAC
 extern uint16_t getAmplitude(int, int);
 extern int setAmplitudeVolt(double, int, int);
+extern double getAmplitudeVolt(int, int);
 extern int setAmplitude(uint16_t, int, int);
 extern int16_t getOffset(int);
 extern int setOffsetVolt(double, int);
@@ -189,7 +191,8 @@ extern int setOutputLoad(int, int);
 extern void resetOutputLoad();
 extern int setCalibDACLowerLimit(float, int);
 extern int setCalibDACUpperLimit(float, int);
-extern int setArbitraryWaveform(float*, int);
+extern int setArbitraryWaveform(const float*, double, int);
+extern const float *getArbitraryWaveform(int);
 //extern int getRampingPeriod(int);
 
 // Ramping

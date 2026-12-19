@@ -26,15 +26,15 @@ frequencyDAC!(rpc, 5, 1, base_frequency / modulus)
 println(" frequency = $(frequencyDAC(rpc,1,1))")
 amplitudeDAC!(rpc, 1, 1, 0.5)
 phaseDAC!(rpc, 1, 1, 0.0 ) #
-signalTypeDAC!(rpc, 1, 1, "SINE")
+waveformDAC!(rpc, 1, 1, "SINE")
 
 amplitudeDAC!(rpc, 3, 1, 0.5)
 phaseDAC!(rpc, 3, 1, 0.0 )
-signalTypeDAC!(rpc, 3, 1, "SINE")
+waveformDAC!(rpc, 3, 1, "SINE")
 
 amplitudeDAC!(rpc, 5, 1, 0.5)
 phaseDAC!(rpc, 5, 1, 0.0 )
-signalTypeDAC!(rpc, 5, 1, "SINE")
+waveformDAC!(rpc, 5, 1, "SINE")
 
 
 triggerMode!(rpc, "EXTERNAL")

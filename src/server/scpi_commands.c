@@ -253,7 +253,7 @@ static scpi_result_t RP_DAC_GetAmplitude(scpi_t * context) {
 	int channel = numbers[0];
 	int component = numbers[1];
 
-	SCPI_ResultDouble(context, getAmplitude(channel, component) / DAC_BASESCALE / getDACScale(channel) / 2.0);
+	SCPI_ResultDouble(context, getAmplitudeVolt(channel, component));
 
 	return SCPI_RES_OK;
 }
@@ -532,6 +532,7 @@ scpi_choice_def_t signal_types[] = {
 	{"SQUARE", SIGNAL_TYPE_SQUARE},
 	{"TRIANGLE", SIGNAL_TYPE_TRIANGLE},
 	{"SAWTOOTH", SIGNAL_TYPE_SAWTOOTH},
+	{"ARBITRARY", SIGNAL_TYPE_ARBITRARY}, // only as a reply
 	SCPI_CHOICE_LIST_END /* termination of option list */
 };
 
@@ -569,6 +570,7 @@ static scpi_result_t RP_DAC_GetSignalType(scpi_t * context) {
 	return SCPI_RES_OK;
 }
 
+// Without component: samples in volts, the amplitude of component 3 is set to 1
 static scpi_result_t RP_DAC_SetArbitraryWaveform(scpi_t * context) {
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
@@ -578,7 +580,40 @@ static scpi_result_t RP_DAC_SetArbitraryWaveform(scpi_t * context) {
 	if (!readAll(newdatasockfd, temp, AWG_BUFF_SIZE * sizeof(float))) {
 		return returnSCPIBool(context, false);
 	}
-	return returnSCPIBool(context, !setArbitraryWaveform(temp, channel));
+	return returnSCPIBool(context, !setArbitraryWaveform(temp, 1.0, channel));
+}
+
+// Keeps the amplitude, like a change of the signal type
+static scpi_result_t RP_DAC_SetComponentWaveform(scpi_t * context) {
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	int channel = numbers[0];
+	int component = numbers[1];
+
+	float temp[AWG_BUFF_SIZE];
+	if (!readAll(newdatasockfd, temp, AWG_BUFF_SIZE * sizeof(float))) {
+		return returnSCPIBool(context, false);
+	}
+	if (component != 3) {
+		return returnSCPIStatus(context, INVALID_COMPONENT);
+	}
+	int result = setArbitraryWaveform(temp, getAmplitudeVolt(channel, component), channel);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
+// Sends the samples over the data connection, then the reply. An error is replied without samples.
+static scpi_result_t RP_DAC_GetComponentWaveform(scpi_t * context) {
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	const float *samples = getArbitraryWaveform(numbers[0]);
+	if (samples == NULL) {
+		return returnSCPIStatus(context, INVALID_CHANNEL);
+	}
+	if (numbers[1] != 3) {
+		return returnSCPIStatus(context, INVALID_COMPONENT);
+	}
+	sendWaveformToClient(samples);
+	return returnSCPIStatus(context, SUCCESS);
 }
 
 static scpi_result_t RP_ADC_SetDecimation(scpi_t * context) {
@@ -2214,7 +2249,8 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:SIGnaltype", .callback = RP_DAC_SetSignalType,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:SIGnaltype?", .callback = RP_DAC_GetSignalType,},
 	{.pattern = "RP:DAC:CHannel#:AWG", .callback = RP_DAC_SetArbitraryWaveform,},
-	// {.pattern = "RP:DAC:CHannel#:AWG?", .callback = RP_DAC_GetArbitraryWaveform,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:AWG", .callback = RP_DAC_SetComponentWaveform,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:AWG?", .callback = RP_DAC_GetComponentWaveform,},
 	// Ramping
 	{.pattern = "RP:DAC:CHannel#:RAMPing", .callback = RP_DAC_SetRampingFast,},
 	{.pattern = "RP:DAC:CHannel#:RAMPing?", .callback = RP_DAC_GetRampingFast,},

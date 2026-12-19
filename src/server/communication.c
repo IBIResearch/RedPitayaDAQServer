@@ -401,6 +401,12 @@ void sendFileToClient(FILE* file) {
 	}
 }
 
+void sendWaveformToClient(const float *samples) {
+	if (writeAll(newdatasockfd, samples, AWG_BUFF_SIZE * sizeof(float), false) < 0) {
+		LOG_WARN("Error while sending the waveform");
+	}
+}
+
 // transferOnly: part of a transfer (ends with it), otherwise a reply to RP:PERF?
 void sendPerformanceDataToClient(bool transferOnly) {
 	sendADCPerformanceDataToClient(transferOnly);

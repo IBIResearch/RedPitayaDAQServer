@@ -5,12 +5,12 @@ Once the acquisition is triggered, each RedPitaya also starts producing signals 
 S_i(t) = seq_i(t) + o_i + W_i(t)
 ```
 ## Waveforms
-Each of the 14-bit DAC channels can output a compositve waveform with three components. Each component can be parametrized by its amplitude ``a_{i,j}``, frequency ``f_{i,j}`` and phase ``\varphi_{i,j}``, which can all be changed via SCPI commands. Furthermore, each component also offers different waveforms ``w_{i,j}``(sine, triangle, sawtooth):
+Each of the 14-bit DAC channels can output a composite waveform with four components. Each component is the product of an amplitude ``a_{i,j}`` (`amplitudeDAC!`) and a waveform ``w_{i,j}`` (`waveformDAC!`: sine, triangle or sawtooth with a peak of 1) with a frequency ``f_{i,j}`` and phase ``\varphi_{i,j}``. Amplitude, frequency and phase can be changed while the output runs; components 1 to 3 take a new waveform at the next trigger:
 ```math
-W_i(t) = \sum_{j=1}^{3}a_{i,j} w_{i,j}(2\pi f_{i,j}t + \varphi_{i, j})
+W_i(t) = \sum_{j=1}^{4}a_{i,j} w_{i,j}(2\pi f_{i,j}t + \varphi_{i, j})
 ```
 
-Additionally there is a fourth waveform which can be user-configured to an arbitrary waveform. The arbitrary waveform is defined by a 16384 sample buffer representing a single period, which is then also parameterized using a frequency and phase. Note, that the amplitude of the waveform has to be adjusted by updating the buffer.
+The fourth component plays a table of 16384 samples that represents one period, so its waveform can also be an arbitrary one: `waveformDAC!(rp, channel, 4, samples)`. The FPGA does not scale this table. The server writes all samples again when the waveform or the amplitude of this component changes, so with the output on the change is not instantaneous; the amplitude of the other components changes with one register write. The chirp and the I/Q weights are only available for components 1 to 3.
 ## Ramping
 The signals output on the DAC channel can also be multiplied with an increasing/decreasing ramping factor ``r(t)``. Ramping and the ramping duration can be enabled and set on a per channel basis. The increasing factor starts from 0 and goes to 1 from the acquisition start on. The decreasing factor goes from 1 to 0.
 
