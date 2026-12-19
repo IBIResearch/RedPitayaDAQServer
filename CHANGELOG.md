@@ -3,7 +3,7 @@
 ## Unreleased
 
 Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clock FCLK0
-(devicetree `fclk-enable = <0x1>`, in `linux-image/patches/devicetree.patch`).
+(devicetree `fclk-enable = <0x1>`, in `image/kernel/zynq-red-pitaya.dts`).
 
 ### FPGA image 12
 - **Changed behavior:** the recorded samples are delayed by 8 clock cycles (64 ns) more than with image 11, with and without the new input filter. The client corrects the start of a readout for the delays of the image, see below.
@@ -42,6 +42,11 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - **Changed behavior:** when the server stops the output itself (client disconnects, a second client connects, end of a sequence), channels with ramping enabled ramp down first. Stopping with the trigger stays immediate.
 - **Changed behavior:** `RP:TRIGger OFF` and `RP:MODe CONFIGURATION` reply only after the sequence has stopped; the reply is `false` if it is still running after 1 s.
 - During a data transfer, commands are answered also while the server waits for new samples, and `RP:ADC:DATa:SToP?` ends the transfer then.
+- The server compiles with GCC 15 (Alpine 3.25): fixes in `rp-daq-lib.h`.
+
+### SD card image
+- New build of the SD card image in `image/` (Alpine 3.25, Linux 6.18, U-Boot 2026.10): one `docker build` command builds it on Windows, Linux or macOS from pinned sources, and two builds of the same commit give the same zip. The new image has no Wi-Fi support, and each board creates its own `/etc/machine-id`. The build also writes a CycloneDX SBOM that lists every package and version in the image and in the build tools.
+- **Breaking for image builds:** the old image build (`make linux`, `scripts/alpine.sh`, `linux-image/`) is removed; `make` now builds the FPGA images.
 
 ## 0.11.3
 

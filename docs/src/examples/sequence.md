@@ -6,7 +6,7 @@ In this example we generate a 10 kHz sine wave on DAC channel 1 and also constru
 
 ## Julia Client
 
-This and all other examples are located in the ```examples``` [directory](https://github.com/tknopp/RedPitayaDAQServer/tree/master/src/examples/julia)
+This and all other examples are located in the ```examples``` [directory](https://github.com/IBIResearch/RedPitayaDAQServer/tree/master/src/examples/julia)
 
 ````@eval
 # Adapted from https://github.com/JuliaDocs/Documenter.jl/issues/499
