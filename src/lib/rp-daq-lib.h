@@ -48,6 +48,11 @@
 #define SIGNAL_TYPE_SAWTOOTH 3
 #define SIGNAL_TYPE_ARBITRARY 4 // uploaded samples, component 3 only
 
+// Complex amplitude of a sine component: off, or the reference of its angle
+#define COMPLEX_AMPLITUDE_OFF 0
+#define COMPLEX_AMPLITUDE_SINE 1
+#define COMPLEX_AMPLITUDE_COSINE 2
+
 #define ADC_MODE_CONTINUOUS 0
 #define ADC_MODE_TRIGGERED 1
 
@@ -77,8 +82,9 @@
 #define CALIB_NOT_STORED -13
 #define NO_FACTORY_CALIB -14
 #define LOAD_NOT_SUPPORTED -15
-#define IQ_WITH_HBRIDGE -16
-#define IQ_NEEDS_SINE -17
+#define COMPLEX_AMPLITUDE_WITH_HBRIDGE -16
+#define COMPLEX_AMPLITUDE_NEEDS_SINE -17
+#define COMPLEX_AMPLITUDE_NOT_REAL -18
 
 // init(): image loaded and PS configured, but the PL clock is missing; the PL
 // defaults are not applied (initDefaults() once the clock is there)
@@ -156,10 +162,10 @@ extern int setChirpRate(double, int, int);
 extern double getChirpRate(int, int);
 extern int setChirpEnd(double, int, int);
 extern double getChirpEnd(int, int);
-extern int getIQMode(int, int);
-extern int setIQMode(int, int, int);
-extern int setIQVolt(double, double, int, int);
-extern int getIQVolt(double *, int, int);
+extern int getComplexAmplitudeMode(int, int);
+extern int setComplexAmplitudeMode(int, int, int);
+extern int setComplexAmplitudeVolt(double, double, int, int);
+extern int getComplexAmplitudeVolt(double *, int, int);
 extern double getDelayDAC();
 extern double getDelayADC();
 extern int loadBitstream();

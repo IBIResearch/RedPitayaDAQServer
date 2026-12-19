@@ -109,8 +109,11 @@ RedPitayaDAQServer.saturationCheck!
 RedPitayaDAQServer.chirpDAC!
 RedPitayaDAQServer.chirpEndDAC
 RedPitayaDAQServer.checkChirp
-RedPitayaDAQServer.iqModeDAC!
-RedPitayaDAQServer.iqDAC!
+RedPitayaDAQServer.complexAmplitudeMode!
+RedPitayaDAQServer.complexAmplitudeMode
+RedPitayaDAQServer.ComplexAmplitudeMode
+RedPitayaDAQServer.complexAmplitudeDAC!
+RedPitayaDAQServer.complexAmplitudeDAC
 RedPitayaDAQServer.watchdogMode!
 RedPitayaDAQServer.watchdogTimeout!
 RedPitayaDAQServer.watchdogAlive!

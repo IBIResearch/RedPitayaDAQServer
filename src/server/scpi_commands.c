@@ -1208,57 +1208,64 @@ static scpi_result_t RP_DAC_SetChirp(scpi_t * context) {
 	return returnSCPIStatus(context, SUCCESS);
 }
 
-static scpi_result_t RP_DAC_GetIQMode(scpi_t * context) {
+scpi_choice_def_t complex_amplitude_modes[] = {
+	{"OFF", COMPLEX_AMPLITUDE_OFF},
+	{"SINE", COMPLEX_AMPLITUDE_SINE},
+	{"COSINE", COMPLEX_AMPLITUDE_COSINE},
+	SCPI_CHOICE_LIST_END /* termination of option list */
+};
+
+static scpi_result_t RP_DAC_GetComplexAmplitudeMode(scpi_t * context) {
 	REQUIRE_IMAGE(12);
 	int32_t numbers[2];
 	SCPI_CommandNumbers(context, numbers, 2, 1);
-	int result = getIQMode(numbers[0], numbers[1]);
+	int result = getComplexAmplitudeMode(numbers[0], numbers[1]);
 	if (result < 0) {
 		return returnSCPIStatus(context, result);
 	}
 	const char * name;
-	SCPI_ChoiceToName(onoff_modes, result, &name);
+	SCPI_ChoiceToName(complex_amplitude_modes, result, &name);
 	SCPI_ResultText(context, name);
 	return SCPI_RES_OK;
 }
 
-static scpi_result_t RP_DAC_SetIQMode(scpi_t * context) {
+static scpi_result_t RP_DAC_SetComplexAmplitudeMode(scpi_t * context) {
 	REQUIRE_IMAGE(12);
 	int32_t numbers[2];
 	SCPI_CommandNumbers(context, numbers, 2, 1);
 	int32_t mode;
-	if (!SCPI_ParamChoice(context, onoff_modes, &mode, TRUE)) {
+	if (!SCPI_ParamChoice(context, complex_amplitude_modes, &mode, TRUE)) {
 		return returnSCPIStatus(context, INVALID_SCPI);
 	}
-	int result = setIQMode(mode, numbers[0], numbers[1]);
+	int result = setComplexAmplitudeMode(mode, numbers[0], numbers[1]);
 	if (result < 0) {
 		return returnSCPIStatus(context, result);
 	}
 	return returnSCPIStatus(context, SUCCESS);
 }
 
-static scpi_result_t RP_DAC_GetIQ(scpi_t * context) {
+static scpi_result_t RP_DAC_GetComplexAmplitude(scpi_t * context) {
 	REQUIRE_IMAGE(12);
 	int32_t numbers[2];
 	SCPI_CommandNumbers(context, numbers, 2, 1);
-	double iq[2];
-	int result = getIQVolt(iq, numbers[0], numbers[1]);
+	double c[2];
+	int result = getComplexAmplitudeVolt(c, numbers[0], numbers[1]);
 	if (result < 0) {
 		return returnSCPIStatus(context, result);
 	}
-	SCPI_ResultArrayDouble(context, iq, 2, SCPI_FORMAT_ASCII);
+	SCPI_ResultArrayDouble(context, c, 2, SCPI_FORMAT_ASCII);
 	return SCPI_RES_OK;
 }
 
-static scpi_result_t RP_DAC_SetIQ(scpi_t * context) {
+static scpi_result_t RP_DAC_SetComplexAmplitude(scpi_t * context) {
 	REQUIRE_IMAGE(12);
 	int32_t numbers[2];
 	SCPI_CommandNumbers(context, numbers, 2, 1);
-	double i, q;
-	if (!SCPI_ParamDouble(context, &i, TRUE) || !SCPI_ParamDouble(context, &q, TRUE)) {
+	double re, im;
+	if (!SCPI_ParamDouble(context, &re, TRUE) || !SCPI_ParamDouble(context, &im, TRUE)) {
 		return returnSCPIStatus(context, INVALID_SCPI);
 	}
-	int result = setIQVolt(i, q, numbers[0], numbers[1]);
+	int result = setComplexAmplitudeVolt(re, im, numbers[0], numbers[1]);
 	if (result < 0) {
 		return returnSCPIStatus(context, result);
 	}
@@ -2239,10 +2246,10 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP?", .callback = RP_DAC_GetChirp,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP:END", .callback = RP_DAC_SetChirpEnd,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP:END?", .callback = RP_DAC_GetChirpEnd,},
-	{.pattern = "RP:DAC:CHannel#:COMPonent#:IQMode", .callback = RP_DAC_SetIQMode,},
-	{.pattern = "RP:DAC:CHannel#:COMPonent#:IQMode?", .callback = RP_DAC_GetIQMode,},
-	{.pattern = "RP:DAC:CHannel#:COMPonent#:IQ", .callback = RP_DAC_SetIQ,},
-	{.pattern = "RP:DAC:CHannel#:COMPonent#:IQ?", .callback = RP_DAC_GetIQ,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CAMPlitude:MODe", .callback = RP_DAC_SetComplexAmplitudeMode,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CAMPlitude:MODe?", .callback = RP_DAC_GetComplexAmplitudeMode,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CAMPlitude", .callback = RP_DAC_SetComplexAmplitude,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CAMPlitude?", .callback = RP_DAC_GetComplexAmplitude,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:PHAse", .callback = RP_DAC_SetPhase,},
 	//{.pattern = "RP:DAC:MODe", .callback = RP_DAC_SetDACMode,},
 	//{.pattern = "RP:DAC:MODe?", .callback = RP_DAC_GetDACMode,},

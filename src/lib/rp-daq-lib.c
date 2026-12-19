@@ -439,7 +439,7 @@ void initDefaults() {
 	setWatchdogMode(ON);
 	clearStatusFlags();
 
-	// Sine components without chirp and I/Q mode
+	// Sine components without chirp and complex amplitude
 	for (int channel = 0; channel < 2; channel++) {
 		for (int component = 0; component < 3; component++) {
 			setChirpRate(0, channel, component);
@@ -556,82 +556,89 @@ double getChirpEnd(int channel, int component) {
 	return chirpWords(channel, component)[1] * ((double) BASE_FREQUENCY / pow(2, 32));
 }
 
-// I/Q weights of a sine component (image 12). The 64-bit amplitude word of a
-// component holds the amplitude in bits 63:48, q in bits 47:32, the I/Q mode in
-// bit 16 and the signal type in bits 15:0. In I/Q mode the component outputs
-// i*sine + q*cosine of its DDS phase, with i the amplitude field read as signed
-// at half the amplitude scale; i and q are in the upper 32-bit word and change
-// together with one write.
+// Complex amplitude of a sine component (image 12). The 64-bit amplitude word of a component holds
+// the amplitude in bits 63:48, q in bits 47:32, the mode (iq_mode in the FPGA) in bit 16 and the
+// signal type in bits 15:0. With the mode on the component outputs i*sine + q*cosine of its DDS
+// phase, with i the amplitude field read as signed at half the amplitude scale; i and q are in the
+// upper 32-bit word and change together with one write.
+// The reference defines the complex amplitude c of this output:
+//   sine:   |c| sin(phase + arg c), c = i + jq
+//   cosine: |c| cos(phase + arg c), c = q - ji
+static bool cosineReference[2][3];
+
 static volatile uint32_t *amplitudeWord(int channel, int component) {
 	return (volatile uint32_t *)(dac_cfg + COMPONENT_START_OFFSET + AMPLITUDE_OFFSET + COMPONENT_OFFSET*component + CHANNEL_OFFSET*channel);
 }
 
-int getIQMode(int channel, int component) {
+int getComplexAmplitudeMode(int channel, int component) {
 	if (channel < 0 || channel > 1) {
 		return INVALID_CHANNEL;
 	}
 	if (component < 0 || component > 2) {
 		return INVALID_COMPONENT;
 	}
-	return (amplitudeWord(channel, component)[0] >> 16) & 1;
+	if (((amplitudeWord(channel, component)[0] >> 16) & 1) == 0) {
+		return COMPLEX_AMPLITUDE_OFF;
+	}
+	return cosineReference[channel][component] ? COMPLEX_AMPLITUDE_COSINE : COMPLEX_AMPLITUDE_SINE;
 }
 
 // The H-bridge signals of channel 0 are on DIO7_P and DIO7_N (bits 0 and 1), those of channel 1
 // on DIO6_P and DIO6_N (bits 2 and 3). Their pulse width is the amplitude field of component 0,
-// which holds the signed i in I/Q mode.
+// which holds the signed i with a complex amplitude.
 static bool isHBridgeOn(int channel) {
 	return (*((uint8_t *)(cfg + 11)) >> (2*channel)) & 0x3;
 }
 
-// Switching keeps the output: ON turns the amplitude A into i = A/2, q = 0; OFF
-// needs q = 0 and i >= 0 and turns them into A = 2i.
-int setIQMode(int mode, int channel, int component) {
-	int current = getIQMode(channel, component);
+// Switching keeps the output. From OFF, the amplitude A becomes i = A/2, q = 0. To OFF, it needs
+// q = 0 and i >= 0, which become A = 2i. Between the references only the meaning of c changes.
+int setComplexAmplitudeMode(int mode, int channel, int component) {
+	int current = getComplexAmplitudeMode(channel, component);
 	if (current < 0) {
 		return current;
 	}
-	if (mode != ON && mode != OFF) {
+	if (mode != COMPLEX_AMPLITUDE_OFF && mode != COMPLEX_AMPLITUDE_SINE && mode != COMPLEX_AMPLITUDE_COSINE) {
 		return INVALID_VALUE;
-	}
-	if (mode == current) {
-		return 0;
-	}
-	if (mode == ON && isHBridgeOn(channel)) {
-		return IQ_WITH_HBRIDGE;
-	}
-	// q always weights the cosine, so i and q are amplitude and phase only for a sine
-	if (mode == ON && getSignalType(channel, component) != SIGNAL_TYPE_SINE) {
-		return IQ_NEEDS_SINE;
 	}
 	volatile uint32_t *word = amplitudeWord(channel, component);
 	uint16_t field = word[1] >> 16;
 	int16_t q = (int16_t)(word[1] & 0xFFFF);
-	if (mode == ON) {
+	if (current == COMPLEX_AMPLITUDE_OFF && mode != COMPLEX_AMPLITUDE_OFF) {
+		if (isHBridgeOn(channel)) {
+			return COMPLEX_AMPLITUDE_WITH_HBRIDGE;
+		}
+		// q always weights the cosine, so the output is c times the signal only for a sine
+		if (getSignalType(channel, component) != SIGNAL_TYPE_SINE) {
+			return COMPLEX_AMPLITUDE_NEEDS_SINE;
+		}
 		word[1] = (uint32_t)(field >> 1) << 16;
 		word[0] |= (1u << 16);
-	} else {
+	} else if (current != COMPLEX_AMPLITUDE_OFF && mode == COMPLEX_AMPLITUDE_OFF) {
 		if (q != 0 || (int16_t) field < 0) {
-			return INVALID_VALUE;
+			return COMPLEX_AMPLITUDE_NOT_REAL;
 		}
 		word[0] &= ~(1u << 16);
 		word[1] = (uint32_t)(field << 1) << 16;
 	}
+	cosineReference[channel][component] = (mode == COMPLEX_AMPLITUDE_COSINE);
 	return 0;
 }
 
-// i and q in volts at the output (calibrated like setAmplitudeVolt); the
-// amplitude sqrt(i^2 + q^2) must not exceed 1 V. Only in I/Q mode.
-int setIQVolt(double i, double q, int channel, int component) {
-	int mode = getIQMode(channel, component);
+// Real and imaginary part in volts at the output (calibrated like setAmplitudeVolt); the absolute
+// value must not exceed 1 V. Only with the mode on.
+int setComplexAmplitudeVolt(double re, double im, int channel, int component) {
+	int mode = getComplexAmplitudeMode(channel, component);
 	if (mode < 0) {
 		return mode;
 	}
-	if (mode != ON) {
+	if (mode == COMPLEX_AMPLITUDE_OFF) {
 		return INVALID_MODE;
 	}
-	if (!(sqrt(i*i + q*q) <= 1.0)) {
+	if (!(sqrt(re*re + im*im) <= 1.0)) {
 		return INVALID_VALUE;
 	}
+	double i = (mode == COMPLEX_AMPLITUDE_COSINE) ? -im : re;
+	double q = (mode == COMPLEX_AMPLITUDE_COSINE) ? re : im;
 	double scale = DAC_BASESCALE * getDACScale(channel);
 	double iField = round(i * scale), qField = round(q * scale);
 	if (iField < -32768 || iField > 32767 || qField < -32768 || qField > 32767) {
@@ -641,15 +648,21 @@ int setIQVolt(double i, double q, int channel, int component) {
 	return 0;
 }
 
-int getIQVolt(double *iq, int channel, int component) {
-	int mode = getIQMode(channel, component);
+// c[0] is the real, c[1] the imaginary part.
+int getComplexAmplitudeVolt(double *c, int channel, int component) {
+	int mode = getComplexAmplitudeMode(channel, component);
 	if (mode < 0) {
 		return mode;
 	}
+	if (mode == COMPLEX_AMPLITUDE_OFF) {
+		return INVALID_MODE;
+	}
 	uint32_t upper = amplitudeWord(channel, component)[1];
 	double scale = DAC_BASESCALE * getDACScale(channel);
-	iq[0] = (int16_t)(upper >> 16) / scale;
-	iq[1] = (int16_t)(upper & 0xFFFF) / scale;
+	double i = (int16_t)(upper >> 16) / scale;
+	double q = (int16_t)(upper & 0xFFFF) / scale;
+	c[0] = (mode == COMPLEX_AMPLITUDE_COSINE) ? q : i;
+	c[1] = (mode == COMPLEX_AMPLITUDE_COSINE) ? -i : q;
 	return 0;
 }
 
@@ -679,7 +692,7 @@ int setAmplitudeVolt(double amplitude, int channel, int component) {
 	return setAmplitude((uint16_t)(scaledAmplitude), channel, component);
 }
 
-// In I/Q mode the amplitude field holds i; use setIQVolt then.
+// With a complex amplitude the amplitude field holds i; use setComplexAmplitudeVolt then.
 int setAmplitude(uint16_t amplitude, int channel, int component) {
 
 	if(channel < 0 || channel > 1) {
@@ -690,7 +703,7 @@ int setAmplitude(uint16_t amplitude, int channel, int component) {
 		return INVALID_COMPONENT;
 	}
 
-	if(component < 3 && getIQMode(channel, component) == ON) {
+	if(component < 3 && getComplexAmplitudeMode(channel, component) != COMPLEX_AMPLITUDE_OFF) {
 		return INVALID_MODE;
 	}
 
@@ -885,8 +898,8 @@ int setSignalType(int signal_type, int channel, int component) {
 			&& (signal_type != SIGNAL_TYPE_SAWTOOTH)) {
 		return INVALID_VALUE;
 	}
-	if(signal_type != SIGNAL_TYPE_SINE && getIQMode(channel, component) == ON) {
-		return IQ_NEEDS_SINE;
+	if(signal_type != SIGNAL_TYPE_SINE && getComplexAmplitudeMode(channel, component) != COMPLEX_AMPLITUDE_OFF) {
+		return COMPLEX_AMPLITUDE_NEEDS_SINE;
 	}
 	
 	uint64_t register_value = *(dac_cfg + COMPONENT_START_OFFSET + COMPONENT_OFFSET*component + CHANNEL_OFFSET * channel);
@@ -2073,8 +2086,8 @@ int setDIOHBridge(const char* pin, int value) {
 		*((uint8_t *)(cfg + 11)) &= ~(0x1 << (pinInternal));
 	} else if(value == DIO_IN) {
 		for (int component = 0; pinInternal < 4 && component < 3; component++) {
-			if (getIQMode(pinInternal / 2, component) == ON) {
-				return IQ_WITH_HBRIDGE;
+			if (getComplexAmplitudeMode(pinInternal / 2, component) != COMPLEX_AMPLITUDE_OFF) {
+				return COMPLEX_AMPLITUDE_WITH_HBRIDGE;
 			}
 		}
 		*((uint8_t *)(cfg + 11)) |= (0x1 << (pinInternal));
@@ -2195,7 +2208,7 @@ void stopTx() {
 }
 
 void stopTxImmediately() {
-	// Stop Fast: amplitude (i in I/Q mode) and q of every component
+	// Stop Fast: amplitude (i of a complex amplitude) and q of every component
 	for (int channel = 0; channel < 2; channel++) {
 		for (int component = 0; component < 4; component++) {
 			amplitudeWord(channel, component)[1] = 0;

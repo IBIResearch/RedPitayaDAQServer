@@ -1,5 +1,5 @@
 export SignalType, SINE, TRIANGLE, SAWTOOTH, DACPerformanceData, DACConfig, ArbitraryWaveform, waveformDAC, waveformDAC!, scaleWaveformDAC!,
-amplitudeDAC, amplitudeDAC!, offsetDAC, offsetDAC!, outputLoad, outputLoad!, updateIntervalDAC, updateIntervalDAC!, normalize,
+amplitudeDAC, amplitudeDAC!, offsetDAC, offsetDAC!, updateIntervalDAC, updateIntervalDAC!, normalize,
 frequencyDAC, frequencyDAC!, phaseDAC, phaseDAC!, signalTypeDAC, signalTypeDAC!,
 rampingDAC!, rampingDAC, enableRamping!, enableRamping, enableRampDown, enableRampDown!, RampingState, RampingStatus, rampingStatus, rampDownDone, rampUpDone, startRampDown!,
 enableInstantReset!, enableInstantReset, instantResetPinStatus, instantResetTriggered, instantResetForwarding, instantResetForwarding!
@@ -246,35 +246,6 @@ end
 Return the clock cycles between two updates of the outputs. See [`updateIntervalDAC!`](@ref).
 """
 updateIntervalDAC(rp::RedPitaya) = (requireImage(rp, 12); query(rp, "RP:DAC:INTerval?", Int64))
-
-"""
-    outputLoad!(rp::RedPitaya, channel, load)
-
-Tell the server the load at the output of `channel`: `:HighZ` (high impedance, the state after a
-connection) or `:Ohm50`. A 50 Ω load halves the voltage of the output, so with `:Ohm50` the server
-doubles amplitudes, offsets, I/Q weights, waveforms and sequence values: all of them are then in
-volts at the load. The DAC calibration and its limits ([`calibDACLimit!`](@ref)) stay in volts into
-high impedance, so a limit of 1 V allows 0.5 V at 50 Ω.
-
-A change sets the outputs of both channels to zero. Only in configuration mode; `:Ohm50` only on
-Gen 2 boards.
-"""
-function outputLoad!(rp::RedPitaya, channel::Integer, load::Symbol)
-  load in (:HighZ, :Ohm50) || throw(ArgumentError("load must be :HighZ or :Ohm50, not $load"))
-  return query(rp, string("RP:DAC:CH", channel - 1, ":LOAD ", uppercase(string(load))), Bool)
-end
-
-"""
-    outputLoad(rp::RedPitaya, channel)
-
-Return the load set for the output of `channel`, `:HighZ` or `:Ohm50`. See [`outputLoad!`](@ref).
-"""
-function outputLoad(rp::RedPitaya, channel::Integer)
-  reply = query(rp, string("RP:DAC:CH", channel - 1, ":LOAD?"))
-  occursin("HIGHZ", reply) && return :HighZ
-  occursin("OHM50", reply) && return :Ohm50
-  error("RP $(rp.host): unexpected reply \"$reply\"")
-end
 
 """
     offsetDAC(rp::RedPitaya, channel)

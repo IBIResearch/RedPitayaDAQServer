@@ -154,8 +154,9 @@ const ERROR_CODES = Dict(
   -13=>"The calibration could not be written to the EEPROM",
   -14=>"The EEPROM holds no usable factory calibration",
   -15=>"Only the outputs of Gen 2 boards support this load",
-  -16=>"I/Q mode and the H-bridge cannot be used on the same channel",
-  -17=>"I/Q mode needs the waveform SINE",
+  -16=>"A complex amplitude and the H-bridge cannot be used on the same channel",
+  -17=>"A complex amplitude needs the waveform SINE",
+  -18=>"The output is not a sine at the phase of phaseDAC!; set the complex amplitude to 0 before switching the mode off",
 )
 
 parseReturn(f::Function, ret) = parseReturn(scpiReturn(f), ret, f)
@@ -512,7 +513,9 @@ include("CounterTrigger.jl")
 include("Counter.jl")
 include("Clock.jl")
 include("Status.jl")
-include("ChirpIQ.jl")
+include("Chirp.jl")
+include("ComplexAmplitude.jl")
+include("Gen2.jl")
 #include("Utility.jl")
 
 function destroy(rp::RedPitaya)

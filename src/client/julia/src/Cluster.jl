@@ -401,6 +401,8 @@ for op in [:waveformDAC!, :scaleWaveformDAC!]
   end
 end
 
+boardChannel(rpc::RedPitayaCluster, chan::Integer) = (rpc[div(chan - 1, 2) + 1], mod1(chan, 2))
+
 function rampingStatus(rpc::RedPitayaCluster)
   result = Array{RampingStatus}(undef, length(rpc))
   @sync for (d, rp) in enumerate(rpc)
