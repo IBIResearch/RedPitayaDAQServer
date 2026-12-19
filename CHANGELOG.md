@@ -12,6 +12,8 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - **Changed behavior:** a watchdog between server and FPGA is on by default (timeout 0.1 s). If the server stops feeding it while the trigger is on (server killed or hanging), the channels with ramping enabled ramp down, the others and the slow DAC (PDM) outputs stop, and the output stays off until the trigger is switched off.
 - New input correction filter for the analog input stage of each receive channel, bypassed by default. Its output has 16 bits, and it carries rounding errors along, so it adds no offset that depends on the signal (the official filter is off by up to several ADC codes).
 - New saturation flags per receive channel (ADC at its limit, input filter at its limit, output limited).
+- Less crosstalk between the fast outputs: a code is only sent to the DAC when it changes. With one output in use, this removes the odd harmonics at a constant level of about −72 dBFS on Gen 1 boards. An optional longer update interval of the outputs reduces the crosstalk further when both are in use.
+- Fix small errors of the second fast output at code changes (about 0.15 mV rms at 0.5 V), caused by the timing of the DAC clock.
 - New linear chirp of the sine components, with an optional end frequency, and I/Q weights (amplitude and phase set with one register write).
 - New trigger wait per board (0 to 127 clock cycles) that compensates the lag of the trigger over SATA.
 - New optional lead-in: the outputs and the sequence start 32 samples after the recording, when the receive filters have settled.
@@ -38,6 +40,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - New keyword `triggerWait` of `RedPitayaCluster`, new `triggerWait!` and `triggerWait`: all boards of a SATA cluster start together instead of about 30 ns after one another per cable (off by default).
 - New `leadIn!`, `leadIn`: with the lead-in, signals that are already present at the trigger are correct from the first sample of a readout on (off by default).
 - **Breaking:** the counter trigger only uses the digital pins as source. `COUNTER_TRIGGER_ADC`, `CounterTriggerSourceADCChannel`, `COUNTER_TRIGGER_IN1` and `COUNTER_TRIGGER_IN2` are removed; the trigger never fired with an ADC channel.
+- New `updateIntervalDAC!`, `updateIntervalDAC`: update the fast outputs every 1, 2, 4 or 8 clock cycles.
 - New `boardRole`, `boardRole!` with the roles `PRIMARY`, `SECONDARY` and `STANDALONE`; new `instantResetForwarding`, `instantResetForwarding!`.
 - `serverStatus` reports a missing PL clock and a lost PL configuration.
 - `stopTransmission` discards the part of an interrupted chunk, so the next transfer starts with its own data.

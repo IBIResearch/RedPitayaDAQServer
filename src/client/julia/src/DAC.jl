@@ -1,5 +1,5 @@
 export SignalType, SINE, TRIANGLE, SAWTOOTH, DACPerformanceData, DACConfig, ArbitraryWaveform, waveformDAC!, scaleWaveformDAC!,
-amplitudeDAC, amplitudeDAC!, offsetDAC, offsetDAC!, outputLoad, outputLoad!, normalize,
+amplitudeDAC, amplitudeDAC!, offsetDAC, offsetDAC!, outputLoad, outputLoad!, updateIntervalDAC, updateIntervalDAC!, normalize,
 frequencyDAC, frequencyDAC!, phaseDAC, phaseDAC!, signalTypeDAC, signalTypeDAC!,
 rampingDAC!, rampingDAC, enableRamping!, enableRamping, enableRampDown, enableRampDown!, RampingState, RampingStatus, rampingStatus, rampDownDone, rampUpDone, startRampDown!,
 enableInstantReset!, enableInstantReset, instantResetPinStatus, instantResetTriggered, instantResetForwarding, instantResetForwarding!
@@ -157,6 +157,33 @@ function amplitudeDAC!(rp::RedPitaya, channel, component, value)
 end
 scpiCommand(::typeof(amplitudeDAC!), channel, component, value) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":AMP ", Float64(value))
 scpiReturn(::typeof(amplitudeDAC!)) = Bool
+
+"""
+    updateIntervalDAC!(rp::RedPitaya, cycles)
+
+Update both outputs only every `cycles` clock cycles of 8 ns: 1 (the default), 2, 4 or 8, i.e. at
+125, 62.5, 31.25 or 15.625 MS/s. Between the updates the outputs hold their values.
+
+The data lines to the DAC are shared by both outputs, and their switching disturbs the outputs.
+With large signals of the same frequency on both outputs this adds a 2nd harmonic, which a longer
+interval reduces. The cost is stronger images at multiples of the update rate and a lower
+bandwidth: the interval should be much shorter than the period of the signal. With one active
+output or small signals the lines switch rarely anyway.
+
+Needs FPGA image 12 and `CONFIGURATION` mode.
+"""
+function updateIntervalDAC!(rp::RedPitaya, cycles::Integer)
+  requireImage(rp, 12)
+  cycles in (1, 2, 4, 8) || throw(ArgumentError("the update interval must be 1, 2, 4 or 8 cycles, not $cycles"))
+  return query(rp, string("RP:DAC:INTerval ", cycles), Bool)
+end
+
+"""
+    updateIntervalDAC(rp::RedPitaya)
+
+Return the clock cycles between two updates of the outputs. See [`updateIntervalDAC!`](@ref).
+"""
+updateIntervalDAC(rp::RedPitaya) = (requireImage(rp, 12); query(rp, "RP:DAC:INTerval?", Int64))
 
 """
     outputLoad!(rp::RedPitaya, channel, load)

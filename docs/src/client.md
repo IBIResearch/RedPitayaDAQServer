@@ -55,6 +55,8 @@ RedPitayaDAQServer.offsetDAC
 RedPitayaDAQServer.offsetDAC!
 RedPitayaDAQServer.outputLoad
 RedPitayaDAQServer.outputLoad!
+RedPitayaDAQServer.updateIntervalDAC
+RedPitayaDAQServer.updateIntervalDAC!
 RedPitayaDAQServer.frequencyDAC
 RedPitayaDAQServer.frequencyDAC!
 RedPitayaDAQServer.phaseDAC

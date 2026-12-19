@@ -289,6 +289,8 @@ extern int getTriggerWait();
 extern int setTriggerWait(int);
 extern int getLeadIn();
 extern int setLeadIn(int);
+extern int getDACInterval();
+extern int setDACInterval(int);
 extern int getPeripheralAResetN();
 extern int getFourierSynthAResetN();
 extern int getPDMAResetN();

@@ -34,6 +34,11 @@ With FPGA image 12, each of the three sine components of a channel can chirp lin
 
 Every waveform starts with the sample at its programmed phase at the first DAC sample after the trigger.
 
+## Crosstalk and Update Interval
+Both fast outputs share the data lines to the DAC, and the switching of these lines shifts the output voltages by up to about 1 mV. With FPGA image 12 a channel is only sent to the DAC when its code changes, so an idle output does not disturb the other one. Both channels are sent again every 2^16 clock cycles (0.5 ms), which limits the effect of a transmission error.
+
+With large signals on both outputs the lines still switch in almost every clock cycle. If both signals have the same frequency, this adds a 2nd harmonic. `updateIntervalDAC!(rp, cycles)` updates both outputs only every 2, 4 or 8 clock cycles, which reduces the switching accordingly. The signals then have a lower update rate (down to 15.625 MS/s), with stronger images around its multiples and a lower bandwidth.
+
 ## Watchdog
 With FPGA image 12, a watchdog between server and FPGA is on by default. The server feeds it in every pass of its control loop; if it is not fed within its timeout (0.1 s) while the trigger is on, the FPGA acts like an instant reset: channels with ramping enabled ramp down, the others and the slow DAC outputs stop at once, and the output stays off until the trigger goes off. A restarted server cannot continue the old output. Optionally the alive signal on DIO4_P pauses while the watchdog is not fed, so an external controller detects a dead server.
 

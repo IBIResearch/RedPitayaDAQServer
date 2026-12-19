@@ -1517,6 +1517,25 @@ static scpi_result_t RP_SetLeadIn(scpi_t * context) {
 	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
+static scpi_result_t RP_DAC_GetInterval(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultInt32(context, getDACInterval());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_DAC_SetInterval(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int32_t cycles;
+	if (!SCPI_ParamInt32(context, &cycles, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setDACInterval(cycles);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
 static scpi_result_t RP_PeripheralAResetN(scpi_t * context) {
 	SCPI_ResultBool(context, getPeripheralAResetN());
 
@@ -2174,6 +2193,8 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:AMPlitude", .callback = RP_DAC_SetAmplitude,},
 	{.pattern = "RP:DAC:CHannel#:OFFset?", .callback = RP_DAC_GetOffset,},
 	{.pattern = "RP:DAC:CHannel#:OFFset", .callback = RP_DAC_SetOffset,},
+	{.pattern = "RP:DAC:INTerval?", .callback = RP_DAC_GetInterval,},
+	{.pattern = "RP:DAC:INTerval", .callback = RP_DAC_SetInterval,},
 	{.pattern = "RP:DAC:CHannel#:LOAD?", .callback = RP_DAC_GetLoad,},
 	{.pattern = "RP:DAC:CHannel#:LOAD", .callback = RP_DAC_SetLoad,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:FREQuency?", .callback = RP_DAC_GetFrequency,},

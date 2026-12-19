@@ -415,6 +415,7 @@ void initDefaults() {
 	setInstantResetForwarding(OFF);
 	setTriggerWait(0);
 	setLeadIn(OFF);
+	setDACInterval(1);
 	setWatchdogMode(ON);
 	clearStatusFlags();
 
@@ -1012,8 +1013,26 @@ uint16_t getDecimation() {
 // decimation; the delay holds the group delays of CIC and FIR, the decimation
 // phase of the FIR and the start of the filters. It does not depend on the input
 // filter, whose bypass has the same delay.
+// With a longer update interval the outputs hold each value, which is a delay of
+// (interval - 1)/2 cycles on average.
 double getDelayDAC() {
-	return DAC_DIGITAL_DELAY + getLeadInCycles();
+	return DAC_DIGITAL_DELAY + getLeadInCycles() + (getDACInterval() - 1) / 2.0;
+}
+
+// Clock cycles between two updates of both outputs: 1, 2, 4 or 8 (bits 4 and 5 of word 8
+// of the configuration register at 0x40002000 hold the exponent).
+int setDACInterval(int cycles) {
+	for (uint32_t exponent = 0; exponent < 4; exponent++) {
+		if (cycles == (1 << exponent)) {
+			ctrl_cfg[8] = (ctrl_cfg[8] & ~(3u << 4)) | (exponent << 4);
+			return 0;
+		}
+	}
+	return INVALID_VALUE;
+}
+
+int getDACInterval() {
+	return 1 << ((ctrl_cfg[8] >> 4) & 3);
 }
 
 double getDelayADC() {

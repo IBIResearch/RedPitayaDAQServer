@@ -4396,6 +4396,8 @@ proc create_root_design { parentCell } {
   [get_bd_pins proc_sys_reset_fourier_synth/ext_reset_in]
   connect_bd_net -net reset_manager_0_fourier_synth_aresetn_2  [get_bd_pins reset_manager_0/fourier_synth_aresetn_2] \
   [get_bd_pins proc_sys_reset_fourier_synth1/ext_reset_in]
+  connect_bd_net -net reset_manager_0_dac_interval  [get_bd_pins reset_manager_0/dac_interval] \
+  [get_bd_pins axis_red_pitaya_dac_0/cfg_interval]
   connect_bd_net -net reset_manager_0_pdm_aresetn  [get_bd_pins reset_manager_0/pdm_aresetn] \
   [get_bd_pins proc_sys_reset_pdm/ext_reset_in]
   connect_bd_net -net reset_manager_0_ramping_enable  [get_bd_pins reset_manager_0/ramping_enable] \

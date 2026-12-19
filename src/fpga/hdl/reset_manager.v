@@ -34,6 +34,7 @@ module reset_manager #
     output [1:0] ramping_enable,
     output [1:0] start_ramp_down,
     output [3:0] pdm_output_on,
+    output [1:0] dac_interval,
     inout reset_ack,
     inout alive_signal,
     inout master_trigger
@@ -61,6 +62,7 @@ Bit 4, 5 => receive chain output limited to 16 bit, channel A, B
 
 ctrl_cfg (configuration register at 0x40002000):
 Word 8, bit 2 => clear the latched status flags (saturation, watchdog) while high
+Word 8, bits 4-5 => update interval of the DAC: 1, 2, 4 or 8 clock cycles
 Word 9 => watchdog timeout in clock cycles
 Word 10, bit 0 => watchdog heartbeat: every change feeds the watchdog
 Word 10, bit 1 => the alive signal pauses while the watchdog is not fed
@@ -523,6 +525,7 @@ assign alive_signal_out = alive_signal_int && !(alive_follows_wd && wd_expired);
 assign master_trigger_out = masterTriggerState;
 assign sata_out = triggerForward & reset_cfg[2] & ~forward_low & ~forward_block;
 
+assign dac_interval = ctrl_cfg[261:260];
 assign ramping_enable[0] = ramping_cfg[0];
 assign ramping_enable[1] = ramping_cfg[1];
 assign start_ramp_down[0] = ramping_cfg[2] || ~stateOutputOn;
