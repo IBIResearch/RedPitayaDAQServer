@@ -69,6 +69,8 @@
 #define KEEPALIVE_TRIGGER_ON -8
 #define KEEPALIVE_TIMEOUT -9
 #define INVALID_IMAGE -10
+#define ROLE_FORCED_BY_PIN -11
+#define NO_CLOCK -12
 
 // init(): image loaded and PS configured, but the PL clock is missing; the PL
 // defaults are not applied (initDefaults() once the clock is there)
@@ -86,7 +88,20 @@
 #define IMAGE_FEATURE_CLOCK_GUARD (1u << 24)
 #define CLOCK_GUARD_POISON 0xDEADC10Cu
 #define CLOCK_STATUS_LINK_OK (1u << 3)
+#define CLOCK_STATUS_OWN_CLOCK (1u << 4)
+#define CLOCK_STATUS_DIO0_N (1u << 5)
+#define CLOCK_STATUS_STANDALONE (1u << 7)
 #define CLOCK_STATUS_CONFIG_LOST (1u << 13)
+#define CLOCK_CTRL_AUTO_RELOCK (1u << 1)
+#define CLOCK_CTRL_RELATCH (1u << 2)
+#define CLOCK_CTRL_CLEAR (1u << 4)
+#define CLOCK_CTRL_ROLE_SHIFT 5
+
+// Role of the board in a cluster; values of the role bits in the clock supervisor
+#define ROLE_PRIMARY 1
+#define ROLE_SECONDARY 2
+#define ROLE_STANDALONE 3
+#define ROLE_UNCHANGED 1 // returned by setBoardRole()
 
 extern bool verbose;
 
@@ -119,6 +134,8 @@ extern bool waitForPLClock(int);
 extern bool isPLConfigLost();
 extern void clearClockStatus();
 extern int resetPLClock();
+extern int getBoardRole();
+extern int setBoardRole(int);
 extern void feedWatchdog();
 extern int setWatchdogTimeout(double);
 extern double getWatchdogTimeout();
@@ -261,6 +278,8 @@ extern int getMasterTrigger();
 extern int setMasterTrigger(int);
 extern int getInstantResetMode();
 extern int setInstantResetMode(int);
+extern int getInstantResetForwarding();
+extern int setInstantResetForwarding(int);
 extern int getPeripheralAResetN();
 extern int getFourierSynthAResetN();
 extern int getPDMAResetN();

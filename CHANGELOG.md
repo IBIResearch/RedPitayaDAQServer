@@ -14,6 +14,10 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - New saturation flags per receive channel (ADC at its limit, input filter at its limit, output limited).
 - New linear chirp of the sine components and I/Q weights (amplitude and phase set with one register write).
 - New clock guard: a secondary board without SATA clock no longer hangs at the first register access; the PL clock is monitored and relocked automatically, and a loss of the PL clock is reported.
+- A secondary board that loses the SATA clock reports it and sets its outputs to 0 V before its clock stops, also when only the SATA clock MMCM loses its lock.
+- The role of a board (primary, secondary) can be set by software; the jumper on `DIO0_N` is not needed any more, and a high level there still forces secondary.
+- New standalone role: a board modified as a secondary runs without SATA clock on a clock of its processor, for tests of a single board.
+- The instant reset can be forwarded over the SATA cable, so one connection to `DIO3_P` of the primary ramps down the whole cluster (off by default).
 - Each sine component starts at its programmed phase; before, it started with 64 ns of a constant at the start value. In the first trigger window after the frequency or phase was changed, the first sample used the previous setting.
 - Fixes in the RAM writer: switching the trigger off during a memory burst no longer leaves an incomplete burst, and a slow sample stream can no longer shift the data against the write pointer.
 - The design fits the xc7z010 with all functions; fewer resources for the memory and register paths, the FIR filter uses 14 instead of 26 DSP slices.
@@ -22,6 +26,8 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - **Changed behavior:** `readSamples` (with `correct_filter_delay = true`) shifts the start by the delays the server reports for image 12 (DAC and ADC path at the current decimation), so recorded and played samples are aligned; the previous correction missed half a sample of the FIR filter and the start of the filters (at decimation 8 with FIR it shifted 5.8 samples too far). `sampleDelay` returns the shift and the remaining fraction of a sample.
 - **Changed behavior:** `masterTrigger!` with `true` throws if a board has no PL clock or lost its configuration, and `readSamples` throws if a board lost its PL clock during the readout; it warns about saturated channels (`saturationCheck!` selects warning, error or nothing).
 - New functions for image 12: `inputFilter!`, `inputFilterBypass!` with `InputFilterCoefficients` and the official default sets; `saturated`, `clearStatusFlags!`; `chirpDAC!`, `checkChirp`; `iqModeDAC!`, `iqDAC!`; `watchdogMode!`, `watchdogTimeout!`, `watchdogAlive!`, `watchdogStatus`; `clockStatus`, `clockCounters`, `resetClock!`, `clearClockStatus!`. Getters of these functions throw a clear error on older images.
+- **Changed behavior:** with image 12, the `RedPitayaCluster` constructor sets the first board to primary and the others to secondary, and throws if a board has no clock in its role.
+- New `boardRole`, `boardRole!` with the roles `PRIMARY`, `SECONDARY` and `STANDALONE`; new `instantResetForwarding`, `instantResetForwarding!`.
 - `serverStatus` reports a missing PL clock and a lost PL configuration.
 - `stopTransmission` discards the part of an interrupted chunk, so the next transfer starts with its own data.
 - The `RedPitayaCluster` constructor stops a trigger left on by an earlier session with `stopSequence!`.
@@ -34,7 +40,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 ### Server
 - **Changed behavior:** `RP:MODe CONFIGURATION` is refused while the master trigger is on (issue #97).
 - **Changed behavior:** `RP:TRIGger:ALiVe OFF` returns error −8 while the master trigger is on and −9 if the RAM writer does not stop within 500 ms; before, it ignored the request or waited without limit.
-- New commands for image 12: `RP:ADC:CH#:FILTer`, `RP:ADC:CH#:FILTer:COEFficients`, `RP:ADC:CH#:SATurated?`, `RP:STATus:FLAGs:CLEar`, `RP:DAC:CH#:COMP#:CHIRP`, `RP:DAC:CH#:COMP#:IQMode`, `RP:DAC:CH#:COMP#:IQ`, `RP:WatchDog:TIMEout`, `:ALIVE`, `:STATus?`, `RP:CLOCK:STATus?`, `:COUNTers?`, `:RESet`, `:CLEar`, `RP:DELay?`, `RP:DELay:DAC?`, `RP:DELay:ADC?`; on older images they return error −10. `RP:STATus?` bit 5 reports a missing PL clock, bit 6 a lost PL configuration.
+- New commands for image 12: `RP:ADC:CH#:FILTer`, `RP:ADC:CH#:FILTer:COEFficients`, `RP:ADC:CH#:SATurated?`, `RP:STATus:FLAGs:CLEar`, `RP:DAC:CH#:COMP#:CHIRP`, `RP:DAC:CH#:COMP#:IQMode`, `RP:DAC:CH#:COMP#:IQ`, `RP:WatchDog:TIMEout`, `:ALIVE`, `:STATus?`, `RP:CLOCK:STATus?`, `:COUNTers?`, `:RESet`, `:CLEar`, `:ROLE` (errors −11 and −12), `RP:InstantReset:FORward`, `RP:DELay?`, `RP:DELay:DAC?`, `RP:DELay:ADC?`; on older images they return error −10. `RP:STATus?` bit 5 reports a missing PL clock, bit 6 a lost PL configuration.
 - `RP:VERsion:IMAGe?` reports the image version without the feature bits of the version register.
 - `RP:PERF?` replies also outside a data transfer.
 - Fix a refused sequence upload leaving its data in the data connection, where a later transfer read it.

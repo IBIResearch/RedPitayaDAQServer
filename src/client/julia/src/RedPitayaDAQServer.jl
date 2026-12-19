@@ -150,6 +150,8 @@ const ERROR_CODES = Dict(
   -8=>"Master trigger is on",
   -9=>"RAM writer did not stop within 500 ms",
   -10=>"Not supported by the FPGA image of this RedPitaya",
+  -11=>"DIO0_N is high, which forces the role SECONDARY; remove the jumper",
+  -12=>"No PL clock in this role",
 )
 
 parseReturn(f::Function, ret) = parseReturn(scpiReturn(f), ret, f)

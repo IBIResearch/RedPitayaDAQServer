@@ -133,6 +133,40 @@ static scpi_result_t RP_GetClockStatus(scpi_t * context) {
 	return SCPI_RES_OK;
 }
 
+scpi_choice_def_t board_roles[] = {
+	{"PRIMARY", ROLE_PRIMARY},
+	{"SECONDARY", ROLE_SECONDARY},
+	{"STANDALONE", ROLE_STANDALONE},
+	SCPI_CHOICE_LIST_END
+};
+
+static scpi_result_t RP_GetBoardRole(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	const char * name;
+	SCPI_ChoiceToName(board_roles, getBoardRole(), &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+// A change of the role switches the PL clock and resets the PL registers, so the PL
+// defaults are applied afterwards. Only in configuration mode.
+static scpi_result_t RP_SetBoardRole(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t role;
+	if (!SCPI_ParamChoice(context, board_roles, &role, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int result = setBoardRole(role);
+	if (result == 0 || result == NO_CLOCK) {
+		plDefaultsPending = true;
+		applyPLDefaultsIfClockOK();
+	}
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
 static scpi_result_t RP_GetClockCounters(scpi_t * context) {
 	REQUIRE_IMAGE(12);
 	SCPI_ResultUInt32(context, getClockCounters());
@@ -1372,6 +1406,24 @@ static scpi_result_t RP_SetInstantResetMode(scpi_t * context) {
 	return returnSCPIStatus(context, SUCCESS);
 }
 
+static scpi_result_t RP_GetInstantResetForwarding(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	const char * name;
+	SCPI_ChoiceToName(onoff_modes, getInstantResetForwarding(), &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_SetInstantResetForwarding(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t mode;
+	if (!SCPI_ParamChoice(context, onoff_modes, &mode, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setInstantResetForwarding(mode);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
 static scpi_result_t RP_PeripheralAResetN(scpi_t * context) {
 	SCPI_ResultBool(context, getPeripheralAResetN());
 
@@ -2213,6 +2265,8 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:VERsion:IMAGe?", .callback = RP_GetImageVersion,},
 	{.pattern = "RP:CLOCK:STATus?", .callback = RP_GetClockStatus,},
 	{.pattern = "RP:CLOCK:COUNTers?", .callback = RP_GetClockCounters,},
+	{.pattern = "RP:CLOCK:ROLE?", .callback = RP_GetBoardRole,},
+	{.pattern = "RP:CLOCK:ROLE", .callback = RP_SetBoardRole,},
 	{.pattern = "RP:CLOCK:RESet", .callback = RP_ResetClock,},
 	{.pattern = "RP:CLOCK:CLEar", .callback = RP_ClearClockStatus,},
 	{.pattern = "RP:VERsion:SERVer?", .callback = RP_GetServerVersion,},
@@ -2317,6 +2371,8 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:TRIGger?", .callback = RP_GetMasterTrigger,},
 	{.pattern = "RP:InstantReset:MODe", .callback = RP_SetInstantResetMode,},
 	{.pattern = "RP:InstantReset:MODe?", .callback = RP_GetInstantResetMode,},
+	{.pattern = "RP:InstantReset:FORward", .callback = RP_SetInstantResetForwarding,},
+	{.pattern = "RP:InstantReset:FORward?", .callback = RP_GetInstantResetForwarding,},
 	{.pattern = "RP:InstantReset:STATus?", .callback = RP_InstantResetStatus,},
 	{.pattern = "RP:InstantReset:TRIGgered?", .callback = RP_InstantResetTriggered,},
 	//{.pattern = "RP:PeripheralAResetN?", .callback = RP_PeripheralAResetN,},

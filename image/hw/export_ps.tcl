@@ -4,7 +4,7 @@
 #
 # The PS7 cell gets the board preset red_pitaya.xml (DDR, MIO, clocks), then the
 # PL-facing settings of the DAQ design (src/fpga/bd/bd.tcl): M_AXI_GP0, M_AXI_GP1,
-# S_AXI_HP0 with 64 bits, FCLK0 at 50 MHz, direct interrupts.
+# S_AXI_HP0 with 64 bits, FCLK0 at 50 MHz, direct interrupts. The server sets up FCLK1.
 #
 # Usage (Vivado 2025.1, from the repository root):
 #   vivado -mode batch -nojournal -nolog -source image/hw/export_ps.tcl

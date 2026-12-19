@@ -155,43 +155,115 @@ bool isPLConfigLost() {
 
 void clearClockStatus() {
 	if (clockGuardPresent)
-		clk_guard[2] = (clk_guard[2] & 0xF) | 0x10;
+		clk_guard[2] = clk_guard[2] | CLOCK_CTRL_CLEAR;
 }
 
 // Resets both MMCMs (control bit 0) and waits up to 200 ms for the PL clock.
 int resetPLClock() {
 	if (!clockGuardPresent)
 		return INVALID_MODE;
-	uint32_t ctrl = clk_guard[2] & 0xF;
+	uint32_t ctrl = clk_guard[2];
 	clk_guard[2] = ctrl | 0x1;
 	usleep(100);
 	clk_guard[2] = ctrl & ~0x1u;
 	return waitForPLClock(200) ? 0 : PL_CLOCK_MISSING;
 }
 
-// FCLK0 clocks the clock guard and GP0/GP1; without it every PL access hangs.
-// Linux stops unused FPGA clocks unless the devicetree has fclk-enable set, so it
-// is enabled explicitly before the image is loaded.
-int enableFCLK0() {
-	FILE *f = fopen("/sys/class/fclk/fclk0/enable", "w");
+// Enables the FPGA clock FCLK<n> through the devcfg driver and, with rate > 0, sets its
+// frequency in Hz. Linux stops unused FPGA clocks unless the devicetree has fclk-enable set.
+static int enableFCLK(int n, long rate) {
+	char path[64];
+	snprintf(path, sizeof(path), "/sys/class/fclk/fclk%d/enable", n);
+	FILE *f = fopen(path, "w");
 	if (f == NULL) {
 		FILE *e = fopen("/sys/bus/platform/devices/f8007000.devcfg/fclk_export", "w");
 		if (e != NULL) {
-			fprintf(e, "fclk0");
+			fprintf(e, "fclk%d", n);
 			fclose(e);
 		}
-		f = fopen("/sys/class/fclk/fclk0/enable", "w");
+		f = fopen(path, "w");
 	}
 	if (f == NULL) {
-		printf("Could not enable FCLK0 (/sys/class/fclk/fclk0/enable)\n");
+		printf("Could not enable FCLK%d (%s)\n", n, path);
 		return -1;
+	}
+	if (rate > 0) {
+		char ratePath[64];
+		snprintf(ratePath, sizeof(ratePath), "/sys/class/fclk/fclk%d/set_rate", n);
+		long actual = 0;
+		FILE *r = fopen(ratePath, "w");
+		if (r != NULL) {
+			fprintf(r, "%ld", rate);
+			fclose(r);
+			r = fopen(ratePath, "r");
+		}
+		if (r != NULL) {
+			if (fscanf(r, "%ld", &actual) != 1)
+				actual = 0;
+			fclose(r);
+		}
+		// The driver takes the next frequency it can reach without an error
+		if (labs(actual - rate) > rate / 10000) {
+			printf("Could not set FCLK%d to %ld Hz (is %ld Hz)\n", n, rate, actual);
+			fclose(f);
+			return -1;
+		}
 	}
 	int written = fprintf(f, "1");
 	if (fclose(f) != 0 || written != 1) {
-		printf("Could not enable FCLK0\n");
+		printf("Could not enable FCLK%d\n", n);
 		return -1;
 	}
 	return 0;
+}
+
+// FCLK0 clocks the clock guard and GP0/GP1; without it every PL access hangs, so it is
+// enabled before the image is loaded.
+int enableFCLK0() {
+	return enableFCLK(0, 0);
+}
+
+// Role of the board: PRIMARY runs on its own ADC clock, SECONDARY on the SATA clock and
+// takes the trigger from SATA, STANDALONE is a board modified as a secondary that runs
+// without SATA clock on FCLK1.
+int getBoardRole() {
+	uint32_t status = getClockStatus();
+	if (!clockGuardPresent || (status & CLOCK_STATUS_OWN_CLOCK))
+		return ROLE_PRIMARY;
+	return (status & CLOCK_STATUS_STANDALONE) ? ROLE_STANDALONE : ROLE_SECONDARY;
+}
+
+// Returns ROLE_UNCHANGED if the board has the role and its clock already. Otherwise the
+// clock source is switched with both MMCMs in reset, which resets all PL registers; 0 means
+// that the new clock runs and initDefaults() is needed. Without clock the board keeps the
+// new role, and the clock supervisor goes on trying to lock.
+int setBoardRole(int role) {
+	if (!clockGuardPresent)
+		return INVALID_IMAGE;
+	if (role != ROLE_PRIMARY && role != ROLE_SECONDARY && role != ROLE_STANDALONE)
+		return INVALID_VALUE;
+	if (role != ROLE_SECONDARY && (clk_guard[0] & CLOCK_STATUS_DIO0_N))
+		return ROLE_FORCED_BY_PIN;
+
+	uint32_t ctrl = (clk_guard[2] & CLOCK_CTRL_AUTO_RELOCK) | ((uint32_t) role << CLOCK_CTRL_ROLE_SHIFT);
+	if (getBoardRole() == role && isPLClockOK()) {
+		// Keeps the role also when it came from DIO0_N
+		clk_guard[2] = ctrl;
+		return ROLE_UNCHANGED;
+	}
+	if (role == ROLE_STANDALONE && enableFCLK(1, BASE_FREQUENCY) != 0)
+		return NO_CLOCK;
+
+	clk_guard[2] = ctrl | CLOCK_CTRL_RELATCH;
+	usleep(200);
+	clk_guard[2] = ctrl;
+	// Images without the role bits drop them
+	if (clk_guard[2] != ctrl)
+		return INVALID_IMAGE;
+	usleep(1000);
+	if (getBoardRole() != role)
+		return INVALID_MODE;
+	return waitForPLClock(200) ? 0 : NO_CLOCK;
 }
 
 uint32_t getServerVersion() {
@@ -310,6 +382,7 @@ void initDefaults() {
 	// about 1 ms apart); the timeout leaves room for scheduling delays.
 	setWatchdogTimeout(DEFAULT_WATCHDOG_TIMEOUT);
 	setWatchdogAlive(OFF);
+	setInstantResetForwarding(OFF);
 	setWatchdogMode(ON);
 	clearStatusFlags();
 
@@ -1226,8 +1299,11 @@ int setWatchdogMode(int mode) {
 static uint32_t watchdogHeartbeat = 0;
 static uint32_t watchdogAlive = 0;
 
+static uint32_t instantResetForwarding = 0;
+
+// Word 10 also holds the forwarding of the instant reset over SATA (bit 2).
 static void writeWatchdogControl() {
-	ctrl_cfg[10] = (watchdogAlive << 1) | watchdogHeartbeat;
+	ctrl_cfg[10] = (instantResetForwarding << 2) | (watchdogAlive << 1) | watchdogHeartbeat;
 }
 
 void feedWatchdog() {
@@ -1260,6 +1336,22 @@ int setWatchdogAlive(int mode) {
 
 int getWatchdogAlive() {
 	return (ctrl_cfg[10] >> 1) & 1;
+}
+
+// With ON, an instant reset of this board (DIO3_P or received over SATA) is passed on to the
+// next board over the SATA trigger lane. Needs the trigger propagation; the next board acts
+// on it if its instant reset mode is on.
+int setInstantResetForwarding(int mode) {
+	if (mode != ON && mode != OFF) {
+		return INVALID_VALUE;
+	}
+	instantResetForwarding = (mode == ON);
+	writeWatchdogControl();
+	return 0;
+}
+
+int getInstantResetForwarding() {
+	return (ctrl_cfg[10] >> 2) & 1;
 }
 
 // Bit 0: the watchdog tripped since the last clearStatusFlags() (latched),

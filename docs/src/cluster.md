@@ -14,6 +14,18 @@ To run a cluster of RedPitayas one needs to connect the devices using different 
 
 ![Cluster](./assets/cluster.png)
 
-The clock is distributed from the master to the first slave via an SATA cable (green). Additional slaves can be used by connecting the next slave to the previous one. Additionally all slaves have connection from +3.3 Volt to `DIO0_N`.
+The clock is distributed from the master to the first slave via an SATA cable (green). Additional slaves can be used by connecting the next slave to the previous one. With FPGA image 12, the `RedPitayaCluster` constructor sets the clock source of every board. Older images need a connection from +3.3 Volt to `DIO0_N` on all slaves; with image 12 it still works and forces the board to be a slave.
 
 In order to send a mutual trigger signal for starting the acquisition and the signal generation, you also have to connect the master's `DIO5_P` pin with the `DIO0_P` pin of all devices including the master.
+
+## Using a slave alone
+
+The ADC of a modified board has no clock without the FPGA, so such a board does not start on its own. With FPGA image 12 it can run alone on a clock of its processor:
+
+```julia
+rp = RedPitaya("192.168.1.101")
+serverMode!(rp, CONFIGURATION)
+boardRole!(rp, STANDALONE)
+```
+
+This clock has more jitter than the ADC clock and the SATA clock, so use it for tests of a single board and not for the master of a cluster. `DIO0_N` must not be connected to +3.3 Volt.

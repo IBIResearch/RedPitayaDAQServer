@@ -110,6 +110,11 @@ RedPitayaDAQServer.clockStatus
 RedPitayaDAQServer.clockCounters
 RedPitayaDAQServer.resetClock!
 RedPitayaDAQServer.clearClockStatus!
+RedPitayaDAQServer.BoardRole
+RedPitayaDAQServer.boardRole
+RedPitayaDAQServer.boardRole!
+RedPitayaDAQServer.instantResetForwarding
+RedPitayaDAQServer.instantResetForwarding!
 RedPitayaDAQServer.stopTransmission
 ```
 ## Slow IO

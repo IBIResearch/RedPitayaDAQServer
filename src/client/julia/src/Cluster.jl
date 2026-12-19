@@ -26,6 +26,9 @@ mode of each RedPitaya follows `triggerMode`: `ALL_INTERNAL` sets all RedPitayas
 `ALL_EXTERNAL` sets all to `EXTERNAL`, and `MASTER_EXTERNAL` sets the master to `EXTERNAL` and the
 others to `INTERNAL`. Trigger propagation is enabled on all RedPitayas except the last one.
 
+With FPGA image 12, the first board of two or more gets the role `PRIMARY` and the others
+`SECONDARY` (see [`boardRole!`](@ref)), so the secondaries need no jumper on `DIO0_N`.
+
 A master trigger that an earlier session left on is switched off with a warning: a sequence
 started while it is on would begin without a trigger edge. The constructor throws if a
 RedPitaya refuses a mode change.
@@ -46,7 +49,14 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
   # the first RP is the master
   rps = RedPitaya[]
   connectInOrder!(rps, hosts) do i, host
-    RedPitaya(host, port, dataPort, i==1)
+    rp = RedPitaya(host, port, dataPort, i==1)
+    try
+      prepareClusterClock!(rp, i, length(hosts))
+    catch
+      disconnect(rp)
+      rethrow()
+    end
+    return rp
   end
 
   modes = nothing
@@ -61,15 +71,7 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
 
   @sync for (i, rp) ∈ enumerate(rps)
     @async begin
-      # The trigger can only be switched off in ACQUISITION mode, and CONFIGURATION is
-      # refused while it is on.
-      if masterTrigger(rp)
-        @warn "RedPitaya $(rp.host): the master trigger was left on by an earlier session, stopping it"
-        serverMode!(rp, ACQUISITION) || error("RedPitaya $(rp.host) refused ACQUISITION mode")
-        stopSequence!(rp)
-        masterTrigger(rp) && error("RedPitaya $(rp.host) refused to switch the master trigger off")
-      end
-      serverMode!(rp, CONFIGURATION) || error("RedPitaya $(rp.host) refused CONFIGURATION mode")
+      enterConfiguration!(rp)
       triggerMode!(rp, modes[i]) || error("RedPitaya $(rp.host) refused trigger mode $(modes[i])")
       triggerPropagation!(rp, true) || error("RedPitaya $(rp.host) refused to enable trigger propagation")
     end
@@ -78,6 +80,19 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
   triggerPropagation!(rps[end], false)
 
   return RedPitayaCluster(rps)
+end
+
+# Stop a trigger that an earlier session left on and switch to CONFIGURATION mode. The trigger
+# can only be switched off in ACQUISITION mode, and CONFIGURATION is refused while it is on.
+function enterConfiguration!(rp::RedPitaya)
+  if masterTrigger(rp)
+    @warn "RedPitaya $(rp.host): the master trigger was left on by an earlier session, stopping it"
+    serverMode!(rp, ACQUISITION) || error("RedPitaya $(rp.host) refused ACQUISITION mode")
+    stopSequence!(rp)
+    masterTrigger(rp) && error("RedPitaya $(rp.host) refused to switch the master trigger off")
+  end
+  serverMode!(rp, CONFIGURATION) || error("RedPitaya $(rp.host) refused CONFIGURATION mode")
+  return nothing
 end
 
 # Connect one RedPitaya after the other, the master first: a RedPitaya loads its FPGA image at
@@ -174,6 +189,20 @@ for op in [:periodsPerFrame!, :samplesPerPeriod!, :decimation!, :triggerMode!, :
     end
     batchIndices(::typeof($op), rpc::RedPitayaCluster, value) = collect(1:length(rpc))
   end
+end
+
+"""
+    instantResetForwarding!(rpc::RedPitayaCluster, val::Bool)
+
+As with single RedPitaya, but applied to all RedPitayas in a cluster. `true` also enables the
+instant reset of all of them, so that one wire to `DIO3_P` of the master stops the cluster.
+If the instant reset is active when the trigger rises, the slaves do not get the trigger.
+"""
+function instantResetForwarding!(rpc::RedPitayaCluster, val::Bool)
+  if val
+    all(enableInstantReset!(rpc, true)) || return fill(false, length(rpc))
+  end
+  return [instantResetForwarding!(rp, val) for rp in rpc]
 end
 
 for op in [:clearSequence!, :sequence!, :stopTransmission, :enableInstantReset, :instantResetTriggered]

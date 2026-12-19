@@ -115,8 +115,12 @@ These commands need FPGA image 12 or later; on older images they return error �
 | RP:WatchDog:TIMEout? | | Return the watchdog timeout | Any | RP:WD:TIME? |
 | RP:WatchDog:ALIVE | ON, OFF | Pause the alive signal on DIO4_P while the watchdog is not fed | Any | RP:WD:ALIVE ON |
 | RP:WatchDog:STATus? | | Bit 0: the watchdog tripped (latched), bit 1: it is not fed now | Any | RP:WD:STAT? |
-| RP:CLOCK:STATus? | | Return the status word of the clock supervisor (bit 0 MMCM locked, 1 SATA MMCM locked, 2 clock running, 3 PL reachable, 4 primary, 13 configuration lost, 23:16 relocks) | Any | RP:CLOCK:STAT? |
+| RP:CLOCK:STATus? | | Return the status word of the clock supervisor (bit 0 MMCM locked, 1 SATA MMCM locked, 2 clock running, 3 PL reachable, 4 own ADC clock (primary), 5 DIO0_N high, 7 standalone, 13 configuration lost, 23:16 relocks) | Any | RP:CLOCK:STAT? |
 | RP:CLOCK:COUNTers? | | Return timed-out (bits 31:16) and blocked (15:0) register accesses | Any | RP:CLOCK:COUNT? |
+| RP:CLOCK:ROLE | PRIMARY, SECONDARY, STANDALONE | Set the clock source: own ADC clock, SATA clock, or clock of the processor for a board modified as a secondary. A change applies the default configuration. Error −11: DIO0_N is high and forces SECONDARY, −12: no clock in this role | C | RP:CLOCK:ROLE SECONDARY |
+| RP:CLOCK:ROLE? | | Return the role of the board | Any | RP:CLOCK:ROLE? |
+| RP:InstantReset:FORward | ON, OFF | Pass an instant reset on to the next board over SATA | Any | RP:IR:FOR ON |
+| RP:InstantReset:FORward? | | Return whether the instant reset is passed on | Any | RP:IR:FOR? |
 | RP:CLOCK:RESet | | Reset the MMCMs and apply the default configuration | C | RP:CLOCK:RES |
 | RP:CLOCK:CLEar | | Clear the sticky clock status; apply the default configuration if it was lost | C | RP:CLOCK:CLE |
 | RP:DELay? | | Digital DAC to ADC delay in clock cycles at the current decimation | Any | RP:DEL? |

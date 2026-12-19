@@ -7,16 +7,83 @@ function requireImage(rp::RedPitaya, version::Integer)
 end
 
 export ClockStatus, clockStatus, clockCounters, resetClock!, clearClockStatus!
+export BoardRole, PRIMARY, SECONDARY, STANDALONE, boardRole, boardRole!
+
+"""
+    BoardRole
+
+Clock source of a board, see [`boardRole!`](@ref).
+
+- `PRIMARY`: own ADC clock. The first board of a cluster and every single unmodified board.
+- `SECONDARY`: clock and trigger from the previous board over the SATA cable.
+- `STANDALONE`: a board modified as a secondary that runs alone, on a clock of its processor.
+  This clock has more jitter than the others.
+"""
+@enum BoardRole PRIMARY SECONDARY STANDALONE
+
+"""
+    boardRole(rp::RedPitaya)
+
+Return the [`BoardRole`](@ref) of `rp`. FPGA image 12 and later.
+"""
+function boardRole(rp::RedPitaya)
+  requireImage(rp, 12)
+  name = query(rp, "RP:CLOCK:ROLE?", String)
+  for role in instances(BoardRole)
+    string(role) == name && return role
+  end
+  error("RP $(rp.host): unknown board role $name")
+end
+
+"""
+    boardRole!(rp::RedPitaya, role::BoardRole)
+
+Set the role of `rp`. Only in configuration mode. A change switches the PL clock and resets the
+board to its default configuration. [`RedPitayaCluster`](@ref) sets the roles of its boards.
+
+Throws if the board has no clock in the new role: a `SECONDARY` without SATA clock, or a board
+modified as a secondary as `PRIMARY`. The board keeps the role and starts as soon as the clock
+is there. A high level on `DIO0_N` forces `SECONDARY`; other roles throw then. Without a role
+set by software, a board is `PRIMARY` if `DIO0_N` is low. The role does not survive a reboot.
+"""
+function boardRole!(rp::RedPitaya, role::BoardRole)
+  requireImage(rp, 12)
+  code = query(rp, string("RP:CLOCK:ROLE ", role), Int)
+  if code == -12
+    hint = role == SECONDARY ? "no SATA clock: is the cable plugged in and the previous board running?" :
+           role == PRIMARY ? "is this board modified as a secondary? Then use STANDALONE" :
+           "the clock of the processor could not be used"
+    error("RP $(rp.host): no PL clock as $role ($hint)")
+  elseif code < 0
+    error("RP $(rp.host) refused the role $role: $(get(ERROR_CODES, code, "unknown error code $code"))")
+  end
+  return true
+end
+
+# Role of board `i` of `n` in a cluster. A single board keeps its role. Boards that run but
+# lost their configuration when the previous board restarted get the defaults again.
+function prepareClusterClock!(rp::RedPitaya, i::Integer, n::Integer)
+  (n == 1 || imgversion(rp) < 12) && return nothing
+  role = i == 1 ? PRIMARY : SECONDARY
+  status = serverStatus(rp)
+  if boardRole(rp) != role || status.plClockMissing || status.plConfigLost
+    enterConfiguration!(rp)
+    boardRole!(rp, role)
+    clearClockStatus!(rp) || error("RedPitaya $(rp.host) could not apply its default configuration")
+  end
+  return nothing
+end
 
 """
     ClockStatus
 
 Status of the PL clock as reported by the clock guard of FPGA images from version 12 on.
 
-- `locked`, `sataLocked`: lock of the main and of the SATA clock MMCM
+- `locked`, `sataLocked`: lock of the main and of the SATA clock MMCM. `sataLocked` shows whether
+  a SATA clock is there, also on a board that does not use it
 - `running`: the PL clock is running
 - `linkOK`: register accesses reach the PL
-- `primary`: latched role of the board (own clock) or secondary (SATA clock)
+- `primary`: the board runs on its own ADC clock, see [`boardRole`](@ref)
 - `configLost`: the PL registers were reset after a loss of the PL clock since the last [`clearClockStatus!`](@ref)
 - `relocks`: number of automatic MMCM resets
 - `raw`: the status word

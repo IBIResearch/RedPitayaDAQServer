@@ -2,7 +2,7 @@ export SignalType, SINE, TRIANGLE, SAWTOOTH, DACPerformanceData, DACConfig, Arbi
 amplitudeDAC, amplitudeDAC!, offsetDAC, offsetDAC!, normalize,
 frequencyDAC, frequencyDAC!, phaseDAC, phaseDAC!, signalTypeDAC, signalTypeDAC!,
 rampingDAC!, rampingDAC, enableRamping!, enableRamping, enableRampDown, enableRampDown!, RampingState, RampingStatus, rampingStatus, rampDownDone, rampUpDone, startRampDown!,
-enableInstantReset!, enableInstantReset, instantResetPinStatus, instantResetTriggered
+enableInstantReset!, enableInstantReset, instantResetPinStatus, instantResetTriggered, instantResetForwarding, instantResetForwarding!
 
 """
     SignalType
@@ -492,3 +492,22 @@ Returns `true` if the instant reset has been triggered during the running acquis
 instantResetTriggered(rp::RedPitaya) = query(rp, scpiCommand(instantResetTriggered), scpiReturn(instantResetTriggered))
 scpiCommand(::typeof(instantResetTriggered)) = "RP:InstantReset:TRIGgered?"
 scpiReturn(::typeof(instantResetTriggered)) = Bool
+
+"""
+    instantResetForwarding!(rp::RedPitaya, val::Bool)
+
+Pass an instant reset of `rp` on to the next board over the SATA cable (FPGA image 12 and later;
+off by default). It needs the trigger propagation of `rp`, and the next board acts on it if its
+instant reset is enabled ([`enableInstantReset!`](@ref)).
+"""
+function instantResetForwarding!(rp::RedPitaya, val::Bool)
+  requireImage(rp, 12)
+  return query(rp, string("RP:InstantReset:FORward ", val ? "ON" : "OFF"), Bool)
+end
+
+"""
+    instantResetForwarding(rp::RedPitaya)
+
+Return whether `rp` passes an instant reset on to the next board.
+"""
+instantResetForwarding(rp::RedPitaya) = (requireImage(rp, 12); occursin("ON", query(rp, "RP:InstantReset:FORward?")))
