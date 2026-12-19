@@ -62,7 +62,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - A damaged bitfile is detected and no longer hangs the board.
 - A new connection waits up to 3 s for the end of the last session, including its ramp-down. After that the server answers the first command with `BUSY` and closes the connection; before, the client ran into its timeout.
 - New commands `RP:DAC:CHannel#:COMPonent#:AWG` and `AWG?`; `:SIGnaltype` and `:AMPlitude` work for component 3.
-- I/Q mode is refused on a channel whose H-bridge is on, and the H-bridge on a channel with a component in I/Q mode (error −16).
+- I/Q mode is refused on a channel whose H-bridge is on, and the H-bridge on a channel with a component in I/Q mode (error −16). I/Q mode is only accepted with the waveform `SINE` (error −17).
 - **Changed behavior:** without an own calibration the server uses the factory calibration of the board instead of ideal values (typically 12 % for the ADC, 9 % for the DAC output). An existing calibration is kept.
 - **Changed behavior:** the calibration is stored as a new record (version 4) with LV and HV values, 64-bit numbers and a checksum, in the place of the old one. Calibrations of older servers (version 3) and the factory records of all 125-14 boards are converted. A server before 0.12 cannot read the new record and uses ideal values. See "Calibration Records" in the documentation.
 - **Changed behavior:** `RP:CALib:RESet` restores the factory calibration and needs the configuration mode. A failed write to the EEPROM is reported (error −13).

@@ -599,6 +599,10 @@ int setIQMode(int mode, int channel, int component) {
 	if (mode == ON && isHBridgeOn(channel)) {
 		return IQ_WITH_HBRIDGE;
 	}
+	// q always weights the cosine, so i and q are amplitude and phase only for a sine
+	if (mode == ON && getSignalType(channel, component) != SIGNAL_TYPE_SINE) {
+		return IQ_NEEDS_SINE;
+	}
 	volatile uint32_t *word = amplitudeWord(channel, component);
 	uint16_t field = word[1] >> 16;
 	int16_t q = (int16_t)(word[1] & 0xFFFF);
@@ -880,6 +884,9 @@ int setSignalType(int signal_type, int channel, int component) {
 			&& (signal_type != SIGNAL_TYPE_TRIANGLE)
 			&& (signal_type != SIGNAL_TYPE_SAWTOOTH)) {
 		return INVALID_VALUE;
+	}
+	if(signal_type != SIGNAL_TYPE_SINE && getIQMode(channel, component) == ON) {
+		return IQ_NEEDS_SINE;
 	}
 	
 	uint64_t register_value = *(dac_cfg + COMPONENT_START_OFFSET + COMPONENT_OFFSET*component + CHANNEL_OFFSET * channel);

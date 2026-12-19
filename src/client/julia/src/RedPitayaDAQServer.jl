@@ -155,6 +155,7 @@ const ERROR_CODES = Dict(
   -14=>"The EEPROM holds no usable factory calibration",
   -15=>"Only the outputs of Gen 2 boards support this load",
   -16=>"I/Q mode and the H-bridge cannot be used on the same channel",
+  -17=>"I/Q mode needs the waveform SINE",
 )
 
 parseReturn(f::Function, ret) = parseReturn(scpiReturn(f), ret, f)
