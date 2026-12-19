@@ -17,7 +17,7 @@ struct RedPitayaCluster
 end
 
 """
-    RedPitayaCluster(hosts::Vector{String} [, port = 5025, dataPort = 5026]; triggerMode = ALL_INTERNAL)
+    RedPitayaCluster(hosts::Vector{String} [, port = 5025, dataPort = 5026]; triggerMode = ALL_INTERNAL, triggerWait = 0)
 
 Construct a `RedPitayaCluster`.
 
@@ -25,6 +25,11 @@ During the construction the first host is labelled the master RedPitaya of a clu
 mode of each RedPitaya follows `triggerMode`: `ALL_INTERNAL` sets all RedPitayas to `INTERNAL`,
 `ALL_EXTERNAL` sets all to `EXTERNAL`, and `MASTER_EXTERNAL` sets the master to `EXTERNAL` and the
 others to `INTERNAL`. Trigger propagation is enabled on all RedPitayas except the last one.
+
+`hosts` must be in the order of the SATA cables, since the trigger passes from one RedPitaya to
+the next and each starts about 4 clock cycles of 8 ns after the one before. `triggerWait` is
+this lag in clock cycles per cable; with it, every RedPitaya waits for those behind it, so all
+start together (see [`triggerWait!`](@ref)). It needs FPGA image 12.
 
 With FPGA image 12, the first board of two or more gets the role `PRIMARY` and the others
 `SECONDARY` (see [`boardRole!`](@ref)), so the secondaries need no jumper on `DIO0_N`.
@@ -45,7 +50,10 @@ julia> rp == rpc[1]
 true
 ```
 """
-function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int64=5026; triggerMode::ClusterTriggerSetup=ALL_INTERNAL)
+function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int64=5026; triggerMode::ClusterTriggerSetup=ALL_INTERNAL, triggerWait::Real=0)
+  waits = triggerWaits(triggerWait, length(hosts))
+  triggerMode == ALL_EXTERNAL && any(!iszero, waits) &&
+    throw(ArgumentError("triggerWait only applies to a trigger passed on over SATA, not to ALL_EXTERNAL"))
   # the first RP is the master
   rps = RedPitaya[]
   connectInOrder!(rps, hosts) do i, host
@@ -74,6 +82,7 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
       enterConfiguration!(rp)
       triggerMode!(rp, modes[i]) || error("RedPitaya $(rp.host) refused trigger mode $(modes[i])")
       triggerPropagation!(rp, true) || error("RedPitaya $(rp.host) refused to enable trigger propagation")
+      (imgversion(rp) >= 12 || waits[i] != 0) && setTriggerWait!(rp, waits[i])
     end
   end
 
@@ -204,6 +213,45 @@ function instantResetForwarding!(rpc::RedPitayaCluster, val::Bool)
   end
   return [instantResetForwarding!(rp, val) for rp in rpc]
 end
+
+# Clock cycles each of n boards waits if each starts cyclesPerLink after the one before. The
+# total wait is rounded, not the one per link, so the error does not add up along the chain.
+function triggerWaits(cyclesPerLink::Real, n::Integer)
+  waits = [cyclesPerLink * (n - i) for i in 1:n]
+  all(w -> 0 <= w <= MAX_TRIGGER_WAIT, waits) ||
+    throw(ArgumentError("a trigger wait of $cyclesPerLink cycles per link is out of range for $n RedPitayas (the first may wait 0 to $MAX_TRIGGER_WAIT cycles)"))
+  return round.(Int, waits)
+end
+
+function setTriggerWait!(rp::RedPitaya, cycles::Integer)
+  triggerWait!(rp, cycles) || error("RedPitaya $(rp.host) refused a trigger wait of $cycles cycles")
+  return true
+end
+
+"""
+    triggerWait!(rpc::RedPitayaCluster, cyclesPerLink::Real)
+
+Let all RedPitayas of the cluster start together, if each would start `cyclesPerLink` clock
+cycles of 8 ns after the one before: RedPitaya `i` of `n` waits `cyclesPerLink * (n - i)`
+cycles, rounded. `0` switches the waits off.
+
+The lag per link is about 30 ns with short SATA cables, so `4` fits. A measured lag can be given
+as a fraction, for example `3.7`; this matters for clusters of more than two. The relative phase
+of the RedPitayas changes with this setting.
+
+It does not apply to a trigger wired to every RedPitaya (`ALL_EXTERNAL`).
+"""
+function triggerWait!(rpc::RedPitayaCluster, cyclesPerLink::Real)
+  waits = triggerWaits(cyclesPerLink, length(rpc))
+  return [triggerWait!(rp, w) for (rp, w) in zip(rpc, waits)]
+end
+
+"""
+    triggerWait(rpc::RedPitayaCluster)
+
+Return the trigger wait of every RedPitaya in clock cycles.
+"""
+triggerWait(rpc::RedPitayaCluster) = [triggerWait(rp) for rp in rpc]
 
 for op in [:clearSequence!, :sequence!, :stopTransmission, :enableInstantReset, :instantResetTriggered]
   @eval begin

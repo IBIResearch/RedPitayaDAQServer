@@ -1424,6 +1424,25 @@ static scpi_result_t RP_SetInstantResetForwarding(scpi_t * context) {
 	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
+static scpi_result_t RP_GetTriggerWait(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultInt32(context, getTriggerWait());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_SetTriggerWait(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int32_t cycles;
+	if (!SCPI_ParamInt32(context, &cycles, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setTriggerWait(cycles);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
 static scpi_result_t RP_PeripheralAResetN(scpi_t * context) {
 	SCPI_ResultBool(context, getPeripheralAResetN());
 
@@ -2367,6 +2386,8 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:TRIGger:MODe?", .callback = RP_DAC_GetTriggerMode,},
 	{.pattern = "RP:TRIGger:PROP", .callback = RP_DAC_SetTriggerPropagation,},
 	{.pattern = "RP:TRIGger:PROP?", .callback = RP_DAC_GetTriggerPropagation,},
+	{.pattern = "RP:TRIGger:WAIT", .callback = RP_SetTriggerWait,},
+	{.pattern = "RP:TRIGger:WAIT?", .callback = RP_GetTriggerWait,},
 	{.pattern = "RP:TRIGger", .callback = RP_SetMasterTrigger,},
 	{.pattern = "RP:TRIGger?", .callback = RP_GetMasterTrigger,},
 	{.pattern = "RP:InstantReset:MODe", .callback = RP_SetInstantResetMode,},

@@ -383,6 +383,7 @@ void initDefaults() {
 	setWatchdogTimeout(DEFAULT_WATCHDOG_TIMEOUT);
 	setWatchdogAlive(OFF);
 	setInstantResetForwarding(OFF);
+	setTriggerWait(0);
 	setWatchdogMode(ON);
 	clearStatusFlags();
 
@@ -1300,10 +1301,12 @@ static uint32_t watchdogHeartbeat = 0;
 static uint32_t watchdogAlive = 0;
 
 static uint32_t instantResetForwarding = 0;
+static uint32_t triggerWait = 0;
 
-// Word 10 also holds the forwarding of the instant reset over SATA (bit 2).
+// Word 10 also holds the forwarding of the instant reset over SATA (bit 2) and the trigger
+// wait (bits 8 to 14).
 static void writeWatchdogControl() {
-	ctrl_cfg[10] = (instantResetForwarding << 2) | (watchdogAlive << 1) | watchdogHeartbeat;
+	ctrl_cfg[10] = (triggerWait << 8) | (instantResetForwarding << 2) | (watchdogAlive << 1) | watchdogHeartbeat;
 }
 
 void feedWatchdog() {
@@ -1352,6 +1355,21 @@ int setInstantResetForwarding(int mode) {
 
 int getInstantResetForwarding() {
 	return (ctrl_cfg[10] >> 2) & 1;
+}
+
+// Clock cycles (8 ns) this board waits after its trigger before it starts output and
+// recording. The trigger is passed on to the next board without the wait.
+int setTriggerWait(int cycles) {
+	if (cycles < 0 || cycles > MAX_TRIGGER_WAIT) {
+		return INVALID_VALUE;
+	}
+	triggerWait = (uint32_t) cycles;
+	writeWatchdogControl();
+	return 0;
+}
+
+int getTriggerWait() {
+	return (ctrl_cfg[10] >> 8) & MAX_TRIGGER_WAIT;
 }
 
 // Bit 0: the watchdog tripped since the last clearStatusFlags() (latched),

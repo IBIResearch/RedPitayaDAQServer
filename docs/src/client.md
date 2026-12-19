@@ -31,6 +31,8 @@ RedPitayaDAQServer.triggerMode
 RedPitayaDAQServer.triggerMode!
 RedPitayaDAQServer.keepAliveReset
 RedPitayaDAQServer.keepAliveReset!
+RedPitayaDAQServer.triggerWait
+RedPitayaDAQServer.triggerWait!
 RedPitayaDAQServer.decimation
 RedPitayaDAQServer.decimation!
 RedPitayaDAQServer.samplesPerPeriod

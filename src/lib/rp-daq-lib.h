@@ -77,6 +77,7 @@
 #define PL_CLOCK_MISSING 2
 
 #define DEFAULT_WATCHDOG_TIMEOUT 0.1 // s
+#define MAX_TRIGGER_WAIT 127 // clock cycles, image 12
 #define DAC_DIGITAL_DELAY 80.0 // clock cycles, image 12
 
 // Input filter: official LV defaults, KK scaled from 0xD9999A to a maximum gain of 1
@@ -280,6 +281,8 @@ extern int getInstantResetMode();
 extern int setInstantResetMode(int);
 extern int getInstantResetForwarding();
 extern int setInstantResetForwarding(int);
+extern int getTriggerWait();
+extern int setTriggerWait(int);
 extern int getPeripheralAResetN();
 extern int getFourierSynthAResetN();
 extern int getPDMAResetN();

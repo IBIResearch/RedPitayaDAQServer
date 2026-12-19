@@ -13,6 +13,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - New input correction filter for the analog input stage of each receive channel, bypassed by default. Its output has 16 bits, and it carries rounding errors along, so it adds no offset that depends on the signal (the official filter is off by up to several ADC codes).
 - New saturation flags per receive channel (ADC at its limit, input filter at its limit, output limited).
 - New linear chirp of the sine components and I/Q weights (amplitude and phase set with one register write).
+- New trigger wait per board (0 to 127 clock cycles) that compensates the lag of the trigger over SATA.
 - New clock guard: a secondary board without SATA clock no longer hangs at the first register access; the PL clock is monitored and relocked automatically, and a loss of the PL clock is reported.
 - A secondary board that loses the SATA clock reports it and sets its outputs to 0 V before its clock stops, also when only the SATA clock MMCM loses its lock.
 - The role of a board (primary, secondary) can be set by software; the jumper on `DIO0_N` is not needed any more, and a high level there still forces secondary. The pin is averaged over 84 ms when the role is chosen and ignored afterwards, so hum or noise on an open pin does not make a board secondary.
@@ -28,6 +29,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - **Changed behavior:** `masterTrigger!` with `true` throws if a board has no PL clock or lost its configuration, and `readSamples` throws if a board lost its PL clock during the readout; it warns about saturated channels (`saturationCheck!` selects warning, error or nothing).
 - New functions for image 12: `inputFilter!`, `inputFilterBypass!` with `InputFilterCoefficients` and the official default sets; `saturated`, `clearStatusFlags!`; `chirpDAC!`, `checkChirp`; `iqModeDAC!`, `iqDAC!`; `watchdogMode!`, `watchdogTimeout!`, `watchdogAlive!`, `watchdogStatus`; `clockStatus`, `clockCounters`, `resetClock!`, `clearClockStatus!`. Getters of these functions throw a clear error on older images.
 - **Changed behavior:** with image 12, the `RedPitayaCluster` constructor sets the first board to primary and the others to secondary, and throws if a board has no clock in its role.
+- New keyword `triggerWait` of `RedPitayaCluster`, new `triggerWait!` and `triggerWait`: all boards of a SATA cluster start together instead of about 30 ns after one another per cable (off by default).
 - New `boardRole`, `boardRole!` with the roles `PRIMARY`, `SECONDARY` and `STANDALONE`; new `instantResetForwarding`, `instantResetForwarding!`.
 - `serverStatus` reports a missing PL clock and a lost PL configuration.
 - `stopTransmission` discards the part of an interrupted chunk, so the next transfer starts with its own data.
@@ -39,6 +41,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - `slowADC(rp, channel)` reads the slow analog inputs AI0 to AI3 again and is exported; before, the server did not answer the query and the call ran into the timeout.
 
 ### Server
+- New command `RP:TRIGger:WAIT`: clock cycles a board waits after its trigger (image 12).
 - **Changed behavior:** `RP:MODe CONFIGURATION` is refused while the master trigger is on (issue #97).
 - **Changed behavior:** `RP:TRIGger:ALiVe OFF` returns error −8 while the master trigger is on and −9 if the RAM writer does not stop within 500 ms; before, it ignored the request or waited without limit.
 - New commands for image 12: `RP:ADC:CH#:FILTer`, `RP:ADC:CH#:FILTer:COEFficients`, `RP:ADC:CH#:SATurated?`, `RP:STATus:FLAGs:CLEar`, `RP:DAC:CH#:COMP#:CHIRP`, `RP:DAC:CH#:COMP#:IQMode`, `RP:DAC:CH#:COMP#:IQ`, `RP:WatchDog:TIMEout`, `:ALIVE`, `:STATus?`, `RP:CLOCK:STATus?`, `:COUNTers?`, `:RESet`, `:CLEar`, `:ROLE` (errors −11 and −12), `RP:InstantReset:FORward`, `RP:DELay?`, `RP:DELay:DAC?`, `RP:DELay:ADC?`; on older images they return error −10. `RP:STATus?` bit 5 reports a missing PL clock, bit 6 a lost PL configuration.

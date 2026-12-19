@@ -65,6 +65,11 @@ Word 9 => watchdog timeout in clock cycles
 Word 10, bit 0 => watchdog heartbeat: every change feeds the watchdog
 Word 10, bit 1 => the alive signal pauses while the watchdog is not fed
 Word 10, bit 2 => forward the instant reset over SATA
+Word 10, bits 8-14 => trigger wait in clock cycles
+
+Trigger wait: this board acts on its trigger that many cycles later, but passes it on over
+SATA at once. The trigger state of the next board follows 3 cycles plus the signal run time
+after this one, so waits that decrease along the chain let all boards start together.
 
 Watchdog (enabled by reset_cfg bit 1): when it is not fed within the timeout
 while the trigger is on, it acts like an instant reset until the trigger goes
@@ -309,16 +314,23 @@ begin
 end
 
 // Master Trigger State
+// counter_trigger must always be high if not enabled
+wire trigger_selected = reset_cfg[4] ? trigger_in_filt // external trigger mode
+                                     : (reset_cfg[5] & counter_trigger) || (!isMaster & sata_trigger_filt);
+
+// triggerForward is the undelayed trigger for the next board, triggerState the one this
+// board acts on. The history has no reset, so it fits into shift register LUTs.
+reg triggerForward = 0;
+reg [126:0] trigger_hist = 0;
+reg [6:0] trigger_wait = 0;
+reg [6:0] trigger_hist_idx = 0;
 always @(posedge clk)
 begin
-    if (reset_cfg[4] == 0) // internal trigger mode
-    begin
-        triggerState <= (reset_cfg[5] & counter_trigger) || (!isMaster & sata_trigger_filt); // counter_trigger must always be high if not enabled
-    end
-    else
-    begin
-        triggerState <= trigger_in_filt;
-    end
+    trigger_wait <= ctrl_cfg[334:328];
+    trigger_hist_idx <= trigger_wait - 1;
+    trigger_hist <= {trigger_hist[125:0], trigger_selected};
+    triggerForward <= trigger_selected;
+    triggerState <= (trigger_wait == 0) ? trigger_selected : trigger_hist[trigger_hist_idx];
 
     masterTriggerState_pre <= reset_cfg[5] & counter_trigger; // counter_trigger must always be high if not enabled
     masterTriggerState <= masterTriggerState_pre;
@@ -357,7 +369,6 @@ begin
 end
 
 wire instantResetRequest = (instant_reset_in_int || sata_instant_reset) && reset_cfg[3];
-wire instantResetActive = instantResetRequest || wd_tripped;
 
 // Forwarding of the instant reset over SATA
 wire forward_instant_reset = ctrl_cfg[322];
@@ -367,7 +378,7 @@ reg [2:0] forward_phase = 0;
 reg forward_low = 0;
 always @(posedge clk)
 begin
-    if (!triggerState)
+    if (!triggerForward)
     begin
         forward_pulses <= 0;
         forward_block <= forward_instant_reset && instantResetRequest;
@@ -382,6 +393,9 @@ begin
         forward_low <= forward_pulses && forward_phase[2:1] == 0;
     end
 end
+// A trigger that is blocked for the next boards does not start this one either, also when the
+// instant reset ends during the trigger wait.
+wire instantResetActive = instantResetRequest || wd_tripped || (triggerForward && forward_block);
 // The generators keep running after an instant reset only to ramp down an output that was
 // running when it arrived, and only while the trigger is on.
 wire rampDownRunning = triggerState && (stateOutputOn || rampingDown);
@@ -478,7 +492,7 @@ assign reset_ack_out = watchdog_in; // Acknowledge received watchdog signal
 
 assign alive_signal_out = alive_signal_int && !(alive_follows_wd && wd_expired);
 assign master_trigger_out = masterTriggerState;
-assign sata_out = triggerState & reset_cfg[2] & ~forward_low & ~forward_block;
+assign sata_out = triggerForward & reset_cfg[2] & ~forward_low & ~forward_block;
 
 assign ramping_enable[0] = ramping_cfg[0];
 assign ramping_enable[1] = ramping_cfg[1];

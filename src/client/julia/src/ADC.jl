@@ -1,6 +1,6 @@
 export TriggerMode, INTERNAL, EXTERNAL, ADCPerformanceData, RPStatus, PerformanceData, RPPerformance, RPInfo,
 decimation, decimation!, numChan, samplesPerPeriod, samplesPerPeriod!, periodsPerFrame, periodsPerFrame!,
-currentWP, currentPeriod, currentFrame, masterTrigger, masterTrigger!, keepAliveReset, keepAliveReset!,
+currentWP, currentPeriod, currentFrame, masterTrigger, masterTrigger!, keepAliveReset, keepAliveReset!, triggerWait, triggerWait!,
 triggerMode, triggerMode!, overwritten, corrupted, serverStatus, performanceData,
 readSamples, startPipelinedData, stopTransmission, triggerPropagation, triggerPropagation!, firEnabled, firEnabled!
 
@@ -264,6 +264,27 @@ masterTrigger(rp::RedPitaya) = occursin("ON", query(rp, scpiCommand(masterTrigge
 scpiCommand(::typeof(masterTrigger)) = "RP:TRIGger?"
 scpiReturn(::typeof(masterTrigger)) = String
 parseReturn(::typeof(masterTrigger), ret) = occursin("ON", ret)
+
+const MAX_TRIGGER_WAIT = 127
+
+"""
+    triggerWait!(rp::RedPitaya, cycles::Integer)
+
+Let `rp` wait `cycles` clock cycles of 8 ns (0 to 127) after its trigger before it starts output
+and recording; it passes the trigger on over SATA without the wait. Needs FPGA image 12 and
+`CONFIGURATION` mode. For a cluster use the method for `RedPitayaCluster`.
+"""
+function triggerWait!(rp::RedPitaya, cycles::Integer)
+  requireImage(rp, 12)
+  return query(rp, string("RP:TRIGger:WAIT ", cycles), Bool)
+end
+
+"""
+    triggerWait(rp::RedPitaya)
+
+Return the clock cycles `rp` waits after its trigger.
+"""
+triggerWait(rp::RedPitaya) = (requireImage(rp, 12); query(rp, "RP:TRIGger:WAIT?", Int64))
 
 """
     keepAliveReset!(rp::RedPitaya, val::Bool)
