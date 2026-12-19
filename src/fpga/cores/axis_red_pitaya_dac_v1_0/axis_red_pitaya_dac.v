@@ -7,7 +7,7 @@ module axis_red_pitaya_dac #
   parameter integer AXIS_TDATA_WIDTH = 32
 )
 (
-  // PLL signals
+  // Clocks; locked goes low while aclk and ddr_clk still run and may then stop
   input  wire                        aclk,
   input  wire                        ddr_clk,
   input  wire                        locked,
@@ -25,9 +25,14 @@ module axis_red_pitaya_dac #
   input  wire                        s_axis_tvalid
 );
 
-  reg [DAC_DATA_WIDTH-1:0] int_dat_a_reg;
-  reg [DAC_DATA_WIDTH-1:0] int_dat_b_reg;
-  reg int_rst_reg;
+  // Code for 0 V
+  localparam [DAC_DATA_WIDTH-1:0] ZERO = {1'b0, {(DAC_DATA_WIDTH-1){1'b1}}};
+
+  reg [DAC_DATA_WIDTH-1:0] int_dat_a_reg = ZERO;
+  reg [DAC_DATA_WIDTH-1:0] int_dat_b_reg = ZERO;
+  reg int_rst_reg = 1'b0;
+  (* ASYNC_REG = "TRUE" *) reg [1:0] locked_meta = 2'b00;
+  reg [3:0] start_cnt = 4'd0;
 
   wire [DAC_DATA_WIDTH-1:0] int_dat_a_wire;
   wire [DAC_DATA_WIDTH-1:0] int_dat_b_wire;
@@ -37,19 +42,29 @@ module axis_red_pitaya_dac #
 
   genvar j;
 
+  // The DAC holds the last value it latched when its clock stops, and it latches nothing
+  // while dac_rst is high. So after a loss of lock the 0 V code is sent with dac_rst low.
+  // Once the clock is back, dac_rst is pulsed to align the DAC's internal clock divider
+  // with dac_sel again.
   always @(posedge aclk)
   begin
-    if(~locked | ~s_axis_tvalid)
+    locked_meta <= {locked_meta[0], locked};
+    if(~locked_meta[1])
+      start_cnt <= 4'd0;
+    else if(~&start_cnt)
+      start_cnt <= start_cnt + 1'b1;
+    int_rst_reg <= locked_meta[1] & start_cnt[3] & ~&start_cnt;
+
+    if(~locked_meta[1] | ~&start_cnt | ~s_axis_tvalid)
     begin
-      int_dat_a_reg <= {(DAC_DATA_WIDTH){1'b0}};
-      int_dat_b_reg <= {(DAC_DATA_WIDTH){1'b0}};
+      int_dat_a_reg <= ZERO;
+      int_dat_b_reg <= ZERO;
     end
     else
     begin
       int_dat_a_reg <= {int_dat_a_wire[DAC_DATA_WIDTH-1], ~int_dat_a_wire[DAC_DATA_WIDTH-2:0]};
       int_dat_b_reg <= {int_dat_b_wire[DAC_DATA_WIDTH-1], ~int_dat_b_wire[DAC_DATA_WIDTH-2:0]};
     end
-    int_rst_reg <= ~locked | ~s_axis_tvalid;
   end
 
   ODDR ODDR_rst(.Q(dac_rst), .D1(int_rst_reg), .D2(int_rst_reg), .C(aclk), .CE(1'b1), .R(1'b0), .S(1'b0));

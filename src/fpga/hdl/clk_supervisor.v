@@ -1,15 +1,26 @@
 `timescale 1ns / 1ps
 // PL clock supervisor in the always-running FCLK_CLK0 domain.
 //
-//  * The clock source pin DIO0_N is debounced and latched while the PL is in reset
-//    (bitstream load, FCLK_RESET0_N) and then frozen, so a glitch on the pin of a
-//    slave cannot switch the MMCM to its own (dead) ADC clock.
+//  * The role of the board is latched while both MMCMs are held in reset (bitstream
+//    load, FCLK_RESET0_N, ctrl bit 2) and then frozen, so neither a glitch on DIO0_N
+//    nor the loss of a clock changes the clock source:
+//      primary     own ADC clock            clk_wiz_0 input 1
+//      secondary   SATA clock               clk_wiz_1 -> clk_source_mux -> clk_wiz_0 input 2
+//      standalone  PS clock FCLK_CLK1       clk_source_mux -> clk_wiz_0 input 2
+//    Standalone is for a board whose ADC takes its clock from the FPGA (modified
+//    secondary) and that runs without SATA clock. DIO0_N high always selects secondary;
+//    with DIO0_N low, ctrl[6:5] selects the role (0 and 1: primary, 2: secondary,
+//    3: standalone).
 //  * Lock of both MMCMs and activity of clk_internal are visible in a status word
 //    that is readable even without PL clock (via axi_gp_guard registers).
+//    The clock counts as lost when any MMCM in its path loses lock: without SATA clock,
+//    MMCM0 can stay locked to the free-running output of MMCM1.
 //    After a lock loss the MMCMs are reset automatically (UG472: an MMCM has to be
 //    reset after losing its input clock) and the interconnect/registers are reset
 //    once the clock is back, so the AXI domain is clean again. Sticky bits tell the
 //    server that the PL configuration was lost.
+//  * clk_ok goes low HOLD_CYCLES before the MMCMs are reset, while the PL clock still
+//    runs, so that the outputs can be set to zero before the clock stops.
 //  * link_ok / ds_aresetn gate the AXI guard and reset the FCLK side of the
 //    interconnect clock converters together with the clk_internal side.
 module clk_supervisor #
@@ -22,9 +33,9 @@ module clk_supervisor #
   input  wire        clk_mon,          // clk_internal (monitored clock)
   input  wire        locked0,          // clk_wiz_0 (main MMCM)
   input  wire        locked1,          // clk_wiz_1 (SATA clock MMCM)
-  input  wire        dio0_n,           // clock select pin: high = slave (SATA clock)
+  input  wire        dio0_n,           // high: secondary (SATA clock)
   input  wire        ic_aresetn,       // interconnect reset of the clk_internal domain
-  input  wire [31:0] ctrl,             // bit0 force MMCM reset, bit1 auto relock, bit2 relatch pin, bit3 request PL AXI reset
+  input  wire [31:0] ctrl,             // bit0 force MMCM reset, bit1 auto relock, bit2 relatch role, bit3 request PL AXI reset, bits 6:5 role
   input  wire        clr,              // clear sticky bits and counters
   input  wire        dead0,
   input  wire        timeout0,
@@ -35,7 +46,10 @@ module clk_supervisor #
   output wire        mmcm0_reset,
   (* X_INTERFACE_INFO = "xilinx.com:signal:reset:1.0 mmcm1_reset RST", X_INTERFACE_PARAMETER = "POLARITY ACTIVE_HIGH" *)
   output wire        mmcm1_reset,
-  output reg         clk_in_sel,       // 1: own ADC clock (master), 0: SATA clock (slave)
+  output reg         clk_in_sel,       // clk_wiz_0 input, 1: own ADC clock, 0: clk_source_mux
+  output reg         sata_clk_sel,     // clk_source_mux, 1: SATA clock, 0: FCLK_CLK1
+  output reg         is_primary,       // 0: secondary, takes the trigger from SATA
+  output reg         clk_ok,           // all MMCMs in the clock path locked, no reset pending
   output wire        link_ok,
   (* X_INTERFACE_INFO = "xilinx.com:signal:reset:1.0 ds_aresetn RST", X_INTERFACE_PARAMETER = "POLARITY ACTIVE_LOW" *)
   output reg         ds_aresetn,
@@ -81,49 +95,69 @@ module clk_supervisor #
     alive <= (act_cnt < 6'd32);
   end
 
-  // ---------------------------------------------------------------- pin latch
+  // ---------------------------------------------------------------- role latch
+  reg r0 = 1'b1, r1 = 1'b1;
   reg [10:0] pin_stable = 11'd0;
   reg        pin_last = 1'b0;
   reg        latch_done = 1'b0;
-  initial clk_in_sel = 1'b1;
+  initial begin clk_in_sel = 1'b1; sata_clk_sel = 1'b1; is_primary = 1'b1; end
+  wire secondary  = pin | (ctrl[6:5] == 2'd2);
+  wire standalone = ~pin & (ctrl[6:5] == 2'd3);
+  // The input clock of an MMCM may be switched only during its reset.
+  wire latch_role = ~latch_done & (&pin_stable) & r0 & r1;
   always @(posedge fclk)
   begin
     pin_last  <= pin;
     if (pin != pin_last) pin_stable <= 11'd0;
     else if (~&pin_stable) pin_stable <= pin_stable + 1'b1;
 
-    if (~frst_n | ctrl[2])
+    if (latch_role)
     begin
-      latch_done <= 1'b0;
-      if (~latch_done & (&pin_stable)) clk_in_sel <= ~pin;   // MMCMs held in reset
+      clk_in_sel   <= ~(secondary | standalone);
+      sata_clk_sel <= ~standalone;
+      is_primary   <= ~secondary;
     end
-    else if (~latch_done & (&pin_stable))  // 41 us stable after reset release
-    begin
-      clk_in_sel <= ~pin;
-      latch_done <= 1'b1;
-    end
+    if (~frst_n | ctrl[2]) latch_done <= 1'b0;
+    else if (latch_role)   latch_done <= 1'b1;   // pin 41 us stable
   end
 
   // ---------------------------------------------------------------- MMCM reset / relock
-  reg r0 = 1'b1, r1 = 1'b1;
+  localparam integer HOLD_CYCLES = 64;
+  wire sata_used = ~clk_in_sel & sata_clk_sel;   // MMCM1 is in the clock path
+  wire locked = lk0 & (~sata_used | lk1);
+  wire hold = ~frst_n | ~latch_done | ctrl[0];
+  reg [6:0]  hold_cnt = HOLD_CYCLES;
+  reg [23:0] sata_cnt = 24'd0;
   reg [23:0] unlock_cnt = 24'd0;
   reg [23:0] seq_cnt = 24'd0;
   reg [1:0]  seq = 2'd0;            // 0 idle, 1 both in reset, 2 wait for MMCM1, 3 holdoff
   reg [7:0]  relock_count = 8'd0;
   always @(posedge fclk)
   begin
-    if (~frst_n | ~latch_done | ctrl[0])
+    clk_ok <= locked & ~hold;
+    if (~hold)                        hold_cnt <= 7'd0;
+    else if (hold_cnt != HOLD_CYCLES) hold_cnt <= hold_cnt + 1'b1;
+
+    // Where MMCM1 is not in the clock path, its lock only shows whether a SATA
+    // clock is there. An MMCM that started without input clock needs a reset to lock, so
+    // it is reset every 10 ms until it locks.
+    if (sata_used | lk1 | (sata_cnt >= 10 * MS)) sata_cnt <= 24'd0;
+    else                                           sata_cnt <= sata_cnt + 1'b1;
+
+    if (hold)
     begin
-      r0 <= 1'b1; r1 <= 1'b1; seq <= 2'd1; seq_cnt <= 24'd0; unlock_cnt <= 24'd0;
+      if (hold_cnt == HOLD_CYCLES) begin r0 <= 1'b1; r1 <= 1'b1; end
+      seq <= 2'd1; seq_cnt <= 24'd0; unlock_cnt <= 24'd0;
     end
     else
     begin
-      if (lk0) unlock_cnt <= 24'd0;
+      if (locked) unlock_cnt <= 24'd0;
       else if (unlock_cnt != 24'hFFFFFF) unlock_cnt <= unlock_cnt + 1'b1;
       case (seq)
         2'd0: begin
-          r0 <= 1'b0; r1 <= 1'b0;
-          if (ctrl[1] & ~lk0 & (unlock_cnt >= MS))    // unlocked for 1 ms -> reset both MMCMs
+          r0 <= 1'b0;
+          r1 <= (sata_cnt >= 10 * MS - MS / 50);        // 20 us
+          if (ctrl[1] & ~locked & (unlock_cnt >= MS))    // unlocked for 1 ms -> reset both MMCMs
           begin
             seq <= 2'd1; seq_cnt <= 24'd0;
             if (relock_count != 8'hFF) relock_count <= relock_count + 1'b1;
@@ -134,10 +168,10 @@ module clk_supervisor #
           seq_cnt <= seq_cnt + 1'b1;
           if (seq_cnt >= MS / 50) begin seq <= 2'd2; seq_cnt <= 24'd0; end
         end
-        2'd2: begin                                      // release MMCM1, wait for it (slave only)
+        2'd2: begin                                      // release MMCM1, wait for it if it is in the clock path
           r1 <= 1'b0;
           seq_cnt <= seq_cnt + 1'b1;
-          if (clk_in_sel | lk1 | (seq_cnt >= MS)) begin r0 <= 1'b0; seq <= 2'd3; seq_cnt <= 24'd0; end
+          if (~sata_used | lk1 | (seq_cnt >= MS)) begin r0 <= 1'b0; seq <= 2'd3; seq_cnt <= 24'd0; end
         end
         default: begin                                   // 10 ms hold-off before the next attempt
           r0 <= 1'b0; r1 <= 1'b0;
@@ -154,7 +188,7 @@ module clk_supervisor #
   // Pulse the clk_internal reset (rst_ps7 ext_reset_in) whenever the clock comes back,
   // so the clk_internal side of the interconnect is reset even if it never saw the
   // lock loss (clock was stopped the whole time).
-  wire good = lk0 & alive & latch_done;
+  wire good = locked & alive & ~hold;
   reg  good_d = 1'b0, ctrl3_d = 1'b0;
   reg [7:0] icp_cnt = 8'd0;
   always @(posedge fclk)
@@ -217,10 +251,10 @@ module clk_supervisor #
                     st_dead,               // [10] clk_internal stopped at least once
                     st_lk1,                // [9]  MMCM1 (SATA) lost lock
                     st_lk0,                // [8]  MMCM0 lost lock
-                    1'b0,                  // [7]
+                    ~sata_clk_sel,         // [7]  standalone on FCLK_CLK1
                     dead0,                 // [6]  GP0 guard dead
                     pin,                   // [5]  DIO0_N now
-                    clk_in_sel,            // [4]  latched clock source (1 = master)
+                    clk_in_sel,            // [4]  primary on its own ADC clock
                     link_ok,               // [3]
                     alive,                 // [2]
                     lk1,                   // [1]

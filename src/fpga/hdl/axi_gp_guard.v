@@ -280,7 +280,7 @@ module axi_gp_guard #
             w_first <= 1'b0;
             if (aw_reg & w_first & (aw_addr[3:2] == 2'd2))
             begin
-              reg_ctrl <= s_axi_wdata & 32'h0000000F;
+              reg_ctrl <= s_axi_wdata & 32'h0000006F;
               reg_clr  <= s_axi_wdata[4];
             end
             if (s_axi_wlast) wst <= W_LRESP;

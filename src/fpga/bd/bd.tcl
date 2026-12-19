@@ -1794,11 +1794,13 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
 
   # Create pins
   create_bd_pin -dir O -type clk FCLK_CLK0
+  create_bd_pin -dir O -type clk FCLK_CLK1
   create_bd_pin -dir O -type rst FCLK_RESET0_N
   create_bd_pin -dir I -type clk S_AXI_HP0_ACLK
   create_bd_pin -dir I -from 63 -to 0 adc_sts
   create_bd_pin -dir O -from 127 -to 0 cfg_data
   create_bd_pin -dir O clk_in_sel
+  create_bd_pin -dir O clk_ok
   create_bd_pin -dir O -from 95 -to 0 counter_trigger_cfg
   create_bd_pin -dir O -from 543 -to 0 ctrl_cfg
   create_bd_pin -dir I -from 63 -to 0 counter_trigger_sts
@@ -1806,11 +1808,13 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   create_bd_pin -dir O -from 1663 -to 0 dac_cfg
   create_bd_pin -dir I dcm_locked
   create_bd_pin -dir I dio0_n
+  create_bd_pin -dir O is_primary
   create_bd_pin -dir I locked1
   create_bd_pin -dir O -type rst mmcm0_reset
   create_bd_pin -dir O -type rst mmcm1_reset
   create_bd_pin -dir O -from 0 -to 0 -type rst peripheral_aresetn
   create_bd_pin -dir I -from 31 -to 0 reset_sts
+  create_bd_pin -dir O sata_clk_sel
   create_bd_pin -dir I -from 31 -to 0 sts_data
 
   # Create instance: axi_cfg_register_cfg, and set properties
@@ -1955,7 +1959,7 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
     CONFIG.PCW_ACT_ENET0_PERIPHERAL_FREQMHZ {10.000000} \
     CONFIG.PCW_ACT_ENET1_PERIPHERAL_FREQMHZ {10.000000} \
     CONFIG.PCW_ACT_FPGA0_PERIPHERAL_FREQMHZ {50.000000} \
-    CONFIG.PCW_ACT_FPGA1_PERIPHERAL_FREQMHZ {10.000000} \
+    CONFIG.PCW_ACT_FPGA1_PERIPHERAL_FREQMHZ {125.000000} \
     CONFIG.PCW_ACT_FPGA2_PERIPHERAL_FREQMHZ {10.000000} \
     CONFIG.PCW_ACT_FPGA3_PERIPHERAL_FREQMHZ {10.000000} \
     CONFIG.PCW_ACT_PCAP_PERIPHERAL_FREQMHZ {200.000000} \
@@ -1984,7 +1988,7 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
     CONFIG.PCW_CAN_PERIPHERAL_CLKSRC {IO PLL} \
     CONFIG.PCW_CAN_PERIPHERAL_VALID {0} \
     CONFIG.PCW_CLK0_FREQ {50000000} \
-    CONFIG.PCW_CLK1_FREQ {10000000} \
+    CONFIG.PCW_CLK1_FREQ {125000000} \
     CONFIG.PCW_CLK2_FREQ {10000000} \
     CONFIG.PCW_CLK3_FREQ {10000000} \
     CONFIG.PCW_CPU_CPU_6X4X_MAX_RANGE {667} \
@@ -2003,7 +2007,7 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
     CONFIG.PCW_EN_CAN0 {0} \
     CONFIG.PCW_EN_CAN1 {0} \
     CONFIG.PCW_EN_CLK0_PORT {1} \
-    CONFIG.PCW_EN_CLK1_PORT {0} \
+    CONFIG.PCW_EN_CLK1_PORT {1} \
     CONFIG.PCW_EN_CLK2_PORT {0} \
     CONFIG.PCW_EN_CLK3_PORT {0} \
     CONFIG.PCW_EN_DDR {1} \
@@ -2059,11 +2063,13 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
     CONFIG.PCW_FCLK2_PERIPHERAL_CLKSRC {IO PLL} \
     CONFIG.PCW_FCLK3_PERIPHERAL_CLKSRC {IO PLL} \
     CONFIG.PCW_FCLK_CLK0_BUF {TRUE} \
+    CONFIG.PCW_FCLK_CLK1_BUF {FALSE} \
     CONFIG.PCW_FPGA0_PERIPHERAL_FREQMHZ {50} \
-    CONFIG.PCW_FPGA1_PERIPHERAL_FREQMHZ {50} \
+    CONFIG.PCW_FPGA1_PERIPHERAL_FREQMHZ {125} \
     CONFIG.PCW_FPGA2_PERIPHERAL_FREQMHZ {50} \
     CONFIG.PCW_FPGA3_PERIPHERAL_FREQMHZ {50} \
     CONFIG.PCW_FPGA_FCLK0_ENABLE {1} \
+    CONFIG.PCW_FPGA_FCLK1_ENABLE {1} \
     CONFIG.PCW_GPIO_EMIO_GPIO_ENABLE {0} \
     CONFIG.PCW_GPIO_MIO_GPIO_ENABLE {0} \
     CONFIG.PCW_GPIO_PERIPHERAL_ENABLE {0} \
@@ -2300,8 +2306,7 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   [get_bd_pins processing_system7_0/S_AXI_HP0_ACLK] \
   [get_bd_pins rst_ps7_0_125M/slowest_sync_clk]
   connect_bd_net -net clk_wiz_0_locked  [get_bd_pins dcm_locked] \
-  [get_bd_pins clk_supervisor_0/locked0] \
-  [get_bd_pins rst_ps7_0_125M/dcm_locked]
+  [get_bd_pins clk_supervisor_0/locked0]
   connect_bd_net -net axi_gp_guard_0_blocked_evt  [get_bd_pins axi_gp_guard_0/blocked_evt] \
   [get_bd_pins clk_supervisor_0/blocked0]
   connect_bd_net -net axi_gp_guard_0_dead  [get_bd_pins axi_gp_guard_0/dead] \
@@ -2314,6 +2319,13 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   [get_bd_pins clk_supervisor_0/timeout0]
   connect_bd_net -net clk_supervisor_0_clk_in_sel  [get_bd_pins clk_supervisor_0/clk_in_sel] \
   [get_bd_pins clk_in_sel]
+  connect_bd_net -net clk_supervisor_0_clk_ok  [get_bd_pins clk_supervisor_0/clk_ok] \
+  [get_bd_pins clk_ok] \
+  [get_bd_pins rst_ps7_0_125M/dcm_locked]
+  connect_bd_net -net clk_supervisor_0_is_primary  [get_bd_pins clk_supervisor_0/is_primary] \
+  [get_bd_pins is_primary]
+  connect_bd_net -net clk_supervisor_0_sata_clk_sel  [get_bd_pins clk_supervisor_0/sata_clk_sel] \
+  [get_bd_pins sata_clk_sel]
   connect_bd_net -net clk_supervisor_0_counters  [get_bd_pins clk_supervisor_0/counters] \
   [get_bd_pins axi_gp_guard_0/reg_counters]
   connect_bd_net -net clk_supervisor_0_ds_aresetn  [get_bd_pins clk_supervisor_0/ds_aresetn] \
@@ -2346,6 +2358,8 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   [get_bd_pins gp1_bram_0/aclk] \
   [get_bd_pins processing_system7_0/M_AXI_GP0_ACLK] \
   [get_bd_pins processing_system7_0/M_AXI_GP1_ACLK]
+  connect_bd_net -net processing_system7_0_FCLK_CLK1  [get_bd_pins processing_system7_0/FCLK_CLK1] \
+  [get_bd_pins FCLK_CLK1]
   connect_bd_net -net processing_system7_0_FCLK_RESET0_N  [get_bd_pins processing_system7_0/FCLK_RESET0_N] \
   [get_bd_pins FCLK_RESET0_N] \
   [get_bd_pins clk_supervisor_0/fclk_resetn]
@@ -4138,6 +4152,7 @@ proc create_root_design { parentCell } {
     CONFIG.CLKIN1_JITTER_PS {80.0} \
     CONFIG.CLKOUT1_JITTER {119.348} \
     CONFIG.CLKOUT1_PHASE_ERROR {96.948} \
+    CONFIG.CLKOUT1_DRIVES {No_buffer} \
     CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {125.000} \
     CONFIG.MMCM_CLKFBOUT_MULT_F {8.000} \
     CONFIG.MMCM_CLKIN1_PERIOD {8.000} \
@@ -4145,6 +4160,18 @@ proc create_root_design { parentCell } {
     CONFIG.MMCM_DIVCLK_DIVIDE {1} \
     CONFIG.PRIM_IN_FREQ {125.000} \
   ] $clk_wiz_1
+
+
+  # Create instance: clk_source_mux_0, and set properties
+  set block_name clk_source_mux
+  set block_cell_name clk_source_mux_0
+  if { [catch {set clk_source_mux_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   } elseif { $clk_source_mux_0 eq "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   }
 
 
   # Create instance: counter_trigger
@@ -4474,10 +4501,15 @@ proc create_root_design { parentCell } {
   [get_bd_pins write_to_ram/aclk] \
   [get_bd_pins xadc_wiz_0/s_axi_aclk]
   connect_bd_net -net clk_wiz_0_locked  [get_bd_pins clk_wiz_0/locked] \
-  [get_bd_pins axis_red_pitaya_dac_0/locked] \
   [get_bd_pins selectio_wiz_1/clock_enable] \
   [get_bd_pins system/dcm_locked]
   connect_bd_net -net clk_wiz_1_clk_out1  [get_bd_pins clk_wiz_1/clk_out1] \
+  [get_bd_pins clk_source_mux_0/sata_clk]
+  connect_bd_net -net clk_wiz_1_clkfb_out  [get_bd_pins clk_wiz_1/clkfb_out] \
+  [get_bd_pins clk_source_mux_0/fb_in]
+  connect_bd_net -net clk_source_mux_0_fb_out  [get_bd_pins clk_source_mux_0/fb_out] \
+  [get_bd_pins clk_wiz_1/clkfb_in]
+  connect_bd_net -net clk_source_mux_0_clk_out  [get_bd_pins clk_source_mux_0/clk_out] \
   [get_bd_pins clk_wiz_0/clk_in2]
   connect_bd_net -net clk_wiz_1_locked  [get_bd_pins clk_wiz_1/locked] \
   [get_bd_pins system/locked1]
@@ -4564,8 +4596,15 @@ proc create_root_design { parentCell } {
   [get_bd_pins xlslice_4/Din] \
   [get_bd_pins xlslice_6/Din]
   connect_bd_net -net system_clk_in_sel  [get_bd_pins system/clk_in_sel] \
-  [get_bd_pins clk_wiz_0/clk_in_sel] \
+  [get_bd_pins clk_wiz_0/clk_in_sel]
+  connect_bd_net -net system_clk_ok  [get_bd_pins system/clk_ok] \
+  [get_bd_pins axis_red_pitaya_dac_0/locked]
+  connect_bd_net -net system_is_primary  [get_bd_pins system/is_primary] \
   [get_bd_pins reset_manager_0/isMaster]
+  connect_bd_net -net system_sata_clk_sel  [get_bd_pins system/sata_clk_sel] \
+  [get_bd_pins clk_source_mux_0/sel_sata]
+  connect_bd_net -net system_FCLK_CLK1  [get_bd_pins system/FCLK_CLK1] \
+  [get_bd_pins clk_source_mux_0/ps_clk]
   connect_bd_net -net system_counter_trigger_cfg  [get_bd_pins system/counter_trigger_cfg] \
   [get_bd_pins counter_trigger/counter_trigger_cfg]
   connect_bd_net -net system_mmcm0_reset  [get_bd_pins system/mmcm0_reset] \

@@ -48,7 +48,7 @@ Bit 3 => instant reset mode: 0: disabled; 1: enabled
 Bit 4 => 0: internal trigger 1: external trigger
 Bit 5 => internal trigger enable/disable, output over DIO5_P
 Bit 6 => keep alive reset
-Bit 7 => unused
+Bit 7 => not used here (the register bit enables the FIR filter)
 
 reset_ack: high if reset active (either watchdog failed or instant reset)
 */
@@ -64,11 +64,21 @@ Word 8, bit 2 => clear the latched status flags (saturation, watchdog) while hig
 Word 9 => watchdog timeout in clock cycles
 Word 10, bit 0 => watchdog heartbeat: every change feeds the watchdog
 Word 10, bit 1 => the alive signal pauses while the watchdog is not fed
+Word 10, bit 2 => forward the instant reset over SATA
 
 Watchdog (enabled by reset_cfg bit 1): when it is not fed within the timeout
 while the trigger is on, it acts like an instant reset until the trigger goes
 off: channels with ramping enabled ramp down, the others and the PDM outputs
 stop at once.
+*/
+
+/*
+Forwarding of the instant reset over SATA: the only data lane carries the trigger level.
+After an instant reset (from DIO3_P or received over SATA) the lane goes low for 2 of
+every 8 cycles until the trigger goes off. The glitch filter of the next board keeps its
+trigger on, and its detector sees the pulses and acts like on an instant reset of its own.
+If the instant reset is already active when the trigger rises, the trigger is not
+forwarded: the next board would otherwise start its output before it detects the pulses.
 */
 
 /*
@@ -254,6 +264,50 @@ end
 wire sata_trigger_filt = sata_trigger_int | (|sata_trigger_hist);
 wire trigger_in_filt = trigger_in_int | (|trigger_in_hist);
 
+// Detector for a forwarded instant reset: PULSE_COUNT low pulses of at most 4 cycles whose
+// falling edges are 6 to 10 cycles apart. The lane is sampled with an unknown phase, so a
+// pulse can look one cycle shorter or longer. The trigger path above does not use the
+// second synchronizer stage, which would delay the trigger.
+localparam integer PULSE_COUNT = 8;
+reg sata_lane = 0;
+reg sata_lane_prev = 0;
+reg [4:0] pulse_period = 0; // cycles since the last falling edge, saturating
+reg [2:0] pulse_low = 0;    // length of the last low pulse, saturating
+reg [3:0] pulse_cnt = 0;
+reg sata_instant_reset = 0;
+wire sata_lane_fall = sata_lane_prev & ~sata_lane;
+always @(posedge clk)
+begin
+    sata_lane <= sata_trigger_int;
+    sata_lane_prev <= sata_lane;
+
+    if (sata_lane_fall)
+        pulse_low <= 1;
+    else if (!sata_lane && pulse_low != 7)
+        pulse_low <= pulse_low + 1;
+
+    if (sata_lane_fall)
+        pulse_period <= 1;
+    else if (pulse_period != 31)
+        pulse_period <= pulse_period + 1;
+
+    if (pulse_period > 20 || isMaster) // more than two periods without a pulse
+        pulse_cnt <= 0;
+    else if (sata_lane_fall)
+    begin
+        if (pulse_period < 6 || pulse_period > 10 || pulse_low > 4)
+            pulse_cnt <= 0;
+        else if (pulse_cnt != PULSE_COUNT)
+            pulse_cnt <= pulse_cnt + 1;
+    end
+
+    // A corrupted pulse does not end a detected instant reset.
+    if (pulse_period > 20 || isMaster)
+        sata_instant_reset <= 0;
+    else if (pulse_cnt == PULSE_COUNT)
+        sata_instant_reset <= 1;
+end
+
 // Master Trigger State
 always @(posedge clk)
 begin
@@ -302,7 +356,32 @@ begin
         wd_tripped_sts <= 1;
 end
 
-wire instantResetActive = (instant_reset_in_int && reset_cfg[3]) || wd_tripped;
+wire instantResetRequest = (instant_reset_in_int || sata_instant_reset) && reset_cfg[3];
+wire instantResetActive = instantResetRequest || wd_tripped;
+
+// Forwarding of the instant reset over SATA
+wire forward_instant_reset = ctrl_cfg[322];
+reg forward_pulses = 0; // instant reset while the trigger was on
+reg forward_block = 0;  // instant reset active when the trigger rose
+reg [2:0] forward_phase = 0;
+reg forward_low = 0;
+always @(posedge clk)
+begin
+    if (!triggerState)
+    begin
+        forward_pulses <= 0;
+        forward_block <= forward_instant_reset && instantResetRequest;
+        forward_phase <= 0;
+        forward_low <= 0;
+    end
+    else
+    begin
+        if (forward_instant_reset && instantResetRequest)
+            forward_pulses <= 1;
+        forward_phase <= forward_phase + 1;
+        forward_low <= forward_pulses && forward_phase[2:1] == 0;
+    end
+end
 // The generators keep running after an instant reset only to ramp down an output that was
 // running when it arrived, and only while the trigger is on.
 wire rampDownRunning = triggerState && (stateOutputOn || rampingDown);
@@ -389,7 +468,7 @@ assign reset_sts[18:17] = ramp_state_0[1:0];
 assign reset_sts[19] = wd_expired;
 assign reset_sts[20] = ramping_cfg[1];
 assign reset_sts[22:21] = ramp_state_1[1:0];
-assign reset_sts[23] = 1'b0;
+assign reset_sts[23] = sata_instant_reset;
 assign reset_sts[31:24] = 8'b0;
 
 assign led[7:0] = reset_sts[7:0];
@@ -398,7 +477,7 @@ assign reset_ack_out = watchdog_in; // Acknowledge received watchdog signal
 
 assign alive_signal_out = alive_signal_int && !(alive_follows_wd && wd_expired);
 assign master_trigger_out = masterTriggerState;
-assign sata_out = triggerState & reset_cfg[2];
+assign sata_out = triggerState & reset_cfg[2] & ~forward_low & ~forward_block;
 
 assign ramping_enable[0] = ramping_cfg[0];
 assign ramping_enable[1] = ramping_cfg[1];
