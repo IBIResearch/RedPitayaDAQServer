@@ -420,7 +420,8 @@ begin
             // running to ramp down until the trigger goes off, the others stop at once. The
             // output stays off until the trigger is off and the instant reset is released, so
             // a trigger that rises during an instant reset does not start it.
-            if (instantResetActive || stateOutputOn == 0)
+            // stateOutputOnNext holds an instant reset of a single cycle until stateOutputOn follows.
+            if (instantResetActive || stateOutputOn == 0 || stateOutputOnNext == 0)
             begin
                 fourier_synth_aresetn_1_int <= ramping_cfg[0] && rampDownRunning;
                 fourier_synth_aresetn_2_int <= ramping_cfg[1] && rampDownRunning;

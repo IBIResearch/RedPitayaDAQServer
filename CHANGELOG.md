@@ -17,6 +17,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - A secondary board that loses the SATA clock reports it and sets its outputs to 0 V before its clock stops, also when only the SATA clock MMCM loses its lock.
 - The role of a board (primary, secondary) can be set by software; the jumper on `DIO0_N` is not needed any more, and a high level there still forces secondary. The pin is averaged over 84 ms when the role is chosen and ignored afterwards, so hum or noise on an open pin does not make a board secondary.
 - New standalone role: a board modified as a secondary runs without SATA clock on a clock of its processor, for tests of a single board.
+- Fix the DAC outputs switching on and off every clock cycle after a pulse of only 8 ns on `DIO3_P` with ramping off; such a pulse now acts like a longer one.
 - The instant reset can be forwarded over the SATA cable, so one connection to `DIO3_P` of the primary ramps down the whole cluster (off by default).
 - Each sine component starts at its programmed phase; before, it started with 64 ns of a constant at the start value. In the first trigger window after the frequency or phase was changed, the first sample used the previous setting.
 - Fixes in the RAM writer: switching the trigger off during a memory burst no longer leaves an incomplete burst, and a slow sample stream can no longer shift the data against the write pointer.
