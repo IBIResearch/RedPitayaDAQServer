@@ -277,6 +277,22 @@ void createThreads() {
 	return;
 }
 
+// Loads the FPGA image and applies the defaults. Runs at the server start; after a failure (e.g. a
+// broken bitfile) every new connection tries again. A secondary board without SATA clock gets its
+// defaults later; this needs the clock guard of image 12, other images hang the board then.
+static bool initialize() {
+	int result = init();
+	if (result == PL_CLOCK_MISSING) {
+		LOG_WARN("PL clock missing: PL defaults are applied once it is there\r\n");
+		plDefaultsPending = true;
+	} else if (result != 0) {
+		LOG_ERROR("Initialization failed: bitfile missing or damaged, or FCLK0 not enabled\r\n");
+		return false;
+	}
+	LOG_INFO("FPGA image loaded\r\n");
+	return true;
+}
+
 FILE* getLogFile() {
 	return fopen("/media/mmcblk0p1/apps/RedPitayaDAQServer/log.txt", "rb");
 }
@@ -331,6 +347,8 @@ int main(int argc, char** argv) {
 			scpi_input_buffer, SCPI_INPUT_BUFFER_LENGTH,
 			scpi_error_queue_data, SCPI_ERROR_QUEUE_SIZE);
 
+	// Before the command port opens: a client that can connect gets its replies without delay.
+	initialized = initialize();
 	listenfd = createServer(5025);
 
 	//cleanUpSequenceList();
@@ -404,19 +422,14 @@ int main(int argc, char** argv) {
 			// client closed the connection.
 			joinThreads();
 
-			// The next connection tries again after a failed initialization (e.g. a broken bitfile)
 			if (!initialized) {
-				int initResult = init();
-				if (initResult == PL_CLOCK_MISSING) {
-					LOG_WARN("PL clock missing: PL defaults are applied once it is there\r\n");
-					plDefaultsPending = true;
-				} else if (initResult != 0) {
-					LOG_ERROR("Initialization failed: connection closed\r\n");
+				initialized = initialize();
+				if (!initialized) {
+					LOG_ERROR("Connection closed: no FPGA image\r\n");
 					close(datafdTmp);
 					close(clifdTmp);
 					continue;
 				}
-				initialized = true;
 			} else if (plDefaultsPending) {
 				applyPLDefaultsIfClockOK();
 			}

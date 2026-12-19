@@ -52,6 +52,8 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - `slowADC(rp, channel)` reads the slow analog inputs AI0 to AI3 again and is exported; before, the server did not answer the query and the call ran into the timeout.
 
 ### Server
+- **Changed behavior:** the server loads the FPGA image when it starts, also at boot, and no longer at the first connection. With FPGA images before 12, a secondary board that starts without SATA clock hangs then.
+- A damaged bitfile is detected and no longer hangs the board.
 - **Changed behavior:** without an own calibration the server uses the factory calibration of the board instead of ideal values (typically 12 % for the ADC, 9 % for the DAC output). An existing calibration is kept.
 - **Changed behavior:** the calibration is stored as a new record (version 4) with LV and HV values, 64-bit numbers and a checksum, in the place of the old one. Calibrations of older servers (version 3) and the factory records of all 125-14 boards are converted. A server before 0.12 cannot read the new record and uses ideal values. See "Calibration Records" in the documentation.
 - **Changed behavior:** `RP:CALib:RESet` restores the factory calibration and needs the configuration mode. A failed write to the EEPROM is reported (error −13).

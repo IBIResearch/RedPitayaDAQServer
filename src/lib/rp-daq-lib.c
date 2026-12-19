@@ -304,7 +304,18 @@ uint32_t getServerVersion() {
 }
 
 
-// Returns 0 when the image is in the FPGA, -1 when writing it failed.
+// Whether the FPGA is configured. Writing a damaged bitfile to /dev/xdevcfg reports no error,
+// and every PL access hangs the board then.
+static bool isPLConfigured() {
+	FILE *fp = fopen("/sys/bus/platform/devices/f8007000.devcfg/prog_done", "r");
+	if (!fp)
+		return false;
+	int done = fgetc(fp);
+	fclose(fp);
+	return done == '1';
+}
+
+// Returns 0 when the image is in the FPGA, -1 when that failed.
 int loadBitstream() {
 	if(!access("/tmp/bitstreamLoaded", F_OK )){
 		printf("Bitfile already loaded\n");
@@ -325,6 +336,10 @@ int loadBitstream() {
 		// system() returns the exit status of the shell
 		if(catResult == -1 || !WIFEXITED(catResult) || WEXITSTATUS(catResult) != 0) {
 			printf("Error while writing the image to the FPGA (status %d).\n", catResult);
+			return -1;
+		}
+		if (!isPLConfigured()) {
+			printf("The FPGA is not configured after loading the image, the bitfile is damaged.\n");
 			return -1;
 		}
 		printf("Bitstream loaded\n");
