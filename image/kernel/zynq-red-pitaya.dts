@@ -62,6 +62,13 @@
 	fclk-enable = <0x1>;
 };
 
+// xilinx_devcfg.c creates its FCLK sysfs files, which the server uses to enable FCLK0, only
+// if it finds all four clocks here; zynq-7000.dtsi lists just ref_clk.
+&devcfg {
+	clocks = <&clkc 12>, <&clkc 15>, <&clkc 16>, <&clkc 17>, <&clkc 18>;
+	clock-names = "ref_clk", "fclk0", "fclk1", "fclk2", "fclk3";
+};
+
 &gem0 {
 	status = "okay";
 	phy-mode = "rgmii-id";

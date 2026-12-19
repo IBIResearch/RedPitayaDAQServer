@@ -175,7 +175,7 @@ int resetPLClock() {
 int enableFCLK0() {
 	FILE *f = fopen("/sys/class/fclk/fclk0/enable", "w");
 	if (f == NULL) {
-		FILE *e = fopen("/sys/devices/soc0/amba/f8007000.devcfg/fclk_export", "w");
+		FILE *e = fopen("/sys/bus/platform/devices/f8007000.devcfg/fclk_export", "w");
 		if (e != NULL) {
 			fprintf(e, "fclk0");
 			fclose(e);
