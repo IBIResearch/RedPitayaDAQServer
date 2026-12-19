@@ -9,7 +9,8 @@
 //      standalone  PS clock FCLK_CLK1       clk_source_mux -> clk_wiz_0 input 2
 //    Standalone is for a board whose ADC takes its clock from the FPGA (modified
 //    secondary) and that runs without SATA clock. DIO0_N high always selects secondary;
-//    with DIO0_N low, ctrl[6:5] selects the role (0 and 1: primary, 2: secondary,
+//    it counts as high if it was high in 15/16 of the samples of the last 84 ms, so
+//    hum or noise on an open pin does not select it. With DIO0_N low, ctrl[6:5] selects the role (0 and 1: primary, 2: secondary,
 //    3: standalone).
 //  * Lock of both MMCMs and activity of clk_internal are visible in a status word
 //    that is readable even without PL clock (via axi_gp_guard registers).
@@ -25,7 +26,8 @@
 //    interconnect clock converters together with the clk_internal side.
 module clk_supervisor #
 (
-  parameter integer FCLK_HZ = 50000000
+  parameter integer FCLK_HZ = 50000000,
+  parameter integer PIN_DIV = 1024             // FCLK cycles per sample of DIO0_N
 )
 (
   input  wire        fclk,
@@ -97,20 +99,37 @@ module clk_supervisor #
 
   // ---------------------------------------------------------------- role latch
   reg r0 = 1'b1, r1 = 1'b1;
-  reg [10:0] pin_stable = 11'd0;
-  reg        pin_last = 1'b0;
-  reg        latch_done = 1'b0;
-  initial begin clk_in_sel = 1'b1; sata_clk_sel = 1'b1; is_primary = 1'b1; end
-  wire secondary  = pin | (ctrl[6:5] == 2'd2);
-  wire standalone = ~pin & (ctrl[6:5] == 2'd3);
-  // The input clock of an MMCM may be switched only during its reset.
-  wire latch_role = ~latch_done & (&pin_stable) & r0 & r1;
+  // Average of DIO0_N over windows of 4096 samples (84 ms: several mains periods)
+  reg [$clog2(PIN_DIV):0] pin_div = 0;
+  reg [11:0] pin_samples = 12'd0;
+  reg [11:0] pin_highs = 12'd0;
+  reg        pin_high = 1'b0;                  // result of the last window
+  reg        pin_valid = 1'b0;                 // the first window is complete
   always @(posedge fclk)
   begin
-    pin_last  <= pin;
-    if (pin != pin_last) pin_stable <= 11'd0;
-    else if (~&pin_stable) pin_stable <= pin_stable + 1'b1;
+    if (pin_div != PIN_DIV - 1) pin_div <= pin_div + 1'b1;
+    else
+    begin
+      pin_div <= 0;
+      pin_samples <= pin_samples + 1'b1;
+      if (&pin_samples)
+      begin
+        pin_high  <= (pin_highs >= 12'd3840);
+        pin_valid <= 1'b1;
+        pin_highs <= 12'd0;
+      end
+      else if (pin) pin_highs <= pin_highs + 1'b1;
+    end
+  end
 
+  reg        latch_done = 1'b0;
+  initial begin clk_in_sel = 1'b1; sata_clk_sel = 1'b1; is_primary = 1'b1; end
+  wire secondary  = pin_high | (ctrl[6:5] == 2'd2);
+  wire standalone = ~pin_high & (ctrl[6:5] == 2'd3);
+  // The input clock of an MMCM may be switched only during its reset.
+  wire latch_role = ~latch_done & pin_valid & r0 & r1;
+  always @(posedge fclk)
+  begin
     if (latch_role)
     begin
       clk_in_sel   <= ~(secondary | standalone);
@@ -118,7 +137,7 @@ module clk_supervisor #
       is_primary   <= ~secondary;
     end
     if (~frst_n | ctrl[2]) latch_done <= 1'b0;
-    else if (latch_role)   latch_done <= 1'b1;   // pin 41 us stable
+    else if (latch_role)   latch_done <= 1'b1;
   end
 
   // ---------------------------------------------------------------- MMCM reset / relock
@@ -253,7 +272,7 @@ module clk_supervisor #
                     st_lk0,                // [8]  MMCM0 lost lock
                     ~sata_clk_sel,         // [7]  standalone on FCLK_CLK1
                     dead0,                 // [6]  GP0 guard dead
-                    pin,                   // [5]  DIO0_N now
+                    pin_high,              // [5]  DIO0_N, averaged
                     clk_in_sel,            // [4]  primary on its own ADC clock
                     link_ok,               // [3]
                     alive,                 // [2]

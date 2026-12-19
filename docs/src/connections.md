@@ -13,5 +13,5 @@ The project uses most but not all connections that are used in the original RedP
 * `DIO5_P` can be set to high via the configuration register to provide the mutual trigger signal.
 * `DIO7_P`, `DIO7_N`, `DIO6_P`, `DIO6_N`, `DIO5_N`, `DIO4_N`, `DIO3_N`, `DIO2_N` can be used as arbitrary outputs set via the server.
 * `DIO2_N` (LSB) to `DIO4_N` (MSB) can output a 3-bit counter configurable by `counterSamplesPerStep!` (deactivate with 0)
-* `DIO0_N` high forces the board to use the clock of the previous board in a [cluster](cluster.md). It is not needed with FPGA image 12, where the client sets the role. `DIO1_N` is low.
+* `DIO0_N` high forces the board to use the clock of the previous board in a [cluster](cluster.md). It is not needed with FPGA image 12, where the client sets the role. Image 12 averages the pin over 84 ms when it chooses the clock (image load, change of the role) and ignores it while the board runs. `DIO1_N` is low.
 
