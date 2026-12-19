@@ -258,15 +258,6 @@ function offsetDAC!(rp::RedPitaya, channel, value)
 end
 scpiCommand(::typeof(offsetDAC!), channel, value) = string("RP:DAC:CH", Int(channel)-1, ":OFF ", Float64(value))
 scpiReturn(::typeof(offsetDAC!)) = Bool
-function offsetDACSeq!(rp::RedPitaya, channel, value)
-  command = scpiCommand(offsetDACSeq!, channel, value)
-  return query(rp, command, Bool)
-end
-scpiCommand(::typeof(offsetDACSeq!), channel, value) = string("RP:DAC:SEQ:CH", Int(channel)-1, ":OFF ", Float64(value))
-scpiReturn(::typeof(offsetDACSeq!)) = Bool
-function offsetDACSeq!(config::DACConfig, channel, value)
-  config.offsets[channel] = value
-end
 
 """
     frequencyDAC(rp::RedPitaya, channel, component)
@@ -313,16 +304,6 @@ end
 scpiCommand(::typeof(frequencyDAC!), channel, component, value) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":FREQ ", Float64(value))
 scpiReturn(::typeof(frequencyDAC!)) = Bool
 
-function frequencyDACSeq!(rp::RedPitaya, channel, component, value)
-  command = scpiCommand(frequencyDACSeq!, channel, component, value)
-  return query(rp, command, Bool)
-end
-scpiCommand(::typeof(frequencyDACSeq!), channel, component, value) = string("RP:DAC:SEQ:CH", Int(channel)-1, ":COMP", Int(component)-1, ":FREQ ", Float64(value))
-scpiReturn(::typeof(frequencyDACSeq!)) = Bool
-function frequencyDACSeq!(config::DACConfig, channel, component, value)
-  config.frequencies[channel, component] = value
-end
-
 """
     phaseDAC(rp::RedPitaya, channel, component)
 
@@ -367,16 +348,6 @@ function phaseDAC!(rp::RedPitaya, channel, component, value)
 end
 scpiCommand(::typeof(phaseDAC!), channel, component, value) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":PHA ", Float64(value))
 scpiReturn(::typeof(phaseDAC!)) = Bool 
-
-function phaseDACSeq!(rp::RedPitaya, channel, component, value)
-  command = scpiCommand(phaseDACSeq!, channel, component, value)
-  return query(rp, command, Bool)
-end
-scpiCommand(::typeof(phaseDACSeq!), channel, component, value) = string("RP:DAC:SEQ:CH", Int(channel)-1, ":COMP", Int(component)-1, ":PHA ", Float64(value))
-scpiReturn(::typeof(phaseDACSeq!)) = Bool
-function phaseDACSeq!(config::DACConfig, channel, component, value)
-  config.phases[channel, component] = value
-end
 
 """
     signalTypeDAC(rp::RedPitaya, channel, component)

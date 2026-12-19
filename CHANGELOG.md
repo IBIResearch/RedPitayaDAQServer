@@ -40,6 +40,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - New keyword `triggerWait` of `RedPitayaCluster`, new `triggerWait!` and `triggerWait`: all boards of a SATA cluster start together instead of about 30 ns after one another per cable (off by default).
 - New `leadIn!`, `leadIn`: with the lead-in, signals that are already present at the trigger are correct from the first sample of a readout on (off by default).
 - **Breaking:** the counter trigger only uses the digital pins as source. `COUNTER_TRIGGER_ADC`, `CounterTriggerSourceADCChannel`, `COUNTER_TRIGGER_IN1` and `COUNTER_TRIGGER_IN2` are removed; the trigger never fired with an ADC channel.
+- **Breaking:** the functions `offsetDACSeq!`, `frequencyDACSeq!` and `phaseDACSeq!` (not exported) are removed; the server never had their commands.
 - New `updateIntervalDAC!`, `updateIntervalDAC`: update the fast outputs every 1, 2, 4 or 8 clock cycles.
 - New `boardRole`, `boardRole!` with the roles `PRIMARY`, `SECONDARY` and `STANDALONE`; new `instantResetForwarding`, `instantResetForwarding!`.
 - `serverStatus` reports a missing PL clock and a lost PL configuration.
