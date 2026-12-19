@@ -156,7 +156,7 @@ const ERROR_CODES = Dict(
   -15=>"Only the outputs of Gen 2 boards support this load",
   -16=>"A complex amplitude and the H-bridge cannot be used on the same channel",
   -17=>"A complex amplitude needs the waveform SINE",
-  -18=>"The output is not a sine at the phase of phaseDAC!; set the complex amplitude to 0 before switching the mode off",
+  -18=>"amplitudeDAC! and phaseDAC! need complexAmplitudeMode! OFF, complexAmplitudeDAC! needs it with SINE or COSINE",
 )
 
 parseReturn(f::Function, ret) = parseReturn(scpiReturn(f), ret, f)

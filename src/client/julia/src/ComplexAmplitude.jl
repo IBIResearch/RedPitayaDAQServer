@@ -13,22 +13,24 @@ export ComplexAmplitudeMode, OFF, COSINE, complexAmplitudeMode, complexAmplitude
     complexAmplitudeMode!(rp::RedPitaya, channel, component, reference)
 
 Give sine `component` (1 to 3) of `channel` a complex amplitude `c`, set with
-[`complexAmplitudeDAC!`](@ref), in place of the amplitude of [`amplitudeDAC!`](@ref), which fails
-then. `reference` defines the output for the phase `φ` of the component:
+[`complexAmplitudeDAC!`](@ref). It replaces the amplitude and the phase of the component, so
+[`amplitudeDAC!`](@ref) and [`phaseDAC!`](@ref) fail then. `reference` defines the output at the
+frequency `f`, with the time `t` since the start of the waveform:
 
 | `reference` | output |
 |:--- |:--- |
-| `SINE` | `abs(c) * sin(φ + angle(c))` |
-| `COSINE` | `abs(c) * cos(φ + angle(c))` |
-| `OFF` or `false` | back to `amplitudeDAC!` |
+| `SINE` | `abs(c) * sin(2pi * f * t + angle(c))` |
+| `COSINE` | `abs(c) * cos(2pi * f * t + angle(c))` |
+| `OFF` or `false` | back to `amplitudeDAC!` and `phaseDAC!` |
 
-Amplitude and phase change together with one register write. With `COSINE` and [`phaseDAC!`](@ref)
-at 0, `c` is the FFT coefficient of the output: for `N` samples over whole periods the bin is
-`N/2 * c`; with `SINE` it is `-im * N/2 * c`.
+Amplitude and phase change together with one register write. With `COSINE`, `c` is the FFT
+coefficient of the output: for `N` samples over whole periods the bin is `N/2 * c`; with `SINE` it
+is `-im * N/2 * c`.
 
-Switching keeps the output: an amplitude `A` becomes `c = A` with `SINE` and `c = -im * A` with
-`COSINE`. Switching off needs an output that `amplitudeDAC!` can give, a sine with phase `φ`;
-otherwise set `c` to 0 first.
+Only in configuration mode. Switching keeps the signal: an amplitude `A` and a phase `p` become
+`c = A * cis(p)` with `SINE` and `c = -im * A * cis(p)` with `COSINE`, and the reverse for `OFF`. An
+amplitude of 0 has no phase, so the phase is 0 afterwards. [`amplitudeDAC`](@ref) and
+[`phaseDAC`](@ref) return the values the component would have with `OFF`.
 
 The server refuses the mode on a channel whose H-bridge is on (`DIOHBridge!`), and the reverse.
 The waveform of the component must be `SINE` ([`waveformDAC!`](@ref)) for both references.
@@ -58,9 +60,8 @@ complexAmplitudeMode(rpc::RedPitayaCluster, chan::Integer, component::Integer) =
 """
     complexAmplitudeDAC!(rp::RedPitaya, channel, component, c::Number)
 
-Set the complex amplitude of sine `component` in volts, `abs(c)` at most 1 V. Its angle is relative
-to the phase set with [`phaseDAC!`](@ref) and the reference of [`complexAmplitudeMode!`](@ref),
-which has to be on.
+Set the complex amplitude of sine `component` in volts, `abs(c)` at most 1 V. The reference of its
+angle is set with [`complexAmplitudeMode!`](@ref), which has to be on.
 
 # Examples
 ```julia

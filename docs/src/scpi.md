@@ -129,9 +129,9 @@ These commands need FPGA image 12 or later; on older images they return error �
 | RP:DAC:CHannel#:COMPonent#:CHIRP? | | Return the chirp rate | Any | RP:DAC:CH0:COMP0:CHIRP? |
 | RP:DAC:CHannel#:COMPonent#:CHIRP:END | frequency in Hz, 0 for none | Set the frequency at which the chirp stops; the output stays at it until the waveform starts again | Any | RP:DAC:CH0:COMP0:CHIRP:END 20000 |
 | RP:DAC:CHannel#:COMPonent#:CHIRP:END? | | Return the end frequency, 0 for none | Any | RP:DAC:CH0:COMP0:CHIRP:END? |
-| RP:DAC:CHannel#:COMPonent#:CAMPlitude:MODe | SINE, COSINE, OFF | Give a sine component a complex amplitude with this reference; the output is kept. Error −16 if the H-bridge of the channel is on, which is refused with a complex amplitude as well; −17 if the signal type is not SINE, another type is refused as well; −18 if the output cannot be kept when switching off | Any | RP:DAC:CH0:COMP0:CAMP:MOD COSINE |
+| RP:DAC:CHannel#:COMPonent#:CAMPlitude:MODe | SINE, COSINE, OFF | Give a sine component a complex amplitude with this reference; amplitude and phase become the complex amplitude, and the reverse with OFF. AMPlitude and PHAse are refused with error −18 while it is on. Error −16 if the H-bridge of the channel is on, which is refused with a complex amplitude as well; −17 if the signal type is not SINE, another type is refused as well | C | RP:DAC:CH0:COMP0:CAMP:MOD COSINE |
 | RP:DAC:CHannel#:COMPonent#:CAMPlitude:MODe? | | Return the reference, or OFF | Any | RP:DAC:CH0:COMP0:CAMP:MOD? |
-| RP:DAC:CHannel#:COMPonent#:CAMPlitude | real, imaginary part of c in V | Set the complex amplitude: output abs(c) sin(φ + arg c) or abs(c) cos(φ + arg c), abs(c) at most 1 V | Any | RP:DAC:CH0:COMP0:CAMP 0.3,0.4 |
+| RP:DAC:CHannel#:COMPonent#:CAMPlitude | real, imaginary part of c in V | Set the complex amplitude: output abs(c) sin(2πft + arg c) or abs(c) cos(2πft + arg c), abs(c) at most 1 V; error −18 if the mode is OFF | Any | RP:DAC:CH0:COMP0:CAMP 0.3,0.4 |
 | RP:DAC:CHannel#:COMPonent#:CAMPlitude? | | Return the complex amplitude | Any | RP:DAC:CH0:COMP0:CAMP? |
 | RP:WatchDog:TIMEout | seconds | Set the watchdog timeout (default 0.1 s) | C | RP:WD:TIME 0.2 |
 | RP:WatchDog:TIMEout? | | Return the watchdog timeout | Any | RP:WD:TIME? |

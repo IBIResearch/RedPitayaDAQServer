@@ -1231,6 +1231,10 @@ static scpi_result_t RP_DAC_GetComplexAmplitudeMode(scpi_t * context) {
 
 static scpi_result_t RP_DAC_SetComplexAmplitudeMode(scpi_t * context) {
 	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+
 	int32_t numbers[2];
 	SCPI_CommandNumbers(context, numbers, 2, 1);
 	int32_t mode;

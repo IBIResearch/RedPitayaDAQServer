@@ -84,7 +84,7 @@
 #define LOAD_NOT_SUPPORTED -15
 #define COMPLEX_AMPLITUDE_WITH_HBRIDGE -16
 #define COMPLEX_AMPLITUDE_NEEDS_SINE -17
-#define COMPLEX_AMPLITUDE_NOT_REAL -18
+#define WRONG_COMPLEX_AMPLITUDE_MODE -18
 
 // init(): image loaded and PS configured, but the PL clock is missing; the PL
 // defaults are not applied (initDefaults() once the clock is there)

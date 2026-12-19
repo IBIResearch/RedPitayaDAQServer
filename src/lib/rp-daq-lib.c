@@ -590,8 +590,16 @@ static bool isHBridgeOn(int channel) {
 	return (*((uint8_t *)(cfg + 11)) >> (2*channel)) & 0x3;
 }
 
-// Switching keeps the output. From OFF, the amplitude A becomes i = A/2, q = 0. To OFF, it needs
-// q = 0 and i >= 0, which become A = 2i. Between the references only the meaning of c changes.
+// Phase in 0...2 pi of the output as a sine, with the mode on
+static double complexAmplitudePhase(int channel, int component) {
+	uint32_t upper = amplitudeWord(channel, component)[1];
+	double phase = atan2((int16_t)(upper & 0xFFFF), (int16_t)(upper >> 16));
+	return (phase < 0) ? phase + 2*M_PI : phase;
+}
+
+// Switching keeps the signal, but takes several register writes, so the output should be off. With the
+// mode on, i and q hold amplitude and phase, and the phase offset of the DDS is 0, so c alone defines
+// the signal. Between the references only the meaning of c changes.
 int setComplexAmplitudeMode(int mode, int channel, int component) {
 	int current = getComplexAmplitudeMode(channel, component);
 	if (current < 0) {
@@ -611,14 +619,21 @@ int setComplexAmplitudeMode(int mode, int channel, int component) {
 		if (getSignalType(channel, component) != SIGNAL_TYPE_SINE) {
 			return COMPLEX_AMPLITUDE_NEEDS_SINE;
 		}
-		word[1] = (uint32_t)(field >> 1) << 16;
+		double phase = getPhase(channel, component);
+		int16_t i = (int16_t) round((field >> 1) * cos(phase));
+		q = (int16_t) round((field >> 1) * sin(phase));
+		setPhase(0, channel, component);
+		word[1] = (uint32_t)(uint16_t) i << 16 | (uint16_t) q;
 		word[0] |= (1u << 16);
 	} else if (current != COMPLEX_AMPLITUDE_OFF && mode == COMPLEX_AMPLITUDE_OFF) {
-		if (q != 0 || (int16_t) field < 0) {
-			return COMPLEX_AMPLITUDE_NOT_REAL;
+		double amplitude = round(2.0 * hypot((int16_t) field, q));
+		if (amplitude > UINT16_MAX) {
+			return INVALID_VALUE;
 		}
+		double phase = complexAmplitudePhase(channel, component);
 		word[0] &= ~(1u << 16);
-		word[1] = (uint32_t)(field << 1) << 16;
+		setPhase(phase, channel, component);
+		word[1] = (uint32_t) amplitude << 16;
 	}
 	cosineReference[channel][component] = (mode == COMPLEX_AMPLITUDE_COSINE);
 	return 0;
@@ -632,7 +647,7 @@ int setComplexAmplitudeVolt(double re, double im, int channel, int component) {
 		return mode;
 	}
 	if (mode == COMPLEX_AMPLITUDE_OFF) {
-		return INVALID_MODE;
+		return WRONG_COMPLEX_AMPLITUDE_MODE;
 	}
 	if (!(sqrt(re*re + im*im) <= 1.0)) {
 		return INVALID_VALUE;
@@ -655,7 +670,7 @@ int getComplexAmplitudeVolt(double *c, int channel, int component) {
 		return mode;
 	}
 	if (mode == COMPLEX_AMPLITUDE_OFF) {
-		return INVALID_MODE;
+		return WRONG_COMPLEX_AMPLITUDE_MODE;
 	}
 	uint32_t upper = amplitudeWord(channel, component)[1];
 	double scale = DAC_BASESCALE * getDACScale(channel);
@@ -669,6 +684,11 @@ int getComplexAmplitudeVolt(double *c, int channel, int component) {
 double getAmplitudeVolt(int channel, int component) {
 	if ((channel == 0 || channel == 1) && component == 3) {
 		return awgAmplitude[channel];
+	}
+	if (getComplexAmplitudeMode(channel, component) > COMPLEX_AMPLITUDE_OFF) {
+		double c[2];
+		getComplexAmplitudeVolt(c, channel, component);
+		return hypot(c[0], c[1]);
 	}
 	return getAmplitude(channel, component) / DAC_BASESCALE / getDACScale(channel) / 2.0;
 }
@@ -704,7 +724,7 @@ int setAmplitude(uint16_t amplitude, int channel, int component) {
 	}
 
 	if(component < 3 && getComplexAmplitudeMode(channel, component) != COMPLEX_AMPLITUDE_OFF) {
-		return INVALID_MODE;
+		return WRONG_COMPLEX_AMPLITUDE_MODE;
 	}
 
 	uint64_t register_value = *(dac_cfg + COMPONENT_START_OFFSET + AMPLITUDE_OFFSET + COMPONENT_OFFSET*component + CHANNEL_OFFSET*channel);
@@ -813,6 +833,10 @@ double getPhase(int channel, int component)
 		return INVALID_COMPONENT;
 	}
 
+	if (component < 3 && getComplexAmplitudeMode(channel, component) != COMPLEX_AMPLITUDE_OFF) {
+		return complexAmplitudePhase(channel, component);
+	}
+
 	// Get register value
 	uint64_t register_value = *(dac_cfg + COMPONENT_START_OFFSET + PHASE_OFFSET + COMPONENT_OFFSET*component + CHANNEL_OFFSET*channel) & MASK_LOWER_48;
 	double phase_factor = -1;
@@ -839,6 +863,11 @@ int setPhase(double phase, int channel, int component)
 
 	if(component < 0 || component > 3) {
 		return INVALID_COMPONENT;
+	}
+
+	// With a complex amplitude the phase is part of it
+	if (component < 3 && getComplexAmplitudeMode(channel, component) != COMPLEX_AMPLITUDE_OFF) {
+		return WRONG_COMPLEX_AMPLITUDE_MODE;
 	}
 
 	if(getDACMode() == DAC_MODE_STANDARD) {
