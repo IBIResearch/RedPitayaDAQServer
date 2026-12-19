@@ -568,6 +568,13 @@ int getIQMode(int channel, int component) {
 	return (amplitudeWord(channel, component)[0] >> 16) & 1;
 }
 
+// The H-bridge signals of channel 0 are on DIO7_P and DIO7_N (bits 0 and 1), those of channel 1
+// on DIO6_P and DIO6_N (bits 2 and 3). Their pulse width is the amplitude field of component 0,
+// which holds the signed i in I/Q mode.
+static bool isHBridgeOn(int channel) {
+	return (*((uint8_t *)(cfg + 11)) >> (2*channel)) & 0x3;
+}
+
 // Switching keeps the output: ON turns the amplitude A into i = A/2, q = 0; OFF
 // needs q = 0 and i >= 0 and turns them into A = 2i.
 int setIQMode(int mode, int channel, int component) {
@@ -580,6 +587,9 @@ int setIQMode(int mode, int channel, int component) {
 	}
 	if (mode == current) {
 		return 0;
+	}
+	if (mode == ON && isHBridgeOn(channel)) {
+		return IQ_WITH_HBRIDGE;
 	}
 	volatile uint32_t *word = amplitudeWord(channel, component);
 	uint16_t field = word[1] >> 16;
@@ -1986,6 +1996,11 @@ int setDIOHBridge(const char* pin, int value) {
 	if(value == DIO_OUT) {
 		*((uint8_t *)(cfg + 11)) &= ~(0x1 << (pinInternal));
 	} else if(value == DIO_IN) {
+		for (int component = 0; pinInternal < 4 && component < 3; component++) {
+			if (getIQMode(pinInternal / 2, component) == ON) {
+				return IQ_WITH_HBRIDGE;
+			}
+		}
 		*((uint8_t *)(cfg + 11)) |= (0x1 << (pinInternal));
 	} else {
 		return INVALID_VALUE;

@@ -74,6 +74,7 @@ Switch sine `component` (1 to 3) of `channel` to I/Q mode (`true`): it then outp
 `i·sin(φ) + q·cos(φ)` of its DDS phase `φ`, set with [`iqDAC!`](@ref); amplitude and phase change
 together with one register write. Switching keeps the output (amplitude `A` becomes `i = A`,
 `q = 0`); switching back needs `q = 0` and `i ≥ 0`. In I/Q mode [`amplitudeDAC!`](@ref) fails.
+The server refuses I/Q mode on a channel whose H-bridge is on (`DIOHBridge!`), and the reverse.
 """
 iqModeDAC!(rp::RedPitaya, channel::Integer, component::Integer, val::Bool) =
   query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":IQMode ", val ? "ON" : "OFF"), Bool)

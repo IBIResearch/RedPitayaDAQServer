@@ -76,6 +76,7 @@
 #define CALIB_NOT_STORED -13
 #define NO_FACTORY_CALIB -14
 #define LOAD_NOT_SUPPORTED -15
+#define IQ_WITH_HBRIDGE -16
 
 // init(): image loaded and PS configured, but the PL clock is missing; the PL
 // defaults are not applied (initDefaults() once the clock is there)

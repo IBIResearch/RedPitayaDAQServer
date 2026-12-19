@@ -126,7 +126,7 @@ These commands need FPGA image 12 or later; on older images they return error �
 | RP:DAC:CHannel#:COMPonent#:CHIRP? | | Return the chirp rate | Any | RP:DAC:CH0:COMP0:CHIRP? |
 | RP:DAC:CHannel#:COMPonent#:CHIRP:END | frequency in Hz, 0 for none | Set the frequency at which the chirp stops; the output stays at it until the waveform starts again | Any | RP:DAC:CH0:COMP0:CHIRP:END 20000 |
 | RP:DAC:CHannel#:COMPonent#:CHIRP:END? | | Return the end frequency, 0 for none | Any | RP:DAC:CH0:COMP0:CHIRP:END? |
-| RP:DAC:CHannel#:COMPonent#:IQMode | ON, OFF | Switch a sine component to I/Q weights; the output is kept | Any | RP:DAC:CH0:COMP0:IQM ON |
+| RP:DAC:CHannel#:COMPonent#:IQMode | ON, OFF | Switch a sine component to I/Q weights; the output is kept. Error −16 if the H-bridge of the channel is on; switching it on is refused in I/Q mode as well | Any | RP:DAC:CH0:COMP0:IQM ON |
 | RP:DAC:CHannel#:COMPonent#:IQ | i, q in V | Set the I/Q weights: output i sin φ + q cos φ, amplitude at most 1 V | Any | RP:DAC:CH0:COMP0:IQ 0.3,0.4 |
 | RP:DAC:CHannel#:COMPonent#:IQ? | | Return the I/Q weights | Any | RP:DAC:CH0:COMP0:IQ? |
 | RP:WatchDog:TIMEout | seconds | Set the watchdog timeout (default 0.1 s) | C | RP:WD:TIME 0.2 |
