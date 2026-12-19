@@ -665,154 +665,6 @@ proc create_hier_cell_waveform_awg { parentCell nameHier } {
   current_bd_instance $oldCurInst
 }
 
-# Hierarchical cell: sign_extend_B
-proc create_hier_cell_sign_extend_B { parentCell nameHier } {
-
-  variable script_folder
-
-  if { $parentCell eq "" || $nameHier eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2092 -severity "ERROR" "create_hier_cell_sign_extend_B() - Empty argument(s)!"}
-     return
-  }
-
-  # Get object for parentCell
-  set parentObj [get_bd_cells $parentCell]
-  if { $parentObj == "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2090 -severity "ERROR" "Unable to find parent cell <$parentCell>!"}
-     return
-  }
-
-  # Make sure parentObj is hier blk
-  set parentType [get_property TYPE $parentObj]
-  if { $parentType ne "hier" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2091 -severity "ERROR" "Parent <$parentObj> has TYPE = <$parentType>. Expected to be <hier>."}
-     return
-  }
-
-  # Save current instance; Restore later
-  set oldCurInst [current_bd_instance .]
-
-  # Set parent object as current
-  current_bd_instance $parentObj
-
-  # Create cell and set as current instance
-  set hier_obj [create_bd_cell -type hier $nameHier]
-  current_bd_instance $hier_obj
-
-  # Create interface pins
-
-  # Create pins
-  create_bd_pin -dir I -from 13 -to 0 In0
-  create_bd_pin -dir O -from 15 -to 0 dout
-
-  # Create instance: xlconcat_2, and set properties
-  set xlconcat_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 xlconcat_2 ]
-  set_property -dict [list \
-    CONFIG.IN0_WIDTH {14} \
-    CONFIG.IN1_WIDTH {1} \
-    CONFIG.IN2_WIDTH {1} \
-    CONFIG.NUM_PORTS {3} \
-  ] $xlconcat_2
-
-
-  # Create instance: xlslice_2, and set properties
-  set xlslice_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_2 ]
-  set_property -dict [list \
-    CONFIG.DIN_FROM {13} \
-    CONFIG.DIN_TO {13} \
-    CONFIG.DIN_WIDTH {14} \
-    CONFIG.DOUT_WIDTH {1} \
-  ] $xlslice_2
-
-
-  # Create port connections
-  connect_bd_net -net red_pitaya_dfilt1_A_adc_dat_o  [get_bd_pins In0] \
-  [get_bd_pins xlconcat_2/In0] \
-  [get_bd_pins xlslice_2/Din]
-  connect_bd_net -net xlconcat_2_dout  [get_bd_pins xlconcat_2/dout] \
-  [get_bd_pins dout]
-  connect_bd_net -net xlslice_2_Dout  [get_bd_pins xlslice_2/Dout] \
-  [get_bd_pins xlconcat_2/In1] \
-  [get_bd_pins xlconcat_2/In2]
-
-  # Restore current instance
-  current_bd_instance $oldCurInst
-}
-
-# Hierarchical cell: sign_extend_A
-proc create_hier_cell_sign_extend_A { parentCell nameHier } {
-
-  variable script_folder
-
-  if { $parentCell eq "" || $nameHier eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2092 -severity "ERROR" "create_hier_cell_sign_extend_A() - Empty argument(s)!"}
-     return
-  }
-
-  # Get object for parentCell
-  set parentObj [get_bd_cells $parentCell]
-  if { $parentObj == "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2090 -severity "ERROR" "Unable to find parent cell <$parentCell>!"}
-     return
-  }
-
-  # Make sure parentObj is hier blk
-  set parentType [get_property TYPE $parentObj]
-  if { $parentType ne "hier" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2091 -severity "ERROR" "Parent <$parentObj> has TYPE = <$parentType>. Expected to be <hier>."}
-     return
-  }
-
-  # Save current instance; Restore later
-  set oldCurInst [current_bd_instance .]
-
-  # Set parent object as current
-  current_bd_instance $parentObj
-
-  # Create cell and set as current instance
-  set hier_obj [create_bd_cell -type hier $nameHier]
-  current_bd_instance $hier_obj
-
-  # Create interface pins
-
-  # Create pins
-  create_bd_pin -dir I -from 13 -to 0 In0
-  create_bd_pin -dir O -from 15 -to 0 dout
-
-  # Create instance: xlconcat_2, and set properties
-  set xlconcat_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 xlconcat_2 ]
-  set_property -dict [list \
-    CONFIG.IN0_WIDTH {14} \
-    CONFIG.IN1_WIDTH {1} \
-    CONFIG.IN2_WIDTH {1} \
-    CONFIG.NUM_PORTS {3} \
-  ] $xlconcat_2
-
-
-  # Create instance: xlslice_2, and set properties
-  set xlslice_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_2 ]
-  set_property -dict [list \
-    CONFIG.DIN_FROM {13} \
-    CONFIG.DIN_TO {13} \
-    CONFIG.DIN_WIDTH {14} \
-    CONFIG.DOUT_WIDTH {1} \
-  ] $xlslice_2
-
-
-  # Create port connections
-  connect_bd_net -net red_pitaya_dfilt1_A_adc_dat_o  [get_bd_pins In0] \
-  [get_bd_pins xlconcat_2/In0] \
-  [get_bd_pins xlslice_2/Din]
-  connect_bd_net -net xlconcat_2_dout  [get_bd_pins xlconcat_2/dout] \
-  [get_bd_pins dout]
-  connect_bd_net -net xlslice_2_Dout  [get_bd_pins xlslice_2/Dout] \
-  [get_bd_pins xlconcat_2/In1] \
-  [get_bd_pins xlconcat_2/In2]
-
-  # Restore current instance
-  current_bd_instance $oldCurInst
-}
-
 # Hierarchical cell: signal_compose1
 proc create_hier_cell_signal_compose1 { parentCell nameHier } {
 
@@ -1500,7 +1352,7 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
     CONFIG.Filter_Type {Decimation} \
     CONFIG.Fixed_Or_Initial_Rate {8} \
     CONFIG.HAS_ARESETN {true} \
-    CONFIG.Input_Data_Width {14} \
+    CONFIG.Input_Data_Width {16} \
     CONFIG.Input_Sample_Frequency {125} \
     CONFIG.Maximum_Rate {8192} \
     CONFIG.Minimum_Rate {4} \
@@ -1519,7 +1371,7 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
     CONFIG.Filter_Type {Decimation} \
     CONFIG.Fixed_Or_Initial_Rate {8} \
     CONFIG.HAS_ARESETN {true} \
-    CONFIG.Input_Data_Width {14} \
+    CONFIG.Input_Data_Width {16} \
     CONFIG.Input_Sample_Frequency {125} \
     CONFIG.Maximum_Rate {8192} \
     CONFIG.Minimum_Rate {4} \
@@ -1584,12 +1436,6 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
      return 1
    }
   
-  # Create instance: sign_extend_A
-  create_hier_cell_sign_extend_A $hier_obj sign_extend_A
-
-  # Create instance: sign_extend_B
-  create_hier_cell_sign_extend_B $hier_obj sign_extend_B
-
   # Create instance: util_vector_logic_0, and set properties
   set util_vector_logic_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 util_vector_logic_0 ]
   set_property -dict [list \
@@ -1617,17 +1463,17 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
   # Create instance: xlslice_A, and set properties
   set xlslice_A [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_A ]
   set_property -dict [list \
-    CONFIG.DIN_FROM {13} \
-    CONFIG.DOUT_WIDTH {14} \
+    CONFIG.DIN_FROM {15} \
+    CONFIG.DOUT_WIDTH {16} \
   ] $xlslice_A
 
 
   # Create instance: xlslice_B, and set properties
   set xlslice_B [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_B ]
   set_property -dict [list \
-    CONFIG.DIN_FROM {29} \
+    CONFIG.DIN_FROM {31} \
     CONFIG.DIN_TO {16} \
-    CONFIG.DOUT_WIDTH {14} \
+    CONFIG.DOUT_WIDTH {16} \
   ] $xlslice_B
 
 
@@ -1655,8 +1501,8 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
   connect_bd_intf_net -intf_net axis_variable_decimation_B_M_AXIS [get_bd_intf_pins axis_variable_decimation_B/M_AXIS] [get_bd_intf_pins cic_compiler_B/S_AXIS_CONFIG]
 
   # Create port connections
-  connect_bd_net -net In0_1  [get_bd_pins xlslice_A/Dout] \
-  [get_bd_pins sign_extend_A/In0]
+  connect_bd_net -net xlslice_A_Dout  [get_bd_pins xlslice_A/Dout] \
+  [get_bd_pins cic_compiler_A/s_axis_data_tdata]
   connect_bd_net -net aresetn3_1  [get_bd_pins keep_alive_aresetn] \
   [get_bd_pins util_vector_logic_1/Op2]
   connect_bd_net -net axis_ram_writer_1_sts_total_data  [get_bd_pins axis_ram_writer_1/sts_total_data] \
@@ -1711,10 +1557,6 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
   [get_bd_pins cic_compiler_B/aresetn] \
   [get_bd_pins fir_compiler_1/aresetn] \
   [get_bd_pins util_vector_logic_1/Op1]
-  connect_bd_net -net sign_extend_A_dout  [get_bd_pins sign_extend_A/dout] \
-  [get_bd_pins cic_compiler_A/s_axis_data_tdata]
-  connect_bd_net -net sign_extend_B_dout  [get_bd_pins sign_extend_B/dout] \
-  [get_bd_pins cic_compiler_B/s_axis_data_tdata]
   connect_bd_net -net util_vector_logic_0_Res  [get_bd_pins util_vector_logic_0/Res] \
   [get_bd_pins bypass_multiplexer_1/insignal1] \
   [get_bd_pins fir_compiler_1/s_axis_data_tvalid]
@@ -1732,7 +1574,7 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
   connect_bd_net -net xlconstant_2_dout  [get_bd_pins xlconstant_2/dout] \
   [get_bd_pins axis_ram_writer_1/cfg_data]
   connect_bd_net -net xlslice_B_Dout  [get_bd_pins xlslice_B/Dout] \
-  [get_bd_pins sign_extend_B/In0]
+  [get_bd_pins cic_compiler_B/s_axis_data_tdata]
   connect_bd_net -net xlslice_out_A_Dout  [get_bd_pins xlslice_out_A/Dout] \
   [get_bd_pins adc_out_A]
   connect_bd_net -net xlslice_out_B_Dout  [get_bd_pins xlslice_out_B/Dout] \

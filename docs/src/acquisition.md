@@ -10,7 +10,7 @@ As the writepointer is reset and incremented based on a shared clock and trigger
 
 ## Input Filter, Saturation and Alignment (FPGA image 12)
 
-Each receive channel has a correction filter for the analog input stage of the Red Pitaya between the ADC and the CIC filter, with the coefficient format of the official Red Pitaya calibration. It is bypassed after a connection; both paths have the same delay, so enabling it changes only the frequency response. Coefficient sets with a gain above 1 clip signals near full scale.
+Each receive channel has a correction filter for the analog input stage of the Red Pitaya between the ADC and the CIC filter, with the coefficient format of the official Red Pitaya calibration. It is bypassed after a connection; both paths have the same delay, so enabling it changes only the frequency response. Its output has 16 bits, two more than the ADC, so it adds little rounding noise. Coefficient sets with a gain above 1 clip signals near full scale.
 
 The receive chain limits values to the 16-bit range instead of wrapping around. Latched flags per channel report an ADC at its limit, an input filter at its limit and a limited output since the start of the sequence; `readSamples` warns about them.
 
