@@ -210,6 +210,17 @@ function connectTimeout(host, port::Integer, timeout::Number)
   return s
 end
 
+# A server from version 0.12 on answers the first command of a connection with BUSY and closes it, if
+# the last session does not end within 3 s. This must be the first query of a connection, with the full
+# timeout: the server may also load the FPGA image before it answers.
+function checkNotBusy(rp::RedPitaya)
+  if startswith(query(rp, "RP:MODe?"), "BUSY")
+    disconnect(rp)
+    error("RP $(rp.host) refused the connection: its last session is still ending, usually because its outputs are ramping down. Connect again when the ramp-down has finished.")
+  end
+  return nothing
+end
+
 function connect(rp::RedPitaya)
   lock(rp.lock) do
     if rp.outOfSync
@@ -222,6 +233,7 @@ function connect(rp::RedPitaya)
       rp.socket = connectTimeout(rp.host, rp.port, getTimeout())
       rp.dataSocket = connectTimeout(rp.host, rp.dataPort, getTimeout())
       rp.isConnected = true
+      checkNotBusy(rp)
       updateCalib!(rp)
       temp = findall([calibDACScale(rp, 1) < _scaleWarning, calibDACScale(rp, 2) < _scaleWarning])
       if length(temp) > 0

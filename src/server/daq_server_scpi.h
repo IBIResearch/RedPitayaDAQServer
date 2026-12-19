@@ -78,7 +78,6 @@ extern int setSocketNonBlocking(int);
 extern void* communicationThread(void*);
 extern void* controlThread(void*);
 extern void joinControlThread();
-extern void joinThreads();
 extern bool waitSequenceStopped(int timeoutMs);
 
 typedef enum {CONFIGURATION, ACQUISITION, TRANSMISSION} serverMode_t;

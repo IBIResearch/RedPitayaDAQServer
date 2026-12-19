@@ -115,6 +115,10 @@ volatile bool commThreadRunning = false;
 static bool controlThreadStarted = false;
 static bool commThreadStarted = false;
 
+// A new client waits this long for the end of the last session. Shorter than the reply timeout of the
+// client (5 s by default), so it gets the refusal.
+#define SESSION_END_TIMEOUT_MS 3000
+
 bool slowDACInterpolation = false;
 float *slowADCBuffer = NULL;
 
@@ -218,10 +222,16 @@ static void setKeepAlive(int fd) {
 	setsockopt(fd, IPPROTO_TCP, TCP_USER_TIMEOUT, &userTimeoutMs, sizeof(userTimeoutMs));
 }
 
-void joinThreads() {
+// Ends the session. Returns false if it is still ending after timeoutMs, usually because the outputs
+// ramp down; the next call goes on waiting.
+static bool joinThreads(int timeoutMs) {
 	if (commThreadStarted) {
 		commThreadRunning = false;
-		pthread_join(pComm, NULL);
+		for (int waited = 0; pthread_tryjoin_np(pComm, NULL) == EBUSY; waited++) {
+			if (waited >= timeoutMs)
+				return false;
+			usleep(1000);
+		}
 		commThreadStarted = false;
 	}
 	if (controlThreadStarted) {
@@ -229,6 +239,18 @@ void joinThreads() {
 		pthread_join(pControl, NULL);
 		controlThreadStarted = false;
 	}
+	return true;
+}
+
+// Answers the first command of a client with BUSY and a reason, then closes its connections.
+static void refuseBusy(int commandFd, int dataFd) {
+	static const char reply[] = "BUSY the last session is still ending\n";
+	char buffer[256];
+	// Closing a socket with unread data resets the connection, which can discard the reply
+	while (recv(commandFd, buffer, sizeof(buffer), MSG_DONTWAIT) > 0);
+	send(commandFd, reply, sizeof(reply) - 1, 0);
+	close(dataFd);
+	close(commandFd);
 }
 
 void createThreads() {
@@ -420,7 +442,11 @@ int main(int argc, char** argv) {
 			// Only a complete connection pair ends the running session. Its threads end before
 			// anything of the new one is set up, also when they are still cleaning up after their
 			// client closed the connection.
-			joinThreads();
+			if (!joinThreads(SESSION_END_TIMEOUT_MS)) {
+				LOG_INFO("Connection refused: the last session is still ending\r\n");
+				refuseBusy(clifdTmp, datafdTmp);
+				continue;
+			}
 
 			if (!initialized) {
 				initialized = initialize();

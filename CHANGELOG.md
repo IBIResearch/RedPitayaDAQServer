@@ -41,6 +41,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - New `leadIn!`, `leadIn`: with the lead-in, signals that are already present at the trigger are correct from the first sample of a readout on (off by default).
 - **Breaking:** the counter trigger only uses the digital pins as source. `COUNTER_TRIGGER_ADC`, `CounterTriggerSourceADCChannel`, `COUNTER_TRIGGER_IN1` and `COUNTER_TRIGGER_IN2` are removed; the trigger never fired with an ADC channel.
 - **Breaking:** the functions `offsetDACSeq!`, `frequencyDACSeq!` and `phaseDACSeq!` (not exported) are removed; the server never had their commands.
+- A connection that the server refuses because the last session is still ramping down throws an error that says so, instead of a timeout.
 - New `updateIntervalDAC!`, `updateIntervalDAC`: update the fast outputs every 1, 2, 4 or 8 clock cycles.
 - New `boardRole`, `boardRole!` with the roles `PRIMARY`, `SECONDARY` and `STANDALONE`; new `instantResetForwarding`, `instantResetForwarding!`.
 - `serverStatus` reports a missing PL clock and a lost PL configuration.
@@ -55,6 +56,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 ### Server
 - **Changed behavior:** the server loads the FPGA image when it starts, also at boot, and no longer at the first connection. With FPGA images before 12, a secondary board that starts without SATA clock hangs then.
 - A damaged bitfile is detected and no longer hangs the board.
+- A new connection waits up to 3 s for the end of the last session, including its ramp-down. After that the server answers the first command with `BUSY` and closes the connection; before, the client ran into its timeout.
 - I/Q mode is refused on a channel whose H-bridge is on, and the H-bridge on a channel with a component in I/Q mode (error −16).
 - **Changed behavior:** without an own calibration the server uses the factory calibration of the board instead of ideal values (typically 12 % for the ADC, 9 % for the DAC output). An existing calibration is kept.
 - **Changed behavior:** the calibration is stored as a new record (version 4) with LV and HV values, 64-bit numbers and a checksum, in the place of the old one. Calibrations of older servers (version 3) and the factory records of all 125-14 boards are converted. A server before 0.12 cannot read the new record and uses ideal values. See "Calibration Records" in the documentation.

@@ -248,8 +248,6 @@ i.e. the stored scale divided by the gain of the input filter if the filter is o
 See also [`calibADCScale`](@ref), [`calibADCOffset`](@ref).
 """
 function updateCalib!(rp::RedPitaya)
-  # First query of a connection: the server may load the FPGA image before it answers, which
-  # takes longer than the short timeout of imgversion.
   scales = [calibADCScale(rp, channel) for channel in 1:2]
   hasFilter = imgversion(rp) >= 12
   for channel in 1:2
