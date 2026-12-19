@@ -429,6 +429,7 @@ int main(int argc, char** argv) {
 			// must not block the communication thread
 			struct timeval rcvTimeout = { .tv_sec = 5, .tv_usec = 0 };
 			setsockopt(newdatasockfd, SOL_SOCKET, SO_RCVTIMEO, &rcvTimeout, sizeof(rcvTimeout));
+			resetOutputLoad();
 			createThreads();
 			printf("Created threads\n");
 		}

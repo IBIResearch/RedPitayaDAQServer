@@ -38,6 +38,9 @@
 #define	DAC_MODE_STANDARD   0
 #define DAC_BASESCALE 32767.0
 
+// Load at a fast DAC output
+#define LOAD_HIGH_Z 0
+#define LOAD_50_OHM 1
 
 #define SIGNAL_TYPE_SINE 0
 #define SIGNAL_TYPE_SQUARE 1
@@ -73,6 +76,7 @@
 #define NO_CLOCK -12
 #define CALIB_NOT_STORED -13
 #define NO_FACTORY_CALIB -14
+#define LOAD_NOT_SUPPORTED -15
 
 // init(): image loaded and PS configured, but the PL clock is missing; the PL
 // defaults are not applied (initDefaults() once the clock is there)
@@ -176,6 +180,10 @@ extern int setCalibDACScale(float, int);
 extern double getCalibDACOffset(int);
 extern int setCalibDACOffset(float, int);
 extern double getCalibDACScale(int, bool);
+extern double getDACScale(int);
+extern int getOutputLoad(int);
+extern int setOutputLoad(int, int);
+extern void resetOutputLoad();
 extern int setCalibDACLowerLimit(float, int);
 extern int setCalibDACUpperLimit(float, int);
 extern int setArbitraryWaveform(float*, int);

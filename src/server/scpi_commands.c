@@ -253,7 +253,7 @@ static scpi_result_t RP_DAC_GetAmplitude(scpi_t * context) {
 	int channel = numbers[0];
 	int component = numbers[1];
 
-	SCPI_ResultDouble(context, getAmplitude(channel, component) / DAC_BASESCALE / getCalibDACScale(channel,false) / 2.0);
+	SCPI_ResultDouble(context, getAmplitude(channel, component) / DAC_BASESCALE / getDACScale(channel) / 2.0);
 
 	return SCPI_RES_OK;
 }
@@ -284,10 +284,43 @@ static scpi_result_t RP_DAC_GetOffset(scpi_t * context) {
 	SCPI_CommandNumbers(context, numbers, 1, 1);
 	int channel = numbers[0];
 
-	double offset = getOffset(channel)/DAC_BASESCALE/getCalibDACScale(channel,false);
+	double offset = getOffset(channel)/DAC_BASESCALE/getDACScale(channel);
 	SCPI_ResultDouble(context, offset);
 
 	return SCPI_RES_OK;
+}
+
+static const scpi_choice_def_t output_loads[] = {
+	{"HIGHZ", LOAD_HIGH_Z},
+	{"OHM50", LOAD_50_OHM},
+	SCPI_CHOICE_LIST_END
+};
+
+static scpi_result_t RP_DAC_GetLoad(scpi_t * context) {
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	int result = getOutputLoad(numbers[0]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	const char * name;
+	SCPI_ChoiceToName(output_loads, result, &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_DAC_SetLoad(scpi_t * context) {
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	int32_t load;
+	if (!SCPI_ParamChoice(context, output_loads, &load, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setOutputLoad(numbers[0], load);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
 static scpi_result_t RP_DAC_SetOffset(scpi_t * context) {
@@ -2108,6 +2141,8 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:AMPlitude", .callback = RP_DAC_SetAmplitude,},
 	{.pattern = "RP:DAC:CHannel#:OFFset?", .callback = RP_DAC_GetOffset,},
 	{.pattern = "RP:DAC:CHannel#:OFFset", .callback = RP_DAC_SetOffset,},
+	{.pattern = "RP:DAC:CHannel#:LOAD?", .callback = RP_DAC_GetLoad,},
+	{.pattern = "RP:DAC:CHannel#:LOAD", .callback = RP_DAC_SetLoad,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:FREQuency?", .callback = RP_DAC_GetFrequency,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:FREQuency", .callback = RP_DAC_SetFrequency,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:PHAse?", .callback = RP_DAC_GetPhase,},

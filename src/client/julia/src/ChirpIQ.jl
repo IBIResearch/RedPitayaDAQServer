@@ -4,6 +4,9 @@ export chirpDAC, chirpDAC!, checkChirp, iqModeDAC, iqModeDAC!, iqDAC, iqDAC!
 
 boardChannel(rpc::RedPitayaCluster, chan::Integer) = (rpc[div(chan - 1, 2) + 1], mod1(chan, 2))
 
+outputLoad!(rpc::RedPitayaCluster, chan::Integer, load::Symbol) = outputLoad!(boardChannel(rpc, chan)..., load)
+outputLoad(rpc::RedPitayaCluster, chan::Integer) = outputLoad(boardChannel(rpc, chan)...)
+
 """
     chirpDAC!(rp::RedPitaya, channel, component, rate)
 

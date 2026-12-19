@@ -23,6 +23,8 @@ After each SCPI command the server replies with `true` or `false` on the command
 | RP:DAC:CHannel#:COMPonent#:SIGnaltype? | channel (0, 1), component (0, 1, 2, 3) | Return signal type of first component of given channel | Any | RP:DAC:CH1:SIG? |
 | RP:DAC:CHannel#:OFFset | channel (0, 1), offset [-1, ..., 1] | Set offset for given channel | Any | RP:DAC:CH1:OFF 0.1 |
 | RP:DAC:CHannel#:OFFset? | channel (0, 1) | Return offset of given channel | Any | RP:DAC:CH0:OFF?  |
+| RP:DAC:CHannel#:LOAD | channel (0, 1), load (HIGHZ, OHM50) | Set the load at the output of the channel. With OHM50 (Gen 2 boards only, else error −15) all voltages of the channel are at a 50 Ω load, i.e. doubled at the DAC; calibration and limits stay in volts into high impedance. A change sets the outputs to zero. HIGHZ after a connection | C | RP:DAC:CH0:LOAD OHM50 |
+| RP:DAC:CHannel#:LOAD? | channel (0, 1) | Return the load set for the channel | Any | RP:DAC:CH0:LOAD? |
 | RP:DAC:CHannel#:COMPonent#:AMPlitude | channel (0, 1), component (0, 1, 2, 3),  amplitude[0, ..., 1] | Set amplitude of given channel and component | Any | |
 | RP:DAC:CHannel#:COMPonent#:AMPlitude? | channel (0, 1), component (0, 1, 2, 3) | Return amplitude of given channel and component | Any | |
 | RP:DAC:CHannel#:COMPonent#:FREQuency | channel (0, 1), component (0, 1, 2, 3), frequency | Set frequency of given channel and component | Any | |

@@ -54,6 +54,8 @@ static const uint32_t ANALOG_IN_MAX_VAL_INTEGER  = 0xFFF;
 static calib_daq_t calib;
 static calib_source_t calibSource;
 static bool calibDamaged;
+static double dacFullScale = 0; // V into high impedance, 0 if the board model is not known
+static int outputLoad[2] = {LOAD_HIGH_Z, LOAD_HIGH_Z};
 static void loadInputFilter(int channel);
 
 double getCalibDACOffset(int channel) {
@@ -70,6 +72,35 @@ double getCalibDACScale(int channel, bool isPDM) {
 		return calib.dac[channel].scale;
 	else
 		return 0.0;
+}
+
+// DAC full scale fraction per volt at the load. A 50 Ohm load halves the voltage of the
+// output. Calibration and limits stay in volts into high impedance.
+double getDACScale(int channel) {
+	double factor = (channel == 0 || channel == 1) && outputLoad[channel] == LOAD_50_OHM ? 2.0 : 1.0;
+	return factor * getCalibDACScale(channel, false);
+}
+
+int getOutputLoad(int channel) {
+	return channel == 0 || channel == 1 ? outputLoad[channel] : INVALID_CHANNEL;
+}
+
+int setOutputLoad(int channel, int load) {
+	if (channel < 0 || channel > 1)
+		return INVALID_CHANNEL;
+	if (load == LOAD_50_OHM && dacFullScale != 2.0)
+		return LOAD_NOT_SUPPORTED; // only the outputs of Gen 2 boards are specified for both loads
+	if (load == outputLoad[channel])
+		return 0;
+	// The registers hold values for the old load
+	calib_apply();
+	outputLoad[channel] = load;
+	return 0;
+}
+
+// For a new client. Does not touch the registers, so an output that is still on continues.
+void resetOutputLoad() {
+	outputLoad[0] = outputLoad[1] = LOAD_HIGH_Z;
 }
 
 // Init stuff
@@ -527,7 +558,7 @@ int setIQVolt(double i, double q, int channel, int component) {
 	if (!(sqrt(i*i + q*q) <= 1.0)) {
 		return INVALID_VALUE;
 	}
-	double scale = DAC_BASESCALE * getCalibDACScale(channel, false);
+	double scale = DAC_BASESCALE * getDACScale(channel);
 	double iField = round(i * scale), qField = round(q * scale);
 	if (iField < -32768 || iField > 32767 || qField < -32768 || qField > 32767) {
 		return INVALID_VALUE;
@@ -542,7 +573,7 @@ int getIQVolt(double *iq, int channel, int component) {
 		return mode;
 	}
 	uint32_t upper = amplitudeWord(channel, component)[1];
-	double scale = DAC_BASESCALE * getCalibDACScale(channel, false);
+	double scale = DAC_BASESCALE * getDACScale(channel);
 	iq[0] = (int16_t)(upper >> 16) / scale;
 	iq[1] = (int16_t)(upper & 0xFFFF) / scale;
 	return 0;
@@ -550,7 +581,7 @@ int getIQVolt(double *iq, int channel, int component) {
 
 int setAmplitudeVolt(double amplitude, int channel, int component) {
 
-	double scaledAmplitude = amplitude*DAC_BASESCALE*getCalibDACScale(channel, false)*2.0; // The factor of two is corrected in the FPGA, but allows more discrete amplitude values
+	double scaledAmplitude = amplitude*DAC_BASESCALE*getDACScale(channel)*2.0; // The factor of two is corrected in the FPGA, but allows more discrete amplitude values
 	if (scaledAmplitude < 0 || scaledAmplitude > 2.0*DAC_BASESCALE){
 		return INVALID_VALUE;
 	}
@@ -592,7 +623,7 @@ int16_t getOffset(int channel) {
 
 int setOffsetVolt(double offset, int channel) {
 
-	double scaledOffset = offset*DAC_BASESCALE*getCalibDACScale(channel, false);
+	double scaledOffset = offset*DAC_BASESCALE*getDACScale(channel);
 	if (scaledOffset < -DAC_BASESCALE || scaledOffset > DAC_BASESCALE){
 		return INVALID_VALUE;
 	}
@@ -869,7 +900,7 @@ int setCalibDACUpperLimit(float value, int channel) {
 
 int setArbitraryWaveform(float* values, int channel) {
 	uint32_t *awg_cfg = NULL;
-	float calib_scale = getCalibDACScale(channel, false);
+	float calib_scale = getDACScale(channel);
 	if (channel == 0) {
 		awg_cfg = awg_0_cfg;
 	}
@@ -1166,7 +1197,7 @@ int setPDMValueVolt(float voltage, int channel, int index) {
 		if (voltage < 0) voltage = 0;
 		val = (voltage / 1.8) * 2048.;
 	} else {
-		float scaledVoltage = voltage*DAC_BASESCALE*getCalibDACScale(channel, false)/4.0; // the division by 4 is corrected in the FPGA but is necessary to fit the PDM values into 14 bit to not collide with resync bit
+		float scaledVoltage = voltage*DAC_BASESCALE*getDACScale(channel)/4.0; // the division by 4 is corrected in the FPGA but is necessary to fit the PDM values into 14 bit to not collide with resync bit
 		// clip values to stay within 14-bit signed
 		if (scaledVoltage > 8191) scaledVoltage = 8191.0;
 		if (scaledVoltage < -8191) scaledVoltage = -8191.0;
@@ -2030,6 +2061,8 @@ void calib_Init() {
 	if (calib_read(EEPROM_DEVICE, eeprom, stdout))
 		memset(eeprom, 0xFF, sizeof(eeprom)); // like an empty EEPROM: ideal values
 	calibSource = calib_load(eeprom, &calib, &calibDamaged, stdout);
+	if (calib_dacFullScale(eeprom, &dacFullScale, stdout))
+		dacFullScale = 0;
 	printf("Calibration source %s\n", calib_getSource());
 }
 

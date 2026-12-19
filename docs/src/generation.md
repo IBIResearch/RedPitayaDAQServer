@@ -46,3 +46,6 @@ S_i''(t) = c_{i, scale} S_i'(t) + c_{i, offset}
 ```
 
 The DAC scale is the fraction of the DAC range per volt into high impedance. It is close to 1 on Gen 1 boards (range ±1 V) and close to 0.5 on Gen 2 boards (range ±2 V), so the same commanded voltage gives the same output on both.
+
+## Load at the Output
+A 50 Ω load halves the voltage of the outputs. On Gen 2 boards, which are specified for both loads, `outputLoad!(rp, channel, :Ohm50)` doubles all voltages of a channel in the server, so amplitudes, offsets, waveforms and sequence values are in volts at the load. This is a fixed factor of two; for a higher accuracy calibrate the DAC with the load connected. The calibration and the DAC limits stay in volts into high impedance. Every connection starts with `:HighZ`: a forgotten setting then halves the output voltage and never doubles it.
