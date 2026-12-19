@@ -71,6 +71,8 @@ During an active trigger the buffer is periodically updated by the server. If th
 | RP:TRIGger? |  | Return the trigger status | Any | RP:TRIG? |
 | RP:TRIGger:WAIT | clock cycles of 8 ns (0 to 127) | Set how long the board waits after its trigger before it starts output and recording; the trigger is passed on over SATA without the wait (image 12) | C | RP:TRIG:WAIT 4 |
 | RP:TRIGger:WAIT? |  | Return the trigger wait | Any | RP:TRIG:WAIT? |
+| RP:TRIGger:LEADin | ON, OFF | Start the outputs and the sequence 32 samples after the recording, so that the receive filters have settled; `RP:DELay:DAC?` includes the lead-in (image 12) | C | RP:TRIG:LEAD ON |
+| RP:TRIGger:LEADin? |  | Return whether the lead-in is on | Any | RP:TRIG:LEAD? |
 | RP:TRIGger:ALiVe | keep alive status (OFF, ON) | Set the keep alive bypass | A | RP:TRIG:ALV OFF |
 | RP:TRIGger:ALiVe? |  | Return the keep alive status | Any | RP:TRIG:ALV? |
 | RP:ADC:WP:CURRent? |  | Return the current writepointer | A, T | RP:ADC:WP? |
@@ -120,6 +122,8 @@ These commands need FPGA image 12 or later; on older images they return error �
 | RP:STATus:FLAGs:CLEar | | Clear the saturation flags and the latched watchdog trip (also done at the start of every sequence) | Any | RP:STAT:FLAG:CLE |
 | RP:DAC:CHannel#:COMPonent#:CHIRP | rate in Hz/s | Set the linear chirp rate of sine component 0 to 2; the frequency restarts at every start of the waveform (trigger, resync) | Any | RP:DAC:CH0:COMP0:CHIRP -100000 |
 | RP:DAC:CHannel#:COMPonent#:CHIRP? | | Return the chirp rate | Any | RP:DAC:CH0:COMP0:CHIRP? |
+| RP:DAC:CHannel#:COMPonent#:CHIRP:END | frequency in Hz, 0 for none | Set the frequency at which the chirp stops; the output stays at it until the waveform starts again | Any | RP:DAC:CH0:COMP0:CHIRP:END 20000 |
+| RP:DAC:CHannel#:COMPonent#:CHIRP:END? | | Return the end frequency, 0 for none | Any | RP:DAC:CH0:COMP0:CHIRP:END? |
 | RP:DAC:CHannel#:COMPonent#:IQMode | ON, OFF | Switch a sine component to I/Q weights; the output is kept | Any | RP:DAC:CH0:COMP0:IQM ON |
 | RP:DAC:CHannel#:COMPonent#:IQ | i, q in V | Set the I/Q weights: output i sin φ + q cos φ, amplitude at most 1 V | Any | RP:DAC:CH0:COMP0:IQ 0.3,0.4 |
 | RP:DAC:CHannel#:COMPonent#:IQ? | | Return the I/Q weights | Any | RP:DAC:CH0:COMP0:IQ? |

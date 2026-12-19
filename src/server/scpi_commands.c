@@ -1138,6 +1138,26 @@ static scpi_result_t RP_DAC_GetChirp(scpi_t * context) {
 	return SCPI_RES_OK;
 }
 
+static scpi_result_t RP_DAC_GetChirpEnd(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	SCPI_ResultDouble(context, getChirpEnd(numbers[0], numbers[1]));
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_DAC_SetChirpEnd(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	double frequency;
+	if (!SCPI_ParamDouble(context, &frequency, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setChirpEnd(frequency, numbers[0], numbers[1]);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
 static scpi_result_t RP_DAC_SetChirp(scpi_t * context) {
 	REQUIRE_IMAGE(12);
 	int32_t numbers[2];
@@ -1473,6 +1493,27 @@ static scpi_result_t RP_SetTriggerWait(scpi_t * context) {
 		return returnSCPIStatus(context, INVALID_SCPI);
 	}
 	int result = setTriggerWait(cycles);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
+static scpi_result_t RP_GetLeadIn(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	const char * name;
+	SCPI_ChoiceToName(onoff_modes, getLeadIn(), &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_SetLeadIn(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int32_t mode;
+	if (!SCPI_ParamChoice(context, onoff_modes, &mode, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setLeadIn(mode);
 	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
@@ -1924,7 +1965,6 @@ static scpi_result_t RP_CounterTrigger_GetReferenceCounter(scpi_t * context) {
 
 scpi_choice_def_t source_types[] = {
 	{"DIO", COUNTER_TRIGGER_DIO},
-	{"ADC", COUNTER_TRIGGER_ADC},
 	SCPI_CHOICE_LIST_END /* termination of option list */
 };
 
@@ -1933,16 +1973,9 @@ static scpi_result_t RP_CounterTrigger_SetSourceType(scpi_t * context) {
 		return returnSCPIStatus(context, INVALID_MODE);
 	}
 
-	uint32_t source_type; // 0: DIO; 1: ADC
+	int32_t source_type; // DIO is the only type
 	if (!SCPI_ParamChoice(context, source_types, &source_type, TRUE)) {
 		return returnSCPIStatus(context, INVALID_SCPI); 
-	}
-
-	printf("set source_type = %d \n", source_type);
-	int result = counter_trigger_setSelectedChannelType(source_type);
-	if (result < 0) {
-		printf("Could not set source_type!\n");
-		return returnSCPIStatus(context, result);
 	}
 
 	return returnSCPIStatus(context, SUCCESS);
@@ -1951,7 +1984,7 @@ static scpi_result_t RP_CounterTrigger_SetSourceType(scpi_t * context) {
 static scpi_result_t RP_CounterTrigger_GetSourceType(scpi_t * context) {
 	const char * name;
 
-	SCPI_ChoiceToName(source_types, counter_trigger_getSelectedChannelType(), &name);
+	SCPI_ChoiceToName(source_types, COUNTER_TRIGGER_DIO, &name);
 	SCPI_ResultText(context, name);
 	
 	return SCPI_RES_OK;
@@ -1963,7 +1996,7 @@ static scpi_result_t RP_CounterTrigger_SetSourceChannel(scpi_t * context) {
 	}
 
 	const char * source_channel;
-	uint32_t len;
+	size_t len;
 	if (!SCPI_ParamCharacters(context, &source_channel, &len, TRUE)) {
 		return returnSCPIStatus(context, INVALID_SCPI); 
 	}
@@ -2148,6 +2181,8 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:PHAse?", .callback = RP_DAC_GetPhase,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP", .callback = RP_DAC_SetChirp,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP?", .callback = RP_DAC_GetChirp,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP:END", .callback = RP_DAC_SetChirpEnd,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP:END?", .callback = RP_DAC_GetChirpEnd,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:IQMode", .callback = RP_DAC_SetIQMode,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:IQMode?", .callback = RP_DAC_GetIQMode,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:IQ", .callback = RP_DAC_SetIQ,},
@@ -2235,6 +2270,8 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:TRIGger:PROP?", .callback = RP_DAC_GetTriggerPropagation,},
 	{.pattern = "RP:TRIGger:WAIT", .callback = RP_SetTriggerWait,},
 	{.pattern = "RP:TRIGger:WAIT?", .callback = RP_GetTriggerWait,},
+	{.pattern = "RP:TRIGger:LEADin", .callback = RP_SetLeadIn,},
+	{.pattern = "RP:TRIGger:LEADin?", .callback = RP_GetLeadIn,},
 	{.pattern = "RP:TRIGger", .callback = RP_SetMasterTrigger,},
 	{.pattern = "RP:TRIGger?", .callback = RP_GetMasterTrigger,},
 	{.pattern = "RP:InstantReset:MODe", .callback = RP_SetInstantResetMode,},

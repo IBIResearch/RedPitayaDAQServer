@@ -1,6 +1,6 @@
 export TriggerMode, INTERNAL, EXTERNAL, ADCPerformanceData, RPStatus, PerformanceData, RPPerformance, RPInfo,
 decimation, decimation!, numChan, samplesPerPeriod, samplesPerPeriod!, periodsPerFrame, periodsPerFrame!,
-currentWP, currentPeriod, currentFrame, masterTrigger, masterTrigger!, keepAliveReset, keepAliveReset!, triggerWait, triggerWait!,
+currentWP, currentPeriod, currentFrame, masterTrigger, masterTrigger!, keepAliveReset, keepAliveReset!, triggerWait, triggerWait!, leadIn, leadIn!,
 triggerMode, triggerMode!, overwritten, corrupted, serverStatus, performanceData,
 readSamples, startPipelinedData, stopTransmission, triggerPropagation, triggerPropagation!, firEnabled, firEnabled!
 
@@ -285,6 +285,30 @@ end
 Return the clock cycles `rp` waits after its trigger.
 """
 triggerWait(rp::RedPitaya) = (requireImage(rp, 12); query(rp, "RP:TRIGger:WAIT?", Int64))
+
+"""
+    leadIn!(rp::RedPitaya, val::Bool)
+
+With `true`, the outputs and the sequence start 32 samples after the recording (off by default).
+The receive filters start from zero at the trigger and need 24 samples to settle: without the
+lead-in, signals that are already present at the trigger (offsets, background, external sources)
+are wrong in the first samples of a readout. [`readSamples`](@ref) skips the lead-in, so sample 0
+still belongs to the start of the output. The ringing of the filters around an output that starts
+abruptly stays; use ramping for that.
+
+Needs FPGA image 12 and `CONFIGURATION` mode.
+"""
+function leadIn!(rp::RedPitaya, val::Bool)
+  requireImage(rp, 12)
+  return query(rp, string("RP:TRIGger:LEADin ", val ? "ON" : "OFF"), Bool)
+end
+
+"""
+    leadIn(rp::RedPitaya)
+
+Return whether the outputs start after a lead-in.
+"""
+leadIn(rp::RedPitaya) = (requireImage(rp, 12); occursin("ON", query(rp, "RP:TRIGger:LEADin?")))
 
 """
     keepAliveReset!(rp::RedPitaya, val::Bool)

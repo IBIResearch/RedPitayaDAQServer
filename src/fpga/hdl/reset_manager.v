@@ -30,7 +30,7 @@ module reset_manager #
     input [1:0] ramp_state_0,
     input [1:0] ramp_state_1,
     input [5:0] saturation,
-    input [543:0] ctrl_cfg,
+    input [735:0] ctrl_cfg,
     output [1:0] ramping_enable,
     output [1:0] start_ramp_down,
     output [3:0] pdm_output_on,
@@ -70,6 +70,12 @@ Word 10, bits 8-14 => trigger wait in clock cycles
 Trigger wait: this board acts on its trigger that many cycles later, but passes it on over
 SATA at once. The trigger state of the next board follows 3 cycles plus the signal run time
 after this one, so waits that decrease along the chain let all boards start together.
+
+Word 10, bits 16-29 => lead-in in units of 32 clock cycles, 0: none
+
+Lead-in: the recording starts with the trigger, the generators, the sequence and the PDM
+outputs that many cycles later. The receive filters start from zero at the trigger and have
+settled when the output starts.
 
 Watchdog (enabled by reset_cfg bit 1): when it is not fed within the timeout
 while the trigger is on, it acts like an instant reset until the trigger goes
@@ -336,6 +342,29 @@ begin
     masterTriggerState <= masterTriggerState_pre;
 end
 
+// Lead-in: outputTrigger is the trigger for everything that generates an output
+reg [13:0] lead_in = 0;
+reg [18:0] lead_in_cnt = 0;
+reg [13:0] lead_in_last = 0;
+reg lead_in_done = 1;
+always @(posedge clk)
+begin
+    lead_in <= ctrl_cfg[349:336];
+    lead_in_last <= lead_in - 1;
+    if (!triggerState)
+    begin
+        lead_in_cnt <= 0;
+        lead_in_done <= (lead_in == 0);
+    end
+    else
+    begin
+        lead_in_cnt <= lead_in_cnt + 1;
+        if (lead_in_cnt == {lead_in_last, 5'd31})
+            lead_in_done <= 1;
+    end
+end
+wire outputTrigger = triggerState && lead_in_done;
+
 // Watchdog
 wire [31:0] wd_timeout = ctrl_cfg[319:288];
 wire wd_heartbeat = ctrl_cfg[320];
@@ -398,7 +427,7 @@ end
 wire instantResetActive = instantResetRequest || wd_tripped || (triggerForward && forward_block);
 // The generators keep running after an instant reset only to ramp down an output that was
 // running when it arrived, and only while the trigger is on.
-wire rampDownRunning = triggerState && (stateOutputOn || rampingDown);
+wire rampDownRunning = outputTrigger && (stateOutputOn || rampingDown);
 
 always @(posedge clk)
 begin
@@ -445,9 +474,9 @@ begin
             end
             else
             begin
-                fourier_synth_aresetn_1_int <= triggerState;
-                fourier_synth_aresetn_2_int <= triggerState;
-                pdm_aresetn_int <= triggerState;
+                fourier_synth_aresetn_1_int <= outputTrigger;
+                fourier_synth_aresetn_2_int <= outputTrigger;
+                pdm_aresetn_int <= outputTrigger;
                 stateOutputOnNext <= 1;
             end
         end

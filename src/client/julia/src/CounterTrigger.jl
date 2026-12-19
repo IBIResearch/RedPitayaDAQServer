@@ -217,15 +217,16 @@ counterTrigger_referenceCounter!(rp::RedPitaya, reference::T) where T <: Integer
 scpiCommand(::typeof(counterTrigger_referenceCounter!), reference) = string("RP:CounterTrigger:COUNTer:REFerence ", reference)
 scpiReturn(::typeof(counterTrigger_referenceCounter!)) = Bool
 
-export CounterTriggerSourceType, COUNTER_TRIGGER_DIO, COUNTER_TRIGGER_ADC
+export CounterTriggerSourceType, COUNTER_TRIGGER_DIO
 """
     CounterTriggerSourceType
 
-Represent the different counter trigger source types. Valid values are `COUNTER_TRIGGER_DIO` and `COUNTER_TRIGGER_ADC`.
+Represent the source type of the counter trigger. The only valid value is `COUNTER_TRIGGER_DIO`: the source is
+a digital pin, see [`counterTrigger_sourceChannel!`](@ref).
 
 See [`counterTrigger_sourceType`](@ref), [`counterTrigger_sourceType!`](@ref).
 """
-@enum CounterTriggerSourceType COUNTER_TRIGGER_DIO COUNTER_TRIGGER_ADC
+@enum CounterTriggerSourceType COUNTER_TRIGGER_DIO
 
 export counterTrigger_sourceType!
 """
@@ -235,14 +236,15 @@ Set the source type of the counter trigger to `sourceType`.
 
 # Example
 ```julia
-julia> counterTrigger_sourceType!(rp, COUNTER_TRIGGER_ADC)
+julia> counterTrigger_sourceType!(rp, COUNTER_TRIGGER_DIO)
+true
 
-julia>counterTrigger_sourceType(rp)
-COUNTER_TRIGGER_ADC::CounterTriggerSourceType = 1
+julia> counterTrigger_sourceType(rp)
+COUNTER_TRIGGER_DIO::CounterTriggerSourceType = 0
 ```
 """
 counterTrigger_sourceType!(rp::RedPitaya, sourceType) = query(rp, scpiCommand(counterTrigger_sourceType!, sourceType), scpiReturn(counterTrigger_sourceType!))
-scpiCommand(::typeof(counterTrigger_sourceType!), sourceType::CounterTriggerSourceType) = string("RP:CounterTrigger:SouRCe:TYPe ", (sourceType == COUNTER_TRIGGER_DIO ? "DIO" : "ADC"))
+scpiCommand(::typeof(counterTrigger_sourceType!), sourceType::CounterTriggerSourceType) = "RP:CounterTrigger:SouRCe:TYPe DIO"
 scpiReturn(::typeof(counterTrigger_sourceType!)) = Bool
 
 export counterTrigger_sourceType
@@ -253,10 +255,11 @@ Get the source type of the counter trigger.
 
 # Example
 ```julia
-julia> counterTrigger_sourceType!(rp, COUNTER_TRIGGER_ADC)
+julia> counterTrigger_sourceType!(rp, COUNTER_TRIGGER_DIO)
+true
 
-julia>counterTrigger_sourceType(rp)
-COUNTER_TRIGGER_ADC::CounterTriggerSourceType = 1
+julia> counterTrigger_sourceType(rp)
+COUNTER_TRIGGER_DIO::CounterTriggerSourceType = 0
 ```
 """
 counterTrigger_sourceType(rp::RedPitaya) = parseReturn(counterTrigger_sourceType, query(rp, scpiCommand(counterTrigger_sourceType), scpiReturn(counterTrigger_sourceType)))
@@ -264,50 +267,32 @@ scpiCommand(::typeof(counterTrigger_sourceType)) = string("RP:CounterTrigger:Sou
 scpiReturn(::typeof(counterTrigger_sourceType)) = String
 parseReturn(::typeof(counterTrigger_sourceType), ret) = stringToEnum(CounterTriggerSourceType, "COUNTER_TRIGGER_"*ret)
 
-export CounterTriggerSourceADCChannel, COUNTER_TRIGGER_IN1, COUNTER_TRIGGER_IN2
-"""
-    CounterTriggerSourceADCChannel
-
-Represent the different counter trigger ADC sources. Valid values are `COUNTER_TRIGGER_IN1` and `COUNTER_TRIGGER_IN2`.
-
-See [`counterTrigger_sourceChannel`](@ref), [`counterTrigger_sourceChannel!`](@ref).
-"""
-@enum CounterTriggerSourceADCChannel COUNTER_TRIGGER_IN1 COUNTER_TRIGGER_IN2
-
 export counterTrigger_sourceChannel!
 """
-counterTrigger_sourceChannel!(rp::RedPitaya, sourceChannel::) //TODO
+    counterTrigger_sourceChannel!(rp::RedPitaya, sourceChannel::DIOPins)
 
-Set the source channel of the counter trigger to `sourceChannel`.
+Set the pin that is the source of the counter trigger.
 
 # Example
 ```julia
-julia> counterTrigger_sourceChannel!(rp, COUNTER_TRIGGER_ADC)
+julia> counterTrigger_sourceChannel!(rp, DIO7_P)
+true
 
-julia>counterTrigger_sourceChannel(rp)
-COUNTER_TRIGGER_ADC::CounterTriggerSourceType = 1 //TODO
+julia> counterTrigger_sourceChannel(rp)
+DIO7_P::DIOPins = 0
 ```
 """
-counterTrigger_sourceChannel!(rp::RedPitaya, sourceChannel) = query(rp, scpiCommand(counterTrigger_sourceChannel!, sourceChannel), scpiReturn(counterTrigger_sourceChannel!))
-scpiCommand(::typeof(counterTrigger_sourceChannel!), sourceChannel::CounterTriggerSourceADCChannel) = string("RP:CounterTrigger:SouRCe:CHANnel ", (sourceChannel == COUNTER_TRIGGER_IN1 ? "IN1" : "IN2"))
+counterTrigger_sourceChannel!(rp::RedPitaya, sourceChannel::DIOPins) = query(rp, scpiCommand(counterTrigger_sourceChannel!, sourceChannel), scpiReturn(counterTrigger_sourceChannel!))
 scpiCommand(::typeof(counterTrigger_sourceChannel!), sourceChannel::DIOPins) = string("RP:CounterTrigger:SouRCe:CHANnel ", string(sourceChannel))
 scpiReturn(::typeof(counterTrigger_sourceChannel!)) = Bool
 
 export counterTrigger_sourceChannel
 """
-counterTrigger_sourceChannel(rp::RedPitaya)
+    counterTrigger_sourceChannel(rp::RedPitaya)
 
-Get the source channel of the counter trigger.
-
-# Example
-```julia
-julia> counterTrigger_sourceChannel!(rp, COUNTER_TRIGGER_IN2)
-
-julia>counterTrigger_sourceChannel(rp)
-COUNTER_TRIGGER_IN2::CounterTriggerSourceADCChannel = 2
-```
+Get the pin that is the source of the counter trigger.
 """
 counterTrigger_sourceChannel(rp::RedPitaya) = parseReturn(counterTrigger_sourceChannel, query(rp, scpiCommand(counterTrigger_sourceChannel), scpiReturn(counterTrigger_sourceChannel)))
 scpiCommand(::typeof(counterTrigger_sourceChannel)) = string("RP:CounterTrigger:SouRCe:CHANnel?")
 scpiReturn(::typeof(counterTrigger_sourceChannel)) = String
-parseReturn(::typeof(counterTrigger_sourceChannel), ret) = startswith(ret, "DIO") ? stringToEnum(DIOPins, ret) : stringToEnum(CounterTriggerSourceADCChannel, "COUNTER_TRIGGER_"*ret)
+parseReturn(::typeof(counterTrigger_sourceChannel), ret) = stringToEnum(DIOPins, ret)

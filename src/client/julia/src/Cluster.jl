@@ -165,7 +165,7 @@ for op in [:currentFrame, :currentPeriod, :currentWP, :periodsPerFrame, :samples
            :counterTrigger_enabled, :counterTrigger_enabled!, :counterTrigger_presamples,
            :counterTrigger_isArmed, :counterTrigger_arm!, :counterTrigger_reset!,
            :counterTrigger_reset, :counterTrigger_lastCounter, :counterTrigger_referenceCounter,
-           :counterTrigger_sourceType, :counterTrigger_sourceChannel]
+           :counterTrigger_sourceType, :counterTrigger_sourceChannel, :leadIn]
 
   @eval begin
     @doc """
@@ -182,7 +182,7 @@ for op in [:periodsPerFrame!, :samplesPerPeriod!, :decimation!, :triggerMode!, :
            :keepAliveReset!, :serverMode!, :firEnabled!,
            :counterTrigger_enabled!, :counterTrigger_presamples!, :counterTrigger_arm!,
            :counterTrigger_reset!, :counterTrigger_referenceCounter!,
-           :counterTrigger_sourceType!, :counterTrigger_sourceChannel!, :enableInstantReset!]
+           :counterTrigger_sourceType!, :counterTrigger_sourceChannel!, :enableInstantReset!, :leadIn!]
   @eval begin
     @doc """
         $($op)(rpc::RedPitayaCluster, value)

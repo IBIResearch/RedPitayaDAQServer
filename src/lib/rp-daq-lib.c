@@ -57,6 +57,9 @@ static bool calibDamaged;
 static double dacFullScale = 0; // V into high impedance, 0 if the board model is not known
 static int outputLoad[2] = {LOAD_HIGH_Z, LOAD_HIGH_Z};
 static void loadInputFilter(int channel);
+static uint32_t getLeadInCycles();
+static bool leadIn = false;
+static uint32_t leadInValue = 0;
 
 double getCalibDACOffset(int channel) {
 	if (channel == 0 || channel == 1)
@@ -411,6 +414,7 @@ void initDefaults() {
 	setWatchdogAlive(OFF);
 	setInstantResetForwarding(OFF);
 	setTriggerWait(0);
+	setLeadIn(OFF);
 	setWatchdogMode(ON);
 	clearStatusFlags();
 
@@ -418,6 +422,7 @@ void initDefaults() {
 	for (int channel = 0; channel < 2; channel++) {
 		for (int component = 0; component < 3; component++) {
 			setChirpRate(0, channel, component);
+			setChirpEnd(0, channel, component);
 			amplitudeWord(channel, component)[0] &= ~(1u << 16);
 			amplitudeWord(channel, component)[1] = 0;
 		}
@@ -467,11 +472,16 @@ uint16_t getAmplitude(int channel, int component) {
 
 // Chirp of the sine components 0..2 (image 12): the phase increment grows by
 // rate*t, t in clock cycles since the start of the waveform (trigger or resync
-// of the sequence step). Words 11..16 of the configuration register at
-// 0x40002000 (components 0..2 of channel 0, then channel 1) hold the rate as a
-// signed fixed-point number with 12 fractional bits in phase-increment LSB per
+// of the sequence step). Words 11..22 of the configuration register at
+// 0x40002000 hold rate and end of the components 0..2 of channel 0, then channel 1.
+// The rate is a signed fixed-point number with 12 fractional bits in phase-increment LSB per
 // clock cycle; one LSB of the phase increment per cycle is BASE_FREQUENCY^2/2^48 Hz/s.
+// The end is the frequency in units of BASE_FREQUENCY/2^32, 0: no end.
 #define CHIRP_FRACTION_BITS 12
+
+static volatile uint32_t *chirpWords(int channel, int component) {
+	return ctrl_cfg + 11 + 2*(3*channel + component);
+}
 
 int setChirpRate(double rate, int channel, int component) {
 	if (channel < 0 || channel > 1) {
@@ -484,7 +494,7 @@ int setChirpRate(double rate, int channel, int component) {
 	if (!(k >= (double) INT32_MIN && k <= (double) INT32_MAX)) {
 		return INVALID_VALUE;
 	}
-	ctrl_cfg[11 + 3*channel + component] = (uint32_t)(int32_t) round(k);
+	chirpWords(channel, component)[0] = (uint32_t)(int32_t) round(k);
 	return 0;
 }
 
@@ -492,8 +502,34 @@ double getChirpRate(int channel, int component) {
 	if (channel < 0 || channel > 1 || component < 0 || component > 2) {
 		return NAN;
 	}
-	int32_t k = (int32_t) ctrl_cfg[11 + 3*channel + component];
+	int32_t k = (int32_t) chirpWords(channel, component)[0];
 	return k * ((double) BASE_FREQUENCY * BASE_FREQUENCY) / pow(2, 48 + CHIRP_FRACTION_BITS);
+}
+
+// Frequency in Hz at which the chirp stops and stays until the waveform restarts, 0: no end.
+int setChirpEnd(double frequency, int channel, int component) {
+	if (channel < 0 || channel > 1) {
+		return INVALID_CHANNEL;
+	}
+	if (component < 0 || component > 2) {
+		return INVALID_COMPONENT;
+	}
+	if (!(frequency >= 0 && frequency < BASE_FREQUENCY / 2.0)) {
+		return INVALID_VALUE;
+	}
+	uint32_t end = (uint32_t) round(frequency * pow(2, 32) / BASE_FREQUENCY);
+	if (frequency > 0 && end == 0) {
+		return INVALID_VALUE;
+	}
+	chirpWords(channel, component)[1] = end;
+	return 0;
+}
+
+double getChirpEnd(int channel, int component) {
+	if (channel < 0 || channel > 1 || component < 0 || component > 2) {
+		return NAN;
+	}
+	return chirpWords(channel, component)[1] * ((double) BASE_FREQUENCY / pow(2, 32));
 }
 
 // I/Q weights of a sine component (image 12). The 64-bit amplitude word of a
@@ -950,6 +986,9 @@ int setDecimation(uint16_t decimation) {
 	}
 	
 	*((uint16_t *)(cfg + 2)) = internalDecimation;
+	if (leadIn) {
+		setLeadIn(ON);
+	}
 	return 0;
 }
 
@@ -967,14 +1006,14 @@ uint16_t getDecimation() {
 // which the trigger state of the FPGA rises; the DAC and ADC chips and the analog
 // stages are not included.
 // DAC: the first sample of a sine component (at its phase offset) is at the DAC
-// pins after DAC_DIGITAL_DELAY cycles.
+// pins after DAC_DIGITAL_DELAY cycles and the lead-in.
 // ADC: a signal at the ADC pins at cycle t appears at sample (t + delay)/D of the
 // recorded data (write pointer 0 = first sample after the trigger), D the total
 // decimation; the delay holds the group delays of CIC and FIR, the decimation
 // phase of the FIR and the start of the filters. It does not depend on the input
 // filter, whose bypass has the same delay.
 double getDelayDAC() {
-	return DAC_DIGITAL_DELAY;
+	return DAC_DIGITAL_DELAY + getLeadInCycles();
 }
 
 double getDelayADC() {
@@ -1327,10 +1366,11 @@ static uint32_t watchdogAlive = 0;
 static uint32_t instantResetForwarding = 0;
 static uint32_t triggerWait = 0;
 
-// Word 10 also holds the forwarding of the instant reset over SATA (bit 2) and the trigger
-// wait (bits 8 to 14).
+// Word 10 also holds the forwarding of the instant reset over SATA (bit 2), the trigger
+// wait (bits 8 to 14) and the lead-in (bits 16 to 29, in units of 32 clock cycles). The
+// decimation as value gives a lead-in of 32 samples.
 static void writeWatchdogControl() {
-	ctrl_cfg[10] = (triggerWait << 8) | (instantResetForwarding << 2) | (watchdogAlive << 1) | watchdogHeartbeat;
+	ctrl_cfg[10] = (leadInValue << 16) | (triggerWait << 8) | (instantResetForwarding << 2) | (watchdogAlive << 1) | watchdogHeartbeat;
 }
 
 void feedWatchdog() {
@@ -1394,6 +1434,26 @@ int setTriggerWait(int cycles) {
 
 int getTriggerWait() {
 	return (ctrl_cfg[10] >> 8) & MAX_TRIGGER_WAIT;
+}
+
+// With ON, the outputs and the sequence start LEAD_IN_SAMPLES samples after the recording.
+// The receive filters start from zero at the trigger and need 24 samples to settle.
+int setLeadIn(int mode) {
+	if (mode != ON && mode != OFF) {
+		return INVALID_VALUE;
+	}
+	leadIn = (mode == ON);
+	leadInValue = leadIn ? getDecimation() : 0;
+	writeWatchdogControl();
+	return 0;
+}
+
+int getLeadIn() {
+	return getLeadInCycles() > 0 ? ON : OFF;
+}
+
+static uint32_t getLeadInCycles() {
+	return LEAD_IN_SAMPLES * ((ctrl_cfg[10] >> 16) & 0x3FFF);
 }
 
 // Bit 0: the watchdog tripped since the last clearStatusFlags() (latched),
@@ -2303,64 +2363,19 @@ uint32_t counter_trigger_getReferenceCounter() {
 	return *(counter_trigger_cfg + 0);
 }
 
-uint32_t counter_trigger_getSelectedChannelType() {
-	uint32_t register_value = *(counter_trigger_cfg + 2);
-	return (register_value & (1 << 7)) >> 7;
-}
-
-bool counter_trigger_setSelectedChannelType(uint32_t channelType) {
-	uint32_t register_value = *(counter_trigger_cfg + 2);
-	if (channelType == COUNTER_TRIGGER_ADC)
-	{
-		*(counter_trigger_cfg + 2) = register_value | (1 << 7);
-	}
-	else if (channelType == COUNTER_TRIGGER_DIO)
-	{
-		*(counter_trigger_cfg + 2) = register_value & ~(1 << 7);
-	}
-	else
-	{
-		return INVALID_VALUE;
-	}
-
-	return 0;
-}
-
 char* counter_trigger_getSelectedChannel() {
 	uint32_t register_value = *(counter_trigger_cfg + 2);
-	uint32_t channelNumber = (register_value & (0b1111 << 3)) >> 3;
-	if (counter_trigger_getSelectedChannelType() == COUNTER_TRIGGER_DIO) {
-		return getPinFromInternalPINNumber(channelNumber);
-	} else { // ADC
-		if (channelNumber == 0) {
-			return "IN1";
-		} else if (channelNumber == 1) {
-			return "IN2";
-		} else {
-			return "ERR";
-		}
-	}
+	return getPinFromInternalPINNumber((register_value & (0b1111 << 3)) >> 3);
 }
 
+// The source is a DIO pin, bit 7 stays 0.
 uint32_t counter_trigger_setSelectedChannel(const char* channel) {
-	int32_t channelNumber;
-	if (counter_trigger_getSelectedChannelType() == COUNTER_TRIGGER_DIO) {
-		channelNumber = getInternalPINNumber(channel);
-	} else { // ADC
-		if (strncmp(channel, "IN1", 3) == 0) {
-			channelNumber = 0;
-		} else if (strncmp(channel, "IN2", 3) == 0) {
-			channelNumber = 1;
-		} else {
-			channelNumber = -3;
-		}
-	}
-
+	int32_t channelNumber = getInternalPINNumber(channel);
 	if (channelNumber < 0) {
 		return channelNumber;
 	}
 
 	uint32_t register_value = *(counter_trigger_cfg + 2);
-	*(counter_trigger_cfg + 2) = (register_value | (0b1111 << 3)) & ((channelNumber << 3) | ~(0b1111 << 3));
+	*(counter_trigger_cfg + 2) = (register_value & ~(0b11111 << 3)) | (channelNumber << 3);
 	return 0;
 }

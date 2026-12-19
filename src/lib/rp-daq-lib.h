@@ -54,7 +54,6 @@
 #define	TRIGGER_MODE_EXTERNAL 1
 
 #define COUNTER_TRIGGER_DIO 0
-#define	COUNTER_TRIGGER_ADC 1
 
 #define OFF 0
 #define ON 1
@@ -84,6 +83,7 @@
 
 #define DEFAULT_WATCHDOG_TIMEOUT 0.1 // s
 #define MAX_TRIGGER_WAIT 127 // clock cycles, image 12
+#define LEAD_IN_SAMPLES 32
 #define DAC_DIGITAL_DELAY 80.0 // clock cycles, image 12
 
 #define IMAGE_FEATURE_CLOCK_GUARD (1u << 24)
@@ -151,6 +151,8 @@ extern int setInputFilterEnabled(int, int);
 extern int getInputFilterEnabled(int);
 extern int setChirpRate(double, int, int);
 extern double getChirpRate(int, int);
+extern int setChirpEnd(double, int, int);
+extern double getChirpEnd(int, int);
 extern int getIQMode(int, int);
 extern int setIQMode(int, int, int);
 extern int setIQVolt(double, double, int, int);
@@ -249,8 +251,6 @@ extern bool counter_trigger_getReset();
 extern uint32_t counter_trigger_getLastCounter();
 extern int counter_trigger_setReferenceCounter(uint32_t reference_counter);
 extern uint32_t counter_trigger_getReferenceCounter();
-extern uint32_t counter_trigger_getSelectedChannelType();
-extern bool counter_trigger_setSelectedChannelType(uint32_t channelType);
 extern char* counter_trigger_getSelectedChannel();
 extern uint32_t counter_trigger_setSelectedChannel(const char* channel);
 
@@ -287,6 +287,8 @@ extern int getInstantResetForwarding();
 extern int setInstantResetForwarding(int);
 extern int getTriggerWait();
 extern int setTriggerWait(int);
+extern int getLeadIn();
+extern int setLeadIn(int);
 extern int getPeripheralAResetN();
 extern int getFourierSynthAResetN();
 extern int getPDMAResetN();

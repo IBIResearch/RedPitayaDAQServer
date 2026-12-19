@@ -33,6 +33,8 @@ RedPitayaDAQServer.keepAliveReset
 RedPitayaDAQServer.keepAliveReset!
 RedPitayaDAQServer.triggerWait
 RedPitayaDAQServer.triggerWait!
+RedPitayaDAQServer.leadIn
+RedPitayaDAQServer.leadIn!
 RedPitayaDAQServer.decimation
 RedPitayaDAQServer.decimation!
 RedPitayaDAQServer.samplesPerPeriod
@@ -102,6 +104,7 @@ RedPitayaDAQServer.saturated
 RedPitayaDAQServer.clearStatusFlags!
 RedPitayaDAQServer.saturationCheck!
 RedPitayaDAQServer.chirpDAC!
+RedPitayaDAQServer.chirpEndDAC
 RedPitayaDAQServer.checkChirp
 RedPitayaDAQServer.iqModeDAC!
 RedPitayaDAQServer.iqDAC!

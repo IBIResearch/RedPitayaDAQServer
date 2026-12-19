@@ -231,7 +231,7 @@ proc create_root_design { parentCell } {
   set amplitude [ create_bd_port -dir I -from 15 -to 0 -type data amplitude ]
   set aresetn [ create_bd_port -dir I -type rst aresetn ]
   set cfg_data [ create_bd_port -dir I -from 47 -to 0 cfg_data ]
-  set chirp_rate [ create_bd_port -dir I -from 31 -to 0 chirp_rate ]
+  set chirp_cfg [ create_bd_port -dir I -from 63 -to 0 chirp_cfg ]
   set freq [ create_bd_port -dir I -from 47 -to 0 freq ]
   set m_axis_data_tvalid_1 [ create_bd_port -dir O m_axis_data_tvalid_1 ]
   set phase [ create_bd_port -dir I -from 47 -to 0 phase ]
@@ -361,8 +361,8 @@ proc create_root_design { parentCell } {
   connect_bd_net -net aresetn_1  [get_bd_ports aresetn] \
   [get_bd_pins signal_generator_0/aresetn] \
   [get_bd_pins util_vector_logic_1/Op2]
-  connect_bd_net -net chirp_rate_1  [get_bd_ports chirp_rate] \
-  [get_bd_pins chirp_pinc_0/rate]
+  connect_bd_net -net chirp_cfg_1  [get_bd_ports chirp_cfg] \
+  [get_bd_pins chirp_pinc_0/chirp_cfg]
   connect_bd_net -net clk_wiz_0_clk_internal  [get_bd_ports aclk] \
   [get_bd_pins chirp_pinc_0/aclk] \
   [get_bd_pins component_mult_0/clk] \
