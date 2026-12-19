@@ -12,6 +12,7 @@
 #include <sys/mman.h>
 #include <sys/types.h>
 #include <sys/ioctl.h>
+#include "calib_eeprom.h"
 
 #define MASK_LOWER_48 0x0000ffffffffffff
 #define MASK_LOWER_14 0x3fff
@@ -37,6 +38,7 @@
 #define	DAC_MODE_STANDARD   0
 #define DAC_BASESCALE 32767.0
 
+
 #define SIGNAL_TYPE_SINE 0
 #define SIGNAL_TYPE_SQUARE 1
 #define SIGNAL_TYPE_TRIANGLE 2
@@ -57,8 +59,6 @@
 #define DIO_IN 1
 #define DIO_OUT 0
 
-#define CALIB_VERSION 3
-
 #define SUCCESS 1
 #define INVALID_VALUE -2
 #define INVALID_CHANNEL -3
@@ -71,6 +71,8 @@
 #define INVALID_IMAGE -10
 #define ROLE_FORCED_BY_PIN -11
 #define NO_CLOCK -12
+#define CALIB_NOT_STORED -13
+#define NO_FACTORY_CALIB -14
 
 // init(): image loaded and PS configured, but the PL clock is missing; the PL
 // defaults are not applied (initDefaults() once the clock is there)
@@ -79,12 +81,6 @@
 #define DEFAULT_WATCHDOG_TIMEOUT 0.1 // s
 #define MAX_TRIGGER_WAIT 127 // clock cycles, image 12
 #define DAC_DIGITAL_DELAY 80.0 // clock cycles, image 12
-
-// Input filter: official LV defaults, KK scaled from 0xD9999A to a maximum gain of 1
-#define INPUT_FILTER_LV_AA 0x7D93
-#define INPUT_FILTER_LV_BB 0x437C7
-#define INPUT_FILTER_LV_KK 0xCA7342
-#define INPUT_FILTER_LV_PP 0x2666
 
 #define IMAGE_FEATURE_CLOCK_GUARD (1u << 24)
 #define CLOCK_GUARD_POISON 0xDEADC10Cu
@@ -294,49 +290,20 @@ extern int getInstantResetStatus();
 extern void stopTx();
 extern void stopTxImmediately();
 
-// Calibration
+// Calibration, see calib_eeprom.h. The ADC values are those of the input range selected
+// for the channel.
+enum {CALIB_ADC_SCALE, CALIB_ADC_OFFSET, CALIB_DAC_SCALE, CALIB_DAC_OFFSET, CALIB_DAC_LOWER, CALIB_DAC_UPPER};
 
-/**
- * Calibration parameters, stored in the EEPROM device
- */
-typedef struct {
-    char id[3+1];
-    int version;
-    uint16_t set_flags;
-    float adc_ch1_fs;
-    float adc_ch1_offs;
-    float adc_ch2_fs;
-    float adc_ch2_offs;
-    float dac_ch1_fs;
-    float dac_ch1_offs;
-    float dac_ch2_fs;
-    float dac_ch2_offs;
-    float dac_ch1_lower;
-    float dac_ch1_upper;
-    float dac_ch2_lower;
-    float dac_ch2_upper;
-} rp_calib_params_t;
-
-extern int calib_Init();
-extern int calib_Release();
-extern int calib_validate(rp_calib_params_t * calib_params);
-extern int calib_apply();
-
-extern int calib_setADCOffset(rp_calib_params_t * calib_params, float value, int channel);
-extern int calib_setADCScale(rp_calib_params_t * calib_params, float value, int channel);
-extern int calib_setDACOffset(rp_calib_params_t * calib_params, float value, int channel);
-extern int calib_setDACScale(rp_calib_params_t * calib_params, float value, int channel);
-extern int calib_setDACLowerLimit(rp_calib_params_t * calib_params, float value, int channel);
-extern int calib_setDACUpperLimit(rp_calib_params_t * calib_params, float value, int channel);
-
-extern rp_calib_params_t calib_GetParams();
-extern rp_calib_params_t calib_GetDefaultCalib();
-extern double getCalibDACScale(int channel, bool isPDM);
-extern int calib_WriteParams(rp_calib_params_t calib_params,bool use_factory_zone);
-extern int calib_SetParams(rp_calib_params_t calib_params);
-extern void calib_SetToZero();
-extern int calib_LoadFromFactoryZone();
-
-uint32_t cmn_CalibFullScaleFromVoltage(float voltageScale);
+extern void calib_Init();
+extern void calib_apply();
+extern int calib_get(int field, int channel, double *value);
+extern int calib_set(int field, int channel, double value);
+extern int calib_getFlags();
+extern const char *calib_getSource();
+extern int calib_restoreFactory();
+extern int calib_getRange(int channel);
+extern int calib_setRange(int channel, bool hv);
+extern int calib_getFilter(int channel, calib_filter_t *filter);
+extern int calib_setFilter(int channel, const calib_filter_t *filter);
 
 #endif /* RP_DAQ_LIB_H */

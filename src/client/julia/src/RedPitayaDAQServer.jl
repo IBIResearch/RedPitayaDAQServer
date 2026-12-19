@@ -45,7 +45,7 @@ mutable struct RedPitaya
   isConnected::Bool
   isMaster::Bool
   destroyed::Bool
-  calib::Array{Float32}
+  calib::Matrix{Float64}
   awgs::Matrix{Float32}
   # Set when a reply did not arrive in time: it may still arrive and would then be
   # taken as the reply to a later command. Cleared only by a new connection.
@@ -152,6 +152,8 @@ const ERROR_CODES = Dict(
   -10=>"Not supported by the FPGA image of this RedPitaya",
   -11=>"DIO0_N is high, which forces the role SECONDARY; remove the jumper",
   -12=>"No PL clock in this role",
+  -13=>"The calibration could not be written to the EEPROM",
+  -14=>"The EEPROM holds no usable factory calibration",
 )
 
 parseReturn(f::Function, ret) = parseReturn(scpiReturn(f), ret, f)
@@ -229,6 +231,14 @@ function connect(rp::RedPitaya)
       packageVersion = pkgversion(@__MODULE__)
       if (packageVersion.minor != imageVersion) || (packageVersion.minor != serverVersion)
         @warn "RedPitayaDAQServer $(rp.host) (minor) client version ($packageVersion) differs from FPGA image version ($imageVersion) and/or server version ($serverVersion). Incompatible (minor) versions can result in undefined behaviour"
+      end
+      if serverVersion >= 12
+        source = calibSource(rp)
+        if source == "DAMAGED"
+          @warn "RP $(rp.host): the calibration in the EEPROM is damaged, the server uses the factory calibration. Store the calibration again or call calibReset!(rp)."
+        elseif source == "IDEAL"
+          @warn "RP $(rp.host): no calibration in the EEPROM, voltages can be wrong by 10 % (LV) to 50 % (HV)."
+        end
       end
     end
   end
@@ -482,12 +492,12 @@ include("Cluster.jl")
 include("ClusterView.jl")
 include("Acquisition.jl")
 include("SlowIO.jl")
+include("InputFilter.jl")
 include("EEPROM.jl")
 include("CounterTrigger.jl")
 include("Counter.jl")
 include("Clock.jl")
 include("Status.jl")
-include("InputFilter.jl")
 include("ChirpIQ.jl")
 #include("Utility.jl")
 
@@ -518,7 +528,7 @@ julia> decimation(rp)
 """
 function RedPitaya(host::String, port::Int64=5025, dataPort::Int64=5026, isMaster::Bool=true)
 
-  rp = RedPitaya(host, port, dataPort, "\n", TCPSocket(), TCPSocket(), 1, 1, 1, false, isMaster, false, zeros(Float32, 2, 2), zeros(Float32, _awgBufferSize, 2), false, ReentrantLock())
+  rp = RedPitaya(host, port, dataPort, "\n", TCPSocket(), TCPSocket(), 1, 1, 1, false, isMaster, false, zeros(2, 2), zeros(Float32, _awgBufferSize, 2), false, ReentrantLock())
 
   connect(rp)
 

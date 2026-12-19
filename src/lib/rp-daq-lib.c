@@ -51,13 +51,14 @@ static const uint32_t ANALOG_IN_MAX_VAL_INTEGER  = 0xFFF;
 // static const uint32_t ANALOG_OUT_MAX_VAL_INTEGER = 156;
 
 // Cached parameter values.
-static rp_calib_params_t calib;
+static calib_daq_t calib;
+static calib_source_t calibSource;
+static bool calibDamaged;
+static void loadInputFilter(int channel);
 
 double getCalibDACOffset(int channel) {
-	if (channel == 0) 
-		return calib.dac_ch1_offs;
-	else if (channel == 1)
-		return calib.dac_ch2_offs;
+	if (channel == 0 || channel == 1)
+		return calib.dac[channel].offset;
 	else
 		return 0;
 }
@@ -65,10 +66,8 @@ double getCalibDACOffset(int channel) {
 double getCalibDACScale(int channel, bool isPDM) {
 	if (isPDM || channel >= 2) 
 		return 1.0;
-	else  if (channel == 0)
-		return calib.dac_ch1_fs;
-	else if (channel == 1)
-		return calib.dac_ch2_fs;
+	else if (channel >= 0)
+		return calib.dac[channel].scale;
 	else
 		return 0.0;
 }
@@ -354,15 +353,12 @@ int init() {
 	if (clockGuardPresent && !waitForPLClock(2000)) {
 		printf("PL clock missing (clock status 0x%08x), PL defaults not applied\n", getClockStatus());
 		calib_Init();
-		calib_validate(&calib);
 		return PL_CLOCK_MISSING;
 	}
 	printf("FPGA Image Version %u\n", getFPGAImageVersion());
 	printf("Server Version %u\n", getServerVersion());
 
 	calib_Init(); // Load calibration from EEPROM
-	calib_validate(&calib);
-	printf("Using calibration version %d with: %u\n", calib.version, calib.set_flags);
 
 	initDefaults();
 	clearClockStatus();
@@ -396,11 +392,10 @@ void initDefaults() {
 		}
 	}
 
-	// Input filter bypassed, coefficients of the official default for the LV
-	// range with KK scaled so the gain does not exceed 1 (its maximum is at DC)
+	// Input filter bypassed, coefficients from the calibration
 	for (int channel = 0; channel < 2; channel++) {
 		setInputFilterEnabled(channel, OFF);
-		setInputFilterCoefficients(channel, INPUT_FILTER_LV_AA, INPUT_FILTER_LV_BB, INPUT_FILTER_LV_KK, INPUT_FILTER_LV_PP);
+		loadInputFilter(channel);
 	}
 	setRAMWriterMode(ADC_MODE_TRIGGERED);
 	setFIREnabled(ON);
@@ -597,7 +592,7 @@ int16_t getOffset(int channel) {
 
 int setOffsetVolt(double offset, int channel) {
 
-	double scaledOffset = offset*DAC_BASESCALE*getCalibDACScale(channel,false);
+	double scaledOffset = offset*DAC_BASESCALE*getCalibDACScale(channel, false);
 	if (scaledOffset < -DAC_BASESCALE || scaledOffset > DAC_BASESCALE){
 		return INVALID_VALUE;
 	}
@@ -874,14 +869,12 @@ int setCalibDACUpperLimit(float value, int channel) {
 
 int setArbitraryWaveform(float* values, int channel) {
 	uint32_t *awg_cfg = NULL;
-	float calib_scale = 0.0;
+	float calib_scale = getCalibDACScale(channel, false);
 	if (channel == 0) {
 		awg_cfg = awg_0_cfg;
-		calib_scale = calib.dac_ch1_fs;
 	}
 	else if (channel == 1) {
 		awg_cfg = awg_1_cfg;
-		calib_scale = calib.dac_ch2_fs;
 	}
 	else {
 		return INVALID_CHANNEL;
@@ -1173,7 +1166,7 @@ int setPDMValueVolt(float voltage, int channel, int index) {
 		if (voltage < 0) voltage = 0;
 		val = (voltage / 1.8) * 2048.;
 	} else {
-		float scaledVoltage = voltage*DAC_BASESCALE*getCalibDACScale(channel,false)/4.0; // the division by 4 is corrected in the FPGA but is necessary to fit the PDM values into 14 bit to not collide with resync bit
+		float scaledVoltage = voltage*DAC_BASESCALE*getCalibDACScale(channel, false)/4.0; // the division by 4 is corrected in the FPGA but is necessary to fit the PDM values into 14 bit to not collide with resync bit
 		// clip values to stay within 14-bit signed
 		if (scaledVoltage > 8191) scaledVoltage = 8191.0;
 		if (scaledVoltage < -8191) scaledVoltage = -8191.0;
@@ -2009,362 +2002,172 @@ void stopTxImmediately() {
 
 // Calibration
 
-// From https://github.com/RedPitaya/RedPitaya/blob/e7f4f6b161a9cbbbb3f661228a6e8c5b8f34f661/api/src/calib.c
+#ifndef EEPROM_DEVICE
+#define EEPROM_DEVICE "/sys/bus/i2c/devices/0-0050/eeprom"
+#endif
 
-#define CALIB_MAGIC 0xAABBCCDD
-#define CALIB_MAGIC_FILTER 0xDDCCBBAA
-#define GAIN_LO_FILT_AA 0x7D93
-#define GAIN_LO_FILT_BB 0x437C7
-#define GAIN_LO_FILT_PP 0x2666
-#define GAIN_LO_FILT_KK 0xd9999a
-#define GAIN_HI_FILT_AA 0x4205
-#define GAIN_HI_FILT_BB 0x2F38B
-#define GAIN_HI_FILT_PP 0x2666
-#define GAIN_HI_FILT_KK 0xd9999a
-
-int calib_ReadParams(rp_calib_params_t *calib_params,bool use_factory_zone);
-rp_calib_params_t getDefaultCalib();
-
-static const char eeprom_device[]="/sys/bus/i2c/devices/0-0050/eeprom";
-static const int  eeprom_calib_off=0x0008;
-static const int  eeprom_calib_factory_off = 0x1c08;
-
-int calib_Init()
-{
-    calib_ReadParams(&calib,false);
-    return 0; // Success
+// Loads the filter set of the selected input range into the FPGA. KK is scaled down so the
+// gain does not exceed 1; the maximum of the correction is at DC.
+static void loadInputFilter(int channel) {
+	calib_filter_t f = calib.adc[channel][calib.hv[channel]].filter;
+	double gain = calib_filterGain(&f);
+	if (gain > 1.0)
+		f.kk = (uint32_t)(f.kk / gain);
+	setInputFilterCoefficients(channel, f.aa, f.bb, f.kk, f.pp);
 }
 
-int calib_Release()
-{
-    return 0; // Success
+static bool validChannel(int channel) {
+	return channel == 0 || channel == 1;
 }
 
-/**
- * Returns cached parameter values
- * @return Cached parameters.
- */
-rp_calib_params_t calib_GetParams()
-{
-    return calib;
+const char *calib_getSource() {
+	static const char *names[] = {"IDEAL", "FACTORY", "DAQ3", "DAQ4"};
+	return calibDamaged ? "DAMAGED" : names[calibSource];
 }
 
-rp_calib_params_t calib_GetDefaultCalib(){
-    return getDefaultCalib();
+void calib_Init() {
+	uint8_t eeprom[CALIB_EEPROM_SIZE];
+	if (calib_read(EEPROM_DEVICE, eeprom, stdout))
+		memset(eeprom, 0xFF, sizeof(eeprom)); // like an empty EEPROM: ideal values
+	calibSource = calib_load(eeprom, &calib, &calibDamaged, stdout);
+	printf("Calibration source %s\n", calib_getSource());
 }
 
-/**
- * @brief Read calibration parameters from EEPROM device.
- *
- * Function reads calibration parameters from EEPROM device and stores them to the
- * specified buffer. Communication to the EEPROM device is taken place through
- * appropriate system driver accessed through the file system device
- * /sys/bus/i2c/devices/0-0050/eeprom.
- *
- * @param[out]   calib_params  Pointer to destination buffer.
- * @retval       0 Success
- * @retval       >0 Failure
- *
- */
-int calib_ReadParams(rp_calib_params_t *calib_params, bool use_factory_zone)
-{
-    FILE   *fp;
-    size_t  size;
-
-    /* sanity check */
-    if(calib_params == NULL) {
-        return 11; // Uninitialized Input Argument
-    }
-
-    /* open EEPROM device */
-    fp = fopen(eeprom_device, "r");
-    if(fp == NULL) {
-        return 1; // Failed to Open EEPROM Device
-    }
-
-    /* ...and seek to the appropriate storage offset */
-    int offset = use_factory_zone ? eeprom_calib_factory_off : eeprom_calib_off;
-    if(fseek(fp, offset, SEEK_SET) < 0) {
-        fclose(fp);
-        return 12; // Failed to Find Calibration Parameters
-    }
-
-    /* read data from EEPROM component and store it to the specified buffer */
-    size = fread(calib_params, sizeof(char), sizeof(rp_calib_params_t), fp);
-    if(size != sizeof(rp_calib_params_t)) {
-        fclose(fp);
-        return 13; // Failed to Read Calibration Parameters
-    }
-    fclose(fp);
-
-    return 0;
-}
-
-
-int calib_LoadFromFactoryZone(){
-    rp_calib_params_t calib_values;
-    int ret_val = calib_ReadParams(&calib_values,true);
-    if (ret_val != 0)
-        return ret_val;
-
-    ret_val = calib_WriteParams(calib_values,false);
-    if (ret_val != 0)
-        return ret_val;
-
-    return calib_Init();
-}
-
-int calib_WriteParams(rp_calib_params_t calib_params,bool use_factory_zone) {
-    FILE   *fp;
-    size_t  size;
-
-    /* open EEPROM device */
-    fp = fopen(eeprom_device, "w+");
-    if(fp == NULL) {
-        return 1; // Failed to Open EEPROM Device
-    }
-
-    /* ...and seek to the appropriate storage offset */
-    int offset = use_factory_zone ? eeprom_calib_factory_off : eeprom_calib_off;
-    if(fseek(fp, offset, SEEK_SET) < 0) {
-        fclose(fp);
-        return 12; // Failed to Find Calibration Parameters
-    }
-
-    /* write data to EEPROM component */
-    size = fwrite(&calib_params, sizeof(char), sizeof(rp_calib_params_t), fp);
-    if(size != sizeof(rp_calib_params_t)) {
-        fclose(fp);
-        return 13; // Failed to Read Calibration Parameters
-    }
-    fclose(fp);
-
-    return 0; // Success
-}
-
-int calib_SetParams(rp_calib_params_t calib_params){
-    calib = calib_params;
-    return 0; // Success
-}
-
-rp_calib_params_t getDefaultCalib(){
-    rp_calib_params_t calib;
-		calib.id[0] = 'D';
-		calib.id[1] = 'A';
-		calib.id[2] = 'Q';
-		calib.id[3] = '\0'; 		
-		calib.version = CALIB_VERSION;
-		calib.set_flags = 0;
-		calib.dac_ch1_offs = 0.0;
-		calib.dac_ch1_fs = 1.0;
-		calib.dac_ch2_offs = 0.0;
-		calib.dac_ch2_fs = 1.0;
-		calib.adc_ch1_fs = 1.0/32768.0;
-		calib.adc_ch1_offs = 0.0;
-		calib.adc_ch2_fs = 1.0/32768.0;
-		calib.adc_ch2_offs = 0.0;
-		calib.dac_ch1_lower = -1.0;
-		calib.dac_ch1_upper = 1.0;
-		calib.dac_ch2_lower = -1.0;
-		calib.dac_ch2_upper = 1.0;
-    return calib;
-}
-
-int calib_validate(rp_calib_params_t * calib_params) {
-	rp_calib_params_t def = getDefaultCalib();
-	// If unknown EEPROM data or not set, we use default values
-	bool useDefault = (strncmp(def.id, calib_params->id, 4) != 0 || calib_params->version != CALIB_VERSION);
-	// Update Header
-	if (useDefault) {
-		strncpy(calib_params->id, def.id, 4);
-		calib_params->version = CALIB_VERSION;
-	}
-	
-	// ADC Calibration
-	if (useDefault || !(calib_params->set_flags & (1 << 0))) {
-		calib_params->adc_ch1_fs = def.adc_ch1_fs;
-		calib_params->set_flags &= ~(1 << 0);
-	}
-	if (useDefault || !(calib_params->set_flags & (1 << 1))) {
-		calib_params->adc_ch1_offs = def.adc_ch1_offs;
-		calib_params->set_flags &= ~(1 << 1);
-	}
-	if (useDefault || !(calib_params->set_flags & (1 << 2))) {
-		calib_params->adc_ch2_fs = def.adc_ch2_fs;
-		calib_params->set_flags &= ~(1 << 2);
-	}
-	if (useDefault || !(calib_params->set_flags & (1 << 3))) {
-		calib_params->adc_ch2_offs = def.adc_ch2_offs;
-		calib_params->set_flags &= ~(1 << 3);
-	}
-
-	// DAC Calibration
-	if (useDefault || !(calib_params->set_flags & (1 << 4))) {
-		calib_params->dac_ch1_fs = def.dac_ch1_fs;
-		calib_params->set_flags &= ~(1 << 4);
-	}
-	if (useDefault || !(calib_params->set_flags & (1 << 5))) {
-		calib_params->dac_ch1_offs = def.dac_ch1_offs;
-		calib_params->set_flags &= ~(1 << 5);
-	}
-	if (useDefault || !(calib_params->set_flags & (1 << 6))) {
-		calib_params->dac_ch2_fs = def.dac_ch2_fs;
-		calib_params->set_flags &= ~(1 << 6);
-	}
-	if (useDefault || !(calib_params->set_flags & (1 << 7))) {
-		calib_params->dac_ch2_offs = def.dac_ch2_offs;
-		calib_params->set_flags &= ~(1 << 7);
-	}
-
-	// DAC Limits
-	if (useDefault || !(calib_params->set_flags & (1 << 8))) {
-		calib_params->dac_ch1_lower = def.dac_ch1_lower;
-		calib_params->set_flags &= ~(1 << 8);
-	}
-	if (useDefault || !(calib_params->set_flags & (1 << 9))) {
-		calib_params->dac_ch1_upper = def.dac_ch1_upper;
-		calib_params->set_flags &= ~(1 << 9);
-	}
-	if (useDefault || !(calib_params->set_flags & (1 << 10))) {
-		calib_params->dac_ch2_lower = def.dac_ch2_lower;
-		calib_params->set_flags &= ~(1 << 10);
-	}
-	if (useDefault || !(calib_params->set_flags & (1 << 11))) {
-		calib_params->dac_ch2_upper = def.dac_ch2_upper;
-		calib_params->set_flags &= ~(1 << 11);
-	}
-
+static int storeCalib(const calib_daq_t *next) {
+	if (calib_write(EEPROM_DEVICE, next, stdout))
+		return CALIB_NOT_STORED;
+	calib = *next;
+	calibSource = CALIB_SOURCE_DAQ4;
+	calibDamaged = false;
 	return 0;
 }
 
-int calib_apply() {
-	setCalibDACScale(1.0, 0);
-	setCalibDACOffset(calib.dac_ch1_offs, 0);
-	setCalibDACLowerLimit(calib.dac_ch1_lower, 0);
-	setCalibDACUpperLimit(calib.dac_ch1_upper, 0);
-	setCalibDACScale(1.0, 1);
-	setCalibDACOffset(calib.dac_ch2_offs, 1);
-	setCalibDACLowerLimit(calib.dac_ch2_lower, 1);
-	setCalibDACUpperLimit(calib.dac_ch2_upper, 1);
+// Address of a value in c and its bit in c->own, NULL for an invalid channel
+static double *calibField(calib_daq_t *c, int field, int channel, uint32_t *own) {
+	if (!validChannel(channel))
+		return NULL;
+	int hv = c->hv[channel];
+	switch (field) {
+		case CALIB_ADC_SCALE: *own = CALIB_OWN_ADC_SCALE(channel, hv); return &c->adc[channel][hv].scale;
+		case CALIB_ADC_OFFSET: *own = CALIB_OWN_ADC_OFFSET(channel, hv); return &c->adc[channel][hv].offset;
+		case CALIB_DAC_SCALE: *own = CALIB_OWN_DAC_SCALE(channel); return &c->dac[channel].scale;
+		case CALIB_DAC_OFFSET: *own = CALIB_OWN_DAC_OFFSET(channel); return &c->dac[channel].offset;
+		case CALIB_DAC_LOWER: *own = CALIB_OWN_DAC_LOWER(channel); return &c->dac[channel].lower;
+		case CALIB_DAC_UPPER: *own = CALIB_OWN_DAC_UPPER(channel); return &c->dac[channel].upper;
+	}
+	return NULL;
+}
+
+int calib_get(int field, int channel, double *value) {
+	uint32_t own;
+	double *p = calibField(&calib, field, channel, &own);
+	if (!p)
+		return INVALID_CHANNEL;
+	*value = *p;
+	return 0;
+}
+
+int calib_set(int field, int channel, double value) {
+	calib_daq_t next = calib;
+	uint32_t own;
+	double *p = calibField(&next, field, channel, &own);
+	if (!p)
+		return INVALID_CHANNEL;
+	*p = value;
+	next.own |= own;
+	if (!isfinite(value) || ((field == CALIB_ADC_SCALE || field == CALIB_DAC_SCALE) && value <= 0))
+		return INVALID_VALUE;
+	if (fabs(next.dac[channel].offset * next.dac[channel].scale) > 1.0)
+		return INVALID_VALUE;
+	int result = storeCalib(&next);
+	if (result == 0 && field != CALIB_ADC_SCALE && field != CALIB_ADC_OFFSET)
+		calib_apply();
+	return result;
+}
+
+// Set bits mark values stored by the user. Bits 0 to 3: ADC scale and offset of channel 1,
+// then channel 2; bits 4 to 7: the same for the DAC; bits 8 to 11: lower and upper DAC limit.
+int calib_getFlags() {
+	static const int fields[] = {CALIB_ADC_SCALE, CALIB_ADC_OFFSET, CALIB_DAC_SCALE, CALIB_DAC_OFFSET,
+		CALIB_DAC_LOWER, CALIB_DAC_UPPER};
+	int flags = 0;
+	for (int i = 0; i < 12; i++) {
+		uint32_t own = 0;
+		calibField(&calib, fields[2 * (i / 4) + i % 2], (i / 2) % 2, &own);
+		if (calib.own & own)
+			flags |= 1 << i;
+	}
+	return flags;
+}
+
+// Replaces all own values by the factory calibration; the input ranges stay.
+int calib_restoreFactory() {
+	uint8_t eeprom[CALIB_EEPROM_SIZE];
+	calib_daq_t next;
+	if (calib_read(EEPROM_DEVICE, eeprom, stdout) || calib_loadFactory(eeprom, &next, stdout))
+		return NO_FACTORY_CALIB;
+	next.hv[0] = calib.hv[0];
+	next.hv[1] = calib.hv[1];
+	int result = storeCalib(&next);
+	if (result == 0) {
+		calib_apply();
+		loadInputFilter(0);
+		loadInputFilter(1);
+	}
+	return result;
+}
+
+// Input range of a channel: 0 LV (1:1), 1 HV (1:20). The jumper on the board sets the range,
+// the server only uses the calibration and the filter set that belong to it.
+int calib_getRange(int channel) {
+	return validChannel(channel) ? calib.hv[channel] : INVALID_CHANNEL;
+}
+
+int calib_setRange(int channel, bool hv) {
+	if (!validChannel(channel))
+		return INVALID_CHANNEL;
+	calib_daq_t next = calib;
+	next.hv[channel] = hv;
+	int result = storeCalib(&next);
+	if (result == 0)
+		loadInputFilter(channel);
+	return result;
+}
+
+// Stored filter set of the selected range, KK not scaled
+int calib_getFilter(int channel, calib_filter_t *filter) {
+	if (!validChannel(channel))
+		return INVALID_CHANNEL;
+	*filter = calib.adc[channel][calib.hv[channel]].filter;
+	return 0;
+}
+
+int calib_setFilter(int channel, const calib_filter_t *filter) {
+	if (!validChannel(channel))
+		return INVALID_CHANNEL;
+	if (!calib_validFilter(filter))
+		return INVALID_VALUE;
+	calib_daq_t next = calib;
+	next.adc[channel][calib.hv[channel]].filter = *filter;
+	int result = storeCalib(&next);
+	if (result == 0)
+		loadInputFilter(channel);
+	return result;
+}
+
+// Writes the DAC calibration to the FPGA.
+void calib_apply() {
+	for (int channel = 0; channel < 2; channel++) {
+		setCalibDACScale(1.0, channel);
+		setCalibDACOffset(calib.dac[channel].offset, channel);
+		setCalibDACLowerLimit(calib.dac[channel].lower, channel);
+		setCalibDACUpperLimit(calib.dac[channel].upper, channel);
+	}
 
 	// set every output to zero to avoid values written to the registers with old scale factors
 	stopTxImmediately();
 	setOffset(0, 0);
 	setOffset(0, 1);
-	
-	return 0;
-}
-
-int calib_setADCOffset(rp_calib_params_t * calib_params, float value, int channel) {
-	if (channel < 0 || channel > 1) {
-		return INVALID_CHANNEL;
-	}
-	if (channel == 0) {
-		calib_params->adc_ch1_offs = value;
-		calib_params->set_flags |= (1 << 1);
-	}
-	else if (channel == 1) {
-		calib_params->adc_ch2_offs = value;
-		calib_params->set_flags |= (1 << 3);
-	}
-	return 0;
-}
-
-int calib_setADCScale(rp_calib_params_t * calib_params, float value, int channel) {
-	if (channel < 0 || channel > 1) {
-		return INVALID_CHANNEL;
-	}
-	if (channel == 0) {
-		calib_params->adc_ch1_fs = value;
-		calib_params->set_flags |= (1 << 0);
-	}
-	else if (channel == 1) {
-		calib_params->adc_ch2_fs = value;
-		calib_params->set_flags |= (1 << 2);
-	}
-	return 0;
-}
-
-int calib_setDACOffset(rp_calib_params_t * calib_params, float value, int channel) {
-	if (channel < 0 || channel > 1) {
-		return INVALID_CHANNEL;
-	}
-	if (channel == 0) {
-		if(value*calib_params->dac_ch1_fs < -1.0 || value*calib_params->dac_ch1_fs > 1.0){
-			return INVALID_VALUE;
-		}
-		calib_params->dac_ch1_offs = value;
-		calib_params->set_flags |= (1 << 5);
-	}
-	else if (channel == 1) {
-		if(value*calib_params->dac_ch2_fs < -1.0 || value*calib_params->dac_ch2_fs > 1.0){
-			return INVALID_VALUE;
-		}
-		calib_params->dac_ch2_offs = value;
-		calib_params->set_flags |= (1 << 7);
-	}
-	return 0;
-}
-
-int calib_setDACScale(rp_calib_params_t * calib_params, float value, int channel) {
-	if (channel < 0 || channel > 1) {
-		return INVALID_CHANNEL;
-	}
-	if (channel == 0) {
-		calib_params->dac_ch1_fs = value;
-		calib_params->set_flags |= (1 << 4);
-	}
-	else if (channel == 1) {
-		calib_params->dac_ch2_fs = value;
-		calib_params->set_flags |= (1 << 6);
-	}
-	return 0;
-}
-
-int calib_setDACLowerLimit(rp_calib_params_t * calib_params, float value, int channel) {
-	if (channel < 0 || channel > 1) {
-		return INVALID_CHANNEL;
-	}
-	if (channel == 0) {
-		calib_params->dac_ch1_lower = value;
-		calib_params->set_flags |= (1 << 8);
-	}
-	else if (channel == 1) {
-		calib_params->dac_ch2_lower = value;
-		calib_params->set_flags |= (1 << 10);
-	}
-	return 0;
-}
-
-int calib_setDACUpperLimit(rp_calib_params_t * calib_params, float value, int channel) {
-	if (channel < 0 || channel > 1) {
-		return INVALID_CHANNEL;
-	}
-	if (channel == 0) {
-		calib_params->dac_ch1_upper = value;
-		calib_params->set_flags |= (1 << 9);
-	}
-	else if (channel == 1) {
-		calib_params->dac_ch2_upper = value;
-		calib_params->set_flags |= (1 << 11);
-	}
-	return 0;
-}
-
-
-void calib_SetToZero() {
-    calib = getDefaultCalib();
-}
-
-// From https://github.com/RedPitaya/RedPitaya/blob/e7f4f6b161a9cbbbb3f661228a6e8c5b8f34f661/api/src/common.c#L172
-/**
-* @brief Converts scale voltage to calibration Full scale. Result is usually written to EPROM calibration parameters.
-*
-* @param[in] voltageScale Scale value in voltage
-* @retval Scale in volts
-*/
-uint32_t cmn_CalibFullScaleFromVoltage(float voltageScale) {
-    return (uint32_t) (voltageScale / 100.0 * ((uint64_t)1<<32));
 }
 
 /**

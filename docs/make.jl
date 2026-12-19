@@ -13,6 +13,7 @@ makedocs(
         "Connections" => "connections.md",
         "Data Acquisition" => "acquisition.md",
         "Signal Generation" => "generation.md",
+        "Calibration Records" => "eeprom.md",
         "SCPI Interface" => "scpi.md",
         "Client Library" => "client.md",
         "Examples" => Any["Simple" => "examples/simple.md",

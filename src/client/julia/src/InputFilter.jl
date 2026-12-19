@@ -18,6 +18,12 @@ struct InputFilterCoefficients
   pp::UInt32
 end
 
+# Gain at DC. aa = bb = 0: zero and first pole cancel.
+function filterGain(c::InputFilterCoefficients)
+  gain = c.kk / 2^24 / (1 - c.pp / 2^16)
+  return c.aa == 0 && c.bb == 0 ? gain : gain * (c.bb / 2^28) / (c.aa / 2^25)
+end
+
 "Official default coefficients of the Red Pitaya for the LV (1:1) input; maximum gain 1.075 at DC."
 const INPUT_FILTER_LV = InputFilterCoefficients(0x7D93, 0x437C7, 0xD9999A, 0x2666)
 "Official default coefficients of the Red Pitaya for the HV (1:20) input; maximum gain 1.431 at DC."
@@ -29,12 +35,21 @@ const INPUT_FILTER_UNIVERSAL = InputFilterCoefficients(0x82D5, 0x45EAA, 0xDFFFFF
     inputFilter!(rp::RedPitaya, channel, coeffs::InputFilterCoefficients)
 
 Set the input filter coefficients of receive `channel` (1 or 2). Only in configuration mode.
-After a connection the coefficients are the LV defaults scaled to a maximum gain of 1, and the
+After a connection the coefficients are those stored for the input range of the channel
+([`calibInputFilter!`](@ref), [`calibADCRange!`](@ref)) scaled to a maximum gain of 1, and the
 filter is bypassed (see [`inputFilterBypass!`](@ref)).
 """
 function inputFilter!(rp::RedPitaya, channel::Integer, c::InputFilterCoefficients)
   1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
-  return query(rp, string("RP:ADC:CH", channel - 1, ":FILTer:COEFficients ", c.aa, ",", c.bb, ",", c.kk, ",", c.pp), Bool)
+  result = query(rp, string("RP:ADC:CH", channel - 1, ":FILTer:COEFficients ", c.aa, ",", c.bb, ",", c.kk, ",", c.pp), Bool)
+  updateCalib!(rp)
+  return result
+end
+
+function parseFilterCoefficients(rp::RedPitaya, reply)
+  values = parse.(UInt32, split(reply, ","))
+  length(values) == 4 || error("RP $(rp.host): unexpected reply \"$reply\"")
+  return InputFilterCoefficients(values...)
 end
 
 """
@@ -45,22 +60,21 @@ Return the input filter coefficients of receive `channel` (1 or 2).
 function inputFilter(rp::RedPitaya, channel::Integer)
   1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
   requireImage(rp, 12)
-  reply = query(rp, string("RP:ADC:CH", channel - 1, ":FILTer:COEFficients?"))
-  values = parse.(UInt32, split(reply, ","))
-  length(values) == 4 || error("RP $(rp.host): unexpected reply \"$reply\"")
-  return InputFilterCoefficients(values...)
+  return parseFilterCoefficients(rp, query(rp, string("RP:ADC:CH", channel - 1, ":FILTer:COEFficients?")))
 end
 
 """
     inputFilterBypass!(rp::RedPitaya, channel, bypass::Bool)
 
 Bypass (`true`, the state after a connection) or enable the input filter of receive `channel`.
-Both paths have the same delay, so switching changes only the frequency response. Only in
-configuration mode.
+Both paths have the same delay, so switching changes only the frequency response. The conversion
+to volts takes the gain of the filter into account. Only in configuration mode.
 """
 function inputFilterBypass!(rp::RedPitaya, channel::Integer, bypass::Bool)
   1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
-  return query(rp, string("RP:ADC:CH", channel - 1, ":FILTer ", bypass ? "OFF" : "ON"), Bool)
+  result = query(rp, string("RP:ADC:CH", channel - 1, ":FILTer ", bypass ? "OFF" : "ON"), Bool)
+  updateCalib!(rp)
+  return result
 end
 
 function inputFilterBypass(rp::RedPitaya, channel::Integer)

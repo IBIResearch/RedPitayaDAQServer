@@ -83,10 +83,10 @@ During an active trigger the buffer is periodically updated by the server. If th
 ## Calibration
 | Command | Arguments | Description | Mode | Example |
 | :--- | :--- | :--- | :---: | :--- |
-|RP:CALib:ADC:CHannel#:OFFset | channel (0, 1), offset | Store the ADC offset value for given channel in EEPROM  | C | RP:CAL:ADC:CH0:OFF 0.2 |
-|RP:CALib:ADC:CHannel#:OFFset? | channel (0, 1) | Return the ADC offset value for given channel from EEPROM | Any | RP:CAL:ADC:CH1:OFF? |
-|RP:CALib:ADC:CHannel#:SCAle | channel (0, 1), scale| Store the ADC scale value for given channel in EEPROM | C | RP:CAL:ADC:CH1:SCA 1.0 |
-|RP:CALib:ADC:CHannel#:SCAle? | channel (0, 1) | Return the ADC scale value for given channel from EEPROM | Any | RP:CAL:ADC:CH1:SCA? |
+|RP:CALib:ADC:CHannel#:OFFset | channel (0, 1), offset | Store the ADC offset in V for the selected input range of the channel in EEPROM  | C | RP:CAL:ADC:CH0:OFF 0.2 |
+|RP:CALib:ADC:CHannel#:OFFset? | channel (0, 1) | Return the ADC offset for the selected input range of the channel | Any | RP:CAL:ADC:CH1:OFF? |
+|RP:CALib:ADC:CHannel#:SCAle | channel (0, 1), scale| Store the ADC scale (V per step of the 16-bit samples, input filter bypassed) for the selected input range of the channel in EEPROM | C | RP:CAL:ADC:CH1:SCA 1.0 |
+|RP:CALib:ADC:CHannel#:SCAle? | channel (0, 1) | Return the ADC scale for the selected input range of the channel | Any | RP:CAL:ADC:CH1:SCA? |
 |RP:CALib:DAC:CHannel#:OFFset | channel (0, 1), offset | Store the DAC offset value for given channel in EEPROM  | C | RP:CAL:DAC:CH0:OFF 0.2 |
 |RP:CALib:DAC:CHannel#:OFFset? | channel (0, 1) | Return the DAC offset value for given channel from EEPROM | Any | RP:CAL:DAC:CH1:OFF? |
 |RP:CALib:DAC:CHannel#:SCAle | channel (0, 1), scale| Store the DAC scale value for given channel in EEPROM | C | RP:CAL:DAC:CH1:SCA 1.0 |
@@ -95,7 +95,15 @@ During an active trigger the buffer is periodically updated by the server. If th
 |RP:CALib:DAC:CHannel#:LIMit:UPper? | channel (0, 1) | Return the DAC upper limit value (in V) for given channel from EEPROM | Any | RP:CAL:DAC:CH1:LIM:UP? |
 |RP:CALib:DAC:CHannel#:LIMit:LOWer | channel (0, 1), lower limit| Store the DAC lower limit value (in V) for given channel in EEPROM | C | RP:CAL:DAC:CH1:LIM:LOW -1.0 |
 |RP:CALib:DAC:CHannel#:LIMit:LOWer? | channel (0, 1) | Return the DAC lower limit value (in V) for given channel from EEPROM | Any | RP:CAL:DAC:CH1:LIM:LOW? |
-|RP:CALib:RESet |  | Reset all EEPROM calibration values to their default | C | RP:CAL:RES |
+|RP:CALib:ADC:CHannel#:RANGe | channel (0, 1), range (LV, HV) | Select the input range that the jumper of the channel sets: calibration and filter coefficients of that range are used; stored in EEPROM | C | RP:CAL:ADC:CH0:RANG HV |
+|RP:CALib:ADC:CHannel#:RANGe? | channel (0, 1) | Return the selected input range | Any | RP:CAL:ADC:CH0:RANG? |
+|RP:CALib:ADC:CHannel#:FILTer | channel (0, 1), AA, BB, KK, PP | Store the input filter coefficients for the selected input range in EEPROM and load them; KK is scaled down while loading if the gain exceeds 1 | C | RP:CAL:ADC:CH0:FILT 32147,276423,14260634,9830 |
+|RP:CALib:ADC:CHannel#:FILTer? | channel (0, 1) | Return the stored input filter coefficients of the selected input range | Any | RP:CAL:ADC:CH0:FILT? |
+|RP:CALib:SOURce? |  | Return the source of the calibration in use: DAQ4 (stored), DAQ3 or FACTORY (converted), IDEAL (none found), DAMAGED (stored record not readable, factory or ideal values in use) | Any | RP:CAL:SOUR? |
+|RP:CALib:RESet |  | Replace all calibration values and filter coefficients by the factory calibration; error −14 without one | C | RP:CAL:RES |
+
+Commands that store a value return −13 if the EEPROM could not be written; the calibration in use then stays unchanged.
+
 ## FPGA Image 12 Functions
 
 These commands need FPGA image 12 or later; on older images they return error −10. `RP:STATus?` reports a missing PL clock in bit 5 and a lost PL configuration in bit 6.

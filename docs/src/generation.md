@@ -44,3 +44,5 @@ Thus the total signal can be described as:
 ```math
 S_i''(t) = c_{i, scale} S_i'(t) + c_{i, offset}
 ```
+
+The DAC scale is the fraction of the DAC range per volt into high impedance. It is close to 1 on Gen 1 boards (range ±1 V) and close to 0.5 on Gen 2 boards (range ±2 V), so the same commanded voltage gives the same output on both.

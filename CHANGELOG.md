@@ -25,6 +25,10 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - The design fits the xc7z010 with all functions; fewer resources for the memory and register paths, the FIR filter uses 14 instead of 26 DSP slices.
 
 ### Client
+- **Changed behavior:** `rp.calib` and the calibration functions use `Float64`, and calibration values are sent with all digits; before, they were rounded to 6 digits.
+- **Changed behavior:** the conversion to volts takes the gain of the input filter into account.
+- **Changed behavior:** `calibReset!` restores the factory calibration of the board instead of ideal values.
+- New `calibADCRange!`, `calibADCRange` to select the LV or HV input range of a channel (as set by its jumper) with its own calibration and filter coefficients; new `calibInputFilter!`, `calibInputFilter` to store coefficients; new `calibSource`. A connection warns if the stored calibration is damaged or the board has none.
 - **Changed behavior:** `readSamples` (with `correct_filter_delay = true`) shifts the start by the delays the server reports for image 12 (DAC and ADC path at the current decimation), so recorded and played samples are aligned; the previous correction missed half a sample of the FIR filter and the start of the filters (at decimation 8 with FIR it shifted 5.8 samples too far). `sampleDelay` returns the shift and the remaining fraction of a sample.
 - **Changed behavior:** `masterTrigger!` with `true` throws if a board has no PL clock or lost its configuration, and `readSamples` throws if a board lost its PL clock during the readout; it warns about saturated channels (`saturationCheck!` selects warning, error or nothing).
 - New functions for image 12: `inputFilter!`, `inputFilterBypass!` with `InputFilterCoefficients` and the official default sets; `saturated`, `clearStatusFlags!`; `chirpDAC!`, `checkChirp`; `iqModeDAC!`, `iqDAC!`; `watchdogMode!`, `watchdogTimeout!`, `watchdogAlive!`, `watchdogStatus`; `clockStatus`, `clockCounters`, `resetClock!`, `clearClockStatus!`. Getters of these functions throw a clear error on older images.
@@ -41,7 +45,11 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - `slowADC(rp, channel)` reads the slow analog inputs AI0 to AI3 again and is exported; before, the server did not answer the query and the call ran into the timeout.
 
 ### Server
+- **Changed behavior:** without an own calibration the server uses the factory calibration of the board instead of ideal values (typically 12 % for the ADC, 9 % for the DAC output). An existing calibration is kept.
+- **Changed behavior:** the calibration is stored as a new record (version 4) with LV and HV values, 64-bit numbers and a checksum, in the place of the old one. Calibrations of older servers (version 3) and the factory records of all 125-14 boards are converted. A server before 0.12 cannot read the new record and uses ideal values. See "Calibration Records" in the documentation.
+- **Changed behavior:** `RP:CALib:RESet` restores the factory calibration and needs the configuration mode. A failed write to the EEPROM is reported (error −13).
 - New command `RP:TRIGger:WAIT`: clock cycles a board waits after its trigger (image 12).
+- New commands `RP:CALib:ADC:CH#:RANGe`, `RP:CALib:ADC:CH#:FILTer`, `RP:CALib:SOURce?`. New program `src/tools/rp_calib.c` that shows the calibration of an EEPROM.
 - **Changed behavior:** `RP:MODe CONFIGURATION` is refused while the master trigger is on (issue #97).
 - **Changed behavior:** `RP:TRIGger:ALiVe OFF` returns error −8 while the master trigger is on and −9 if the RAM writer does not stop within 500 ms; before, it ignored the request or waited without limit.
 - New commands for image 12: `RP:ADC:CH#:FILTer`, `RP:ADC:CH#:FILTer:COEFficients`, `RP:ADC:CH#:SATurated?`, `RP:STATus:FLAGs:CLEar`, `RP:DAC:CH#:COMP#:CHIRP`, `RP:DAC:CH#:COMP#:IQMode`, `RP:DAC:CH#:COMP#:IQ`, `RP:WatchDog:TIMEout`, `:ALIVE`, `:STATus?`, `RP:CLOCK:STATus?`, `:COUNTers?`, `:RESet`, `:CLEar`, `:ROLE` (errors −11 and −12), `RP:InstantReset:FORward`, `RP:DELay?`, `RP:DELay:DAC?`, `RP:DELay:ADC?`; on older images they return error −10. `RP:STATus?` bit 5 reports a missing PL clock, bit 6 a lost PL configuration.

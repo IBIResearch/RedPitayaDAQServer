@@ -1952,298 +1952,110 @@ static scpi_result_t RP_CounterTrigger_GetSourceChannel(scpi_t * context) {
 	return SCPI_RES_OK;
 }
 
-// Calibration
-static scpi_result_t RP_Calib_DAC_GetOffset(scpi_t* context) {
+// Calibration. The command tag selects the value (CALIB_ADC_SCALE ...).
+static scpi_result_t RP_Calib_Get(scpi_t* context) {
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-
-	if (channel == 0) {
-		SCPI_ResultFloat(context, calib_params.dac_ch1_offs);
-	} 
-	else if (channel == 1) {
-		SCPI_ResultFloat(context, calib_params.dac_ch2_offs);
-	}
-	else {
-		SCPI_ResultFloat(context, NAN);
- 		return SCPI_RES_ERR;
-	}
-
-	return SCPI_RES_OK;
+	double value = NAN;
+	int result = calib_get(SCPI_CmdTag(context), numbers[0], &value);
+	SCPI_ResultDouble(context, value);
+	return result < 0 ? SCPI_RES_ERR : SCPI_RES_OK;
 }
 
-static scpi_result_t RP_Calib_DAC_SetOffset(scpi_t* context) {
+static scpi_result_t RP_Calib_Set(scpi_t* context) {
 	if (getServerMode() != CONFIGURATION) {
 		return returnSCPIStatus(context, INVALID_MODE);
 	}
-
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	float calibOffset;
-
-	if(!SCPI_ParamFloat(context, &calibOffset, true)){
-		return returnSCPIStatus(context, INVALID_SCPI); 
+	double value;
+	if (!SCPI_ParamDouble(context, &value, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
 	}
-
-	int result = calib_setDACOffset(&calib_params, calibOffset, channel);
-	if (result) {
- 		return returnSCPIStatus(context, result);
-	}
-
-	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-	return returnSCPIStatus(context, SUCCESS);
+	int result = calib_set(SCPI_CmdTag(context), numbers[0], value);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
-static scpi_result_t RP_Calib_DAC_GetScale(scpi_t* context) {
+static const scpi_choice_def_t input_ranges[] = {
+	{"LV", 0},
+	{"HV", 1},
+	SCPI_CHOICE_LIST_END
+};
+
+static scpi_result_t RP_Calib_ADC_GetRange(scpi_t* context) {
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	if (channel == 0) {
-		SCPI_ResultFloat(context, calib_params.dac_ch1_fs);
+	int result = calib_getRange(numbers[0]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
 	}
-	else if (channel == 1) {
-		SCPI_ResultFloat(context, calib_params.dac_ch2_fs);
-	}
-	else {
-		SCPI_ResultFloat(context, NAN);
- 		return SCPI_RES_ERR;
-	}
+	const char * name;
+	SCPI_ChoiceToName(input_ranges, result, &name);
+	SCPI_ResultText(context, name);
 	return SCPI_RES_OK;
 }
 
-static scpi_result_t RP_Calib_DAC_SetScale(scpi_t* context) {
+static scpi_result_t RP_Calib_ADC_SetRange(scpi_t* context) {
 	if (getServerMode() != CONFIGURATION) {
 		return returnSCPIStatus(context, INVALID_MODE);
 	}
-
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	float scale;
-
-	if(!SCPI_ParamFloat(context, &scale, true)){
-		return returnSCPIStatus(context, INVALID_SCPI); 
+	int32_t range;
+	if (!SCPI_ParamChoice(context, input_ranges, &range, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
 	}
-
-	int result = calib_setDACScale(&calib_params, scale, channel);
-	if (result) {
- 		return returnSCPIStatus(context, result);
-	}
-
-	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-	return returnSCPIStatus(context, SUCCESS);
+	int result = calib_setRange(numbers[0], range == 1);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
-static scpi_result_t RP_Calib_DAC_GetLowerLimit(scpi_t* context) {
+// Coefficients in the order of RP:ADC:CH#:FILTer:COEFficients: AA, BB, KK, PP
+static scpi_result_t RP_Calib_ADC_GetFilter(scpi_t* context) {
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	if (channel == 0) {
-		SCPI_ResultFloat(context, calib_params.dac_ch1_lower);
+	calib_filter_t f;
+	int result = calib_getFilter(numbers[0], &f);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
 	}
-	else if (channel == 1) {
-		SCPI_ResultFloat(context, calib_params.dac_ch2_lower);
-	}
-	else {
-		SCPI_ResultFloat(context, NAN);
- 		return SCPI_RES_ERR;
-	}
+	uint32_t coeffs[4] = {f.aa, f.bb, f.kk, f.pp};
+	SCPI_ResultArrayUInt32(context, coeffs, 4, SCPI_FORMAT_ASCII);
 	return SCPI_RES_OK;
 }
 
-static scpi_result_t RP_Calib_DAC_SetLowerLimit(scpi_t* context) {
+static scpi_result_t RP_Calib_ADC_SetFilter(scpi_t* context) {
 	if (getServerMode() != CONFIGURATION) {
 		return returnSCPIStatus(context, INVALID_MODE);
 	}
-
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	float limit;
-
-	if(!SCPI_ParamFloat(context, &limit, true)){
-		return returnSCPIStatus(context, INVALID_SCPI); 
+	uint32_t coeffs[4];
+	for (int i = 0; i < 4; i++) {
+		if (!SCPI_ParamUInt32(context, &coeffs[i], TRUE)) {
+			return returnSCPIStatus(context, INVALID_SCPI);
+		}
 	}
-
-	int result = calib_setDACLowerLimit(&calib_params, limit, channel);
-	if (result) {
- 		return returnSCPIStatus(context, result);
-	}
-
-	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-	return returnSCPIStatus(context, SUCCESS);
-}
-
-static scpi_result_t RP_Calib_DAC_GetUpperLimit(scpi_t* context) {
-	int32_t numbers[1];
-	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	if (channel == 0) {
-		SCPI_ResultFloat(context, calib_params.dac_ch1_upper);
-	}
-	else if (channel == 1) {
-		SCPI_ResultFloat(context, calib_params.dac_ch2_upper);
-	}
-	else {
-		SCPI_ResultFloat(context, NAN);
- 		return SCPI_RES_ERR;
-	}
-	return SCPI_RES_OK;
-}
-
-static scpi_result_t RP_Calib_DAC_SetUpperLimit(scpi_t* context) {
-	if (getServerMode() != CONFIGURATION) {
-		return returnSCPIStatus(context, INVALID_MODE);
-	}
-
-	int32_t numbers[1];
-	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	float limit;
-
-	if(!SCPI_ParamFloat(context, &limit, true)){
-		return returnSCPIStatus(context, INVALID_SCPI); 
-	}
-
-	int result = calib_setDACUpperLimit(&calib_params, limit, channel);
-	if (result) {
- 		return returnSCPIStatus(context, result);
-	}
-
-	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-	return returnSCPIStatus(context, SUCCESS);
-}
-
-static scpi_result_t RP_Calib_ADC_GetOffset(scpi_t* context) {
-	int32_t numbers[1];
-	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	if (channel == 0) {
-		SCPI_ResultFloat(context, calib_params.adc_ch1_offs);
-	} 
-	else if (channel == 1) {
-		SCPI_ResultFloat(context, calib_params.adc_ch2_offs);
-	}
-	else {
-		SCPI_ResultFloat(context, NAN);
- 		return SCPI_RES_ERR;
-	}
-
-	return SCPI_RES_OK;
-}
-
-static scpi_result_t RP_Calib_ADC_SetOffset(scpi_t* context) {
-	if (getServerMode() != CONFIGURATION) {
-		return returnSCPIStatus(context, INVALID_MODE);
-	}
-
-	int32_t numbers[1];
-	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	float offset;
-
-	if(!SCPI_ParamFloat(context, &offset, true)){
-		return returnSCPIStatus(context, INVALID_SCPI); 
-	}
-
-	int result = calib_setADCOffset(&calib_params, offset, channel);
-	if (result) {
- 		return returnSCPIStatus(context, result);
-	}
-
-	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-	return returnSCPIStatus(context, SUCCESS);
-}
-
-static scpi_result_t RP_Calib_ADC_GetScale(scpi_t* context) {
-	int32_t numbers[1];
-	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	if (channel == 0) {
-		SCPI_ResultFloat(context, calib_params.adc_ch1_fs);
-	}
-	else if (channel == 1) {
-		SCPI_ResultFloat(context, calib_params.adc_ch2_fs);
-	}
-	else {
-		SCPI_ResultFloat(context, NAN);
- 		return SCPI_RES_ERR;
-	}
-	return SCPI_RES_OK;
-}
-
-static scpi_result_t RP_Calib_ADC_SetScale(scpi_t* context) {
-	if (getServerMode() != CONFIGURATION) {
-		return returnSCPIStatus(context, INVALID_MODE);
-	}
-
-	int32_t numbers[1];
-	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	float scale;
-
-	if(!SCPI_ParamFloat(context, &scale, true)){
-		return returnSCPIStatus(context, INVALID_SCPI); 
-	}
-
-	int result = calib_setADCScale(&calib_params, scale, channel);
-	if (result) {
- 		return returnSCPIStatus(context, result);
-	}
-
-	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-	return returnSCPIStatus(context, SUCCESS);
+	calib_filter_t f = {.aa = coeffs[0], .bb = coeffs[1], .kk = coeffs[2], .pp = coeffs[3]};
+	int result = calib_setFilter(numbers[0], &f);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
 static scpi_result_t RP_Calib_GetFlags(scpi_t* context) {
-	rp_calib_params_t calib = calib_GetParams();
-	SCPI_ResultInt32(context, (int) calib.set_flags);
+	SCPI_ResultInt32(context, calib_getFlags());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_Calib_GetSource(scpi_t* context) {
+	SCPI_ResultText(context, calib_getSource());
 	return SCPI_RES_OK;
 }
 
 static scpi_result_t RP_ResetCalibration(scpi_t * context) {
-	rp_calib_params_t calib_params = calib_GetDefaultCalib();
-  	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-  	return returnSCPIStatus(context, SUCCESS);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int result = calib_restoreFactory();
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
 const scpi_command_t scpi_commands[] = {
@@ -2428,18 +2240,23 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:CounterTrigger:SouRCe:CHANnel", .callback = RP_CounterTrigger_SetSourceChannel,},
 	
 	/* Calibration */
-	{.pattern = "RP:CALib:DAC:CHannel#:OFFset?", .callback = RP_Calib_DAC_GetOffset,},
-	{.pattern = "RP:CALib:DAC:CHannel#:OFFset", .callback = RP_Calib_DAC_SetOffset,},
-	{.pattern = "RP:CALib:DAC:CHannel#:SCAle?", .callback = RP_Calib_DAC_GetScale,},
-	{.pattern = "RP:CALib:DAC:CHannel#:SCAle", .callback = RP_Calib_DAC_SetScale,},
-	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:LOWer?", .callback = RP_Calib_DAC_GetLowerLimit,},
-	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:LOWer", .callback = RP_Calib_DAC_SetLowerLimit,},
-	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:UPper?", .callback = RP_Calib_DAC_GetUpperLimit,},
-	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:UPper", .callback = RP_Calib_DAC_SetUpperLimit,},
-	{.pattern = "RP:CALib:ADC:CHannel#:OFFset?", .callback = RP_Calib_ADC_GetOffset,},
-	{.pattern = "RP:CALib:ADC:CHannel#:OFFset", .callback = RP_Calib_ADC_SetOffset,},
-	{.pattern = "RP:CALib:ADC:CHannel#:SCAle?", .callback = RP_Calib_ADC_GetScale,},
-	{.pattern = "RP:CALib:ADC:CHannel#:SCAle", .callback = RP_Calib_ADC_SetScale,},
+	{.pattern = "RP:CALib:DAC:CHannel#:OFFset?", .callback = RP_Calib_Get, .tag = CALIB_DAC_OFFSET,},
+	{.pattern = "RP:CALib:DAC:CHannel#:OFFset", .callback = RP_Calib_Set, .tag = CALIB_DAC_OFFSET,},
+	{.pattern = "RP:CALib:DAC:CHannel#:SCAle?", .callback = RP_Calib_Get, .tag = CALIB_DAC_SCALE,},
+	{.pattern = "RP:CALib:DAC:CHannel#:SCAle", .callback = RP_Calib_Set, .tag = CALIB_DAC_SCALE,},
+	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:LOWer?", .callback = RP_Calib_Get, .tag = CALIB_DAC_LOWER,},
+	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:LOWer", .callback = RP_Calib_Set, .tag = CALIB_DAC_LOWER,},
+	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:UPper?", .callback = RP_Calib_Get, .tag = CALIB_DAC_UPPER,},
+	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:UPper", .callback = RP_Calib_Set, .tag = CALIB_DAC_UPPER,},
+	{.pattern = "RP:CALib:ADC:CHannel#:OFFset?", .callback = RP_Calib_Get, .tag = CALIB_ADC_OFFSET,},
+	{.pattern = "RP:CALib:ADC:CHannel#:OFFset", .callback = RP_Calib_Set, .tag = CALIB_ADC_OFFSET,},
+	{.pattern = "RP:CALib:ADC:CHannel#:SCAle?", .callback = RP_Calib_Get, .tag = CALIB_ADC_SCALE,},
+	{.pattern = "RP:CALib:ADC:CHannel#:SCAle", .callback = RP_Calib_Set, .tag = CALIB_ADC_SCALE,},
+	{.pattern = "RP:CALib:ADC:CHannel#:RANGe?", .callback = RP_Calib_ADC_GetRange,},
+	{.pattern = "RP:CALib:ADC:CHannel#:RANGe", .callback = RP_Calib_ADC_SetRange,},
+	{.pattern = "RP:CALib:ADC:CHannel#:FILTer?", .callback = RP_Calib_ADC_GetFilter,},
+	{.pattern = "RP:CALib:ADC:CHannel#:FILTer", .callback = RP_Calib_ADC_SetFilter,},
+	{.pattern = "RP:CALib:SOURce?", .callback = RP_Calib_GetSource,},
 	{.pattern = "RP:CALib:FLAGs", .callback = RP_Calib_GetFlags,},
 	{.pattern = "RP:CALib:RESet", .callback = RP_ResetCalibration,},
 
