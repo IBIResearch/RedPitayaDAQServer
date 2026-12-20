@@ -1,6 +1,6 @@
 # FPGA Development
 
-There may be needs to change the FPGA image. The following explains how this can be done.
+There may be needs to change the FPGA image. The following explains how this can be done. The registers of the image are listed in the [Register Map](registers.md).
 
 ## Preparation
 

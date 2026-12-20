@@ -18,6 +18,34 @@ The clock is distributed from the master to the first slave via an SATA cable (g
 
 In order to send a mutual trigger signal for starting the acquisition and the signal generation, you also have to connect the master's `DIO5_P` pin with the `DIO0_P` pin of all devices including the master.
 
+## Gen 2 boards
+
+The STEMlab 125-14 Pro and Pro Z7020 Gen 2 have USB-C connectors S1 and S2 in place of the SATA connectors. The base model of Gen 2 has none and cannot be part of a cluster.
+
+* Connect S1 of a board with S2 of the next one, starting at the master. S1 is the output and S2 the input.
+* S1 and S2 carry the clock and the trigger, not USB. Never connect them to a USB port of a computer, a charger or another device.
+* Slaves need a hardware modification, see below.
+* Use either only Gen 1 or only Gen 2 boards in a cluster.
+* On boards without the modification, the pin `ADC CLK SEL` on the connector E2 selects the clock of the ADC: connected to GND, the board expects an external clock; open or at 3.3 V, it uses its own oscillator. On Gen 1 boards this pin is GND. An extension board made for Gen 1 can therefore switch a Gen 2 board to the external clock, without which the image does not run ([migration guide](https://redpitaya.readthedocs.io/en/latest/developerGuide/hardware/migration_guide/migration_guide_OG_Gen2.html)).
+
+### Modification of the slaves
+
+As on Gen 1, the ADC of a slave has to take its clock from the FPGA. Move the 0 Ohm resistors R78 and R80 (red) to R81 and R82 (green). They are on the bottom side of the board:
+
+![Position of the resistors on the bottom side](./assets/gen2_clock_resistors.png)
+
+R78 and R80 connect the clock multiplexer U8 to the ADC, R81 and R82 connect the FPGA to it (`FCLK_P`, `FCLK_N`). R78 and R80 must not stay on the board, otherwise U8 and the FPGA drive the same lines. `ADC CLK SEL` then has no effect on the ADC.
+
+![Clock selection of the ADC](./assets/gen2_clock_schematic.png)
+
+Both images are taken from the [schematic](https://downloads.redpitaya.com/doc/Schematics/Schematics_STEM_125-14_PRO_Gen2_V2r0_RevA.pdf) of the STEMlab 125-14 Pro Gen 2 V2r0 by Red Pitaya (sheets 4 and 11, colored circles added). Compare the resistor numbers with the schematic if you have another model or board revision. The modification is derived from the schematic and has not been tested yet.
+
+### State of the support
+
+A cluster of Gen 2 boards has not been tested with this project yet. Red Pitaya itself recommends another method of synchronization for Gen 2, with clock and trigger over the connectors E1 and E2; this project does not support it.
+
+For the output voltages of Gen 2 boards see [Calibration](generation.md#Calibration).
+
 ## Starting all boards together
 
 The trigger over SATA passes from board to board. Each board starts its output and recording 3 clock cycles (24 ns) plus the signal run time after the one before, in total about 30 ns per cable. The lag is constant, so it appears as a fixed phase between the boards: 0.3° at 25 kHz and 11° at 1 MHz between neighbors.

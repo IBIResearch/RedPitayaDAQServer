@@ -22,6 +22,25 @@ The ramp down has to be started either by a SCPI command or by a flag from a seq
 
 When a client disconnects or another client connects, the server ramps down the channels with ramping enabled and then sets all outputs to zero, including the offsets. A new connection waits for this; if it takes longer than 3 s the server refuses the connection, and the client has to connect again later. The master trigger stays on, because switching it off would stop the other boards of a cluster without a ramp. `RedPitayaCluster` stops such a trigger, with a warning, once all boards are connected. After connecting with `RedPitaya`, call `stopSequence!(rp)`; until then the server refuses the configuration mode. `RedPitayaCluster([host])` does this for a single board as well.
 
+## How the Outputs Stop
+Switching the trigger off stops all outputs at once. Stops caused by software and the instant reset ramp down the channels with ramping enabled. A channel without ramping has no ramp in any of these cases and stops at once, so enable ramping on every channel that drives a current through a coil.
+
+| Cause | Channels with ramping | Slow outputs |
+| :--- | :--- | :--- |
+| `masterTrigger!(rp, false)`, external trigger goes low | stop at once | stop at once |
+| SATA cable of a slave pulled (that board and those behind it) | stop at once | stop at once |
+| `stopSequence!` | ramp down, then the trigger goes off | stop with the trigger |
+| `startRampDown!`, ramp-down step of a sequence | ramp down | continue |
+| End of a sequence | ramp down | stop after the ramp |
+| Client disconnects, or another client connects | ramp down | stop after the ramp |
+| Client is lost, for example by a pulled network cable | ramp down, after about 10 s | stop after the ramp |
+| Instant reset (`DIO3_P`, `enableInstantReset!`) | ramp down | stop at once |
+| Server crashes or hangs (watchdog) | ramp down, after 0.1 s | stop at once |
+
+An external controller that wants a smooth stop uses the instant reset first and switches the trigger off when the ramp has finished. With an external trigger, low levels shorter than 64 ns are ignored.
+
+In a cluster the trigger of the master stops all boards at once. An instant reset or the watchdog of one board only stops this board; with `instantResetForwarding!(rpc, true)` the boards behind it in the SATA chain ramp down as well.
+
 ## Sequences
 The FPGA image features a LUT containing values for all output channels. This LUT is treated as a ring-buffer through which the image iterates and outputs the values on their respective channel. The image can be configured to increment its LUT access every n samples. One period of a value is also called a step. A sequence is a series of steps and the number of times this series is to be repeated.
 

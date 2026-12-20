@@ -27,6 +27,7 @@ makedocs(
                           "Continous Signal Acquisition" => "examples/producerConsumer.md", 
                           "Resync" => "examples/resync.md",],
         "FPGA Development" => "fpga.md",
+        "Register Map" => "registers.md",
         "Development Tips" => "devtips.md",
         #"Getting Started" => "overview.md",
     ],

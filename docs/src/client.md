@@ -23,6 +23,9 @@ RedPitayaDAQServer.RedPitayaCluster
 RedPitayaDAQServer.RedPitayaCluster(::Vector{String}, ::Int64, ::Int64)
 RedPitayaDAQServer.length(::RedPitayaCluster)
 RedPitayaDAQServer.master
+RedPitayaDAQServer.setTimeout
+RedPitayaDAQServer.getTimeout
+RedPitayaDAQServer.getLog
 ```
 ## ADC Configuration
 ```@docs
@@ -116,6 +119,7 @@ RedPitayaDAQServer.complexAmplitudeDAC!
 RedPitayaDAQServer.complexAmplitudeDAC
 RedPitayaDAQServer.watchdogMode!
 RedPitayaDAQServer.watchdogTimeout!
+RedPitayaDAQServer.watchdogTimeout
 RedPitayaDAQServer.watchdogAlive!
 RedPitayaDAQServer.watchdogStatus
 RedPitayaDAQServer.ClockStatus
@@ -126,6 +130,8 @@ RedPitayaDAQServer.clearClockStatus!
 RedPitayaDAQServer.BoardRole
 RedPitayaDAQServer.boardRole
 RedPitayaDAQServer.boardRole!
+RedPitayaDAQServer.enableInstantReset!
+RedPitayaDAQServer.enableInstantReset
 RedPitayaDAQServer.instantResetForwarding
 RedPitayaDAQServer.instantResetForwarding!
 RedPitayaDAQServer.stopTransmission

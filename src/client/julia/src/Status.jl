@@ -18,6 +18,12 @@ watchdogMode(rp::RedPitaya) = occursin("ON", query(rp, "RP:WatchDogMode?"))
 Set the watchdog timeout in seconds (default 0.1). Only in configuration mode.
 """
 watchdogTimeout!(rp::RedPitaya, seconds) = query(rp, string("RP:WatchDog:TIMEout ", Float64(seconds)), Bool)
+
+"""
+    watchdogTimeout(rp::RedPitaya)
+
+Return the watchdog timeout in seconds.
+"""
 watchdogTimeout(rp::RedPitaya) = (requireImage(rp, 12); query(rp, "RP:WatchDog:TIMEout?", Float64))
 
 """

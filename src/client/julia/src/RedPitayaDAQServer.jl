@@ -583,13 +583,17 @@ scpiReturn(f::Function) = typeof(nothing)
 
 export setTimeout
 """
-    Set the global timeout used in all functions of the package
+    setTimeout(seconds)
+
+Set the timeout used in all functions of the package (default 5 s).
 """
 setTimeout(_timeoutParam::T) where T <: Real = global _timeout[] = _timeoutParam
 
 export getTimeout
 """
-    Get the global timeout used in all functions of the package
+    getTimeout()
+
+Return the timeout used in all functions of the package in seconds.
 """
 getTimeout() = _timeout[]
 
