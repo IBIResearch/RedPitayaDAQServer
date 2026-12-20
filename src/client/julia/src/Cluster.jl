@@ -433,6 +433,7 @@ Each element of the result array is again an array containing the return values 
 An element of an inner array is `nothing` if the command has no return value.
 """
 function execute!(rpc::RedPitayaCluster, batch::ScpiBatch)
+  foreach(((f, args),) -> warnLongRamp(f, args...), batch.cmds)
   # Send cmd after cmd to each "affected" RedPitaya
   cmds = [Vector{String}() for i =1:length(rpc)]
   for (f, args) in batch.cmds

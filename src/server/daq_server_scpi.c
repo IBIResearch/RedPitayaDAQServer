@@ -116,7 +116,7 @@ static bool controlThreadStarted = false;
 static bool commThreadStarted = false;
 
 // A new client waits this long for the end of the last session. Shorter than the reply timeout of the
-// client (5 s by default), so it gets the refusal.
+// client (5 s by default), so it gets the refusal. rampingDAC! of the client warns about longer ramps.
 #define SESSION_END_TIMEOUT_MS 3000
 
 bool slowDACInterpolation = false;

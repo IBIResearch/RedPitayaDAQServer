@@ -7,8 +7,12 @@ command="/media/mmcblk0p1/apps/RedPitayaDAQServer/build/server/daq_server_scpi"
 command_args=""
 #command_user="root"
 pidfile="/run/$RC_SVCNAME/$RC_SVCNAME.pid"
-#start_stop_daemon_args="--quiet"
-command_background="yes"
+# Restart after a crash. The new server switches the trigger off, also for the other boards of a cluster, so
+# the delay leaves time for the ramp-down by the watchdog; rampingDAC! warns about ramps that take longer.
+supervisor=supervise-daemon
+respawn_delay=3
+respawn_max=10
+respawn_period=300
 # stderr carries the log when the log file on the SD card cannot be written
 error_log="/var/log/$RC_SVCNAME/stderr.log"
 

@@ -471,6 +471,7 @@ Executes all commands of the given batch. Returns an array of the results in the
 An element is `nothing` if the command has no return value.
 """
 function execute!(rp::RedPitaya, batch::ScpiBatch)
+  foreach(((f, args),) -> warnLongRamp(f, args...), batch.cmds)
   lock(rp.lock) do
     # Send everything first
     cmds = join([scpiCommand(f, args...) for (f, args) in batch.cmds], rp.delim)
