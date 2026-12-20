@@ -24,7 +24,8 @@ watchdogTimeout(rp::RedPitaya) = (requireImage(rp, 12); query(rp, "RP:WatchDog:T
     watchdogAlive!(rp::RedPitaya, val::Bool)
 
 With `true`, the alive signal on DIO4_P pauses while the watchdog is not fed, so an external
-controller that monitors the alive signal also detects a dead server.
+controller that monitors the alive signal also detects a dead server. The server feeds it also while
+no client is connected. Off after a start of the server.
 """
 watchdogAlive!(rp::RedPitaya, val::Bool) = query(rp, string("RP:WatchDog:ALIVE ", val ? "ON" : "OFF"), Bool)
 watchdogAlive(rp::RedPitaya) = (requireImage(rp, 12); occursin("ON", query(rp, "RP:WatchDog:ALIVE?")))

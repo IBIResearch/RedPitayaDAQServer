@@ -48,6 +48,7 @@
 #include <arpa/inet.h>
 #include <sys/types.h> 
 #include <sys/select.h>
+#include <poll.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <pthread.h>
@@ -245,6 +246,26 @@ static bool joinThreads(int timeoutMs) {
 	return true;
 }
 
+// Between sessions the main thread feeds the watchdog, so the alive signal shows a running server also
+// without a client. Not before the control thread of the last session is joined: if it hangs, the
+// feeding stops.
+static void feedWatchdogBetweenSessions() {
+	if (initialized && !controlThreadStarted)
+		feedWatchdog();
+}
+
+// Waits for a command connection. Meanwhile it joins the threads of a session that has ended.
+static int acceptCommandConnection(int listenfd) {
+	struct pollfd pfd = { .fd = listenfd, .events = POLLIN, .revents = 0 };
+	do {
+		if (commThreadStarted && !commThreadRunning)
+			joinThreads(0);
+		feedWatchdogBetweenSessions();
+	} while (poll(&pfd, 1, 10) <= 0);
+	clilen = sizeof (cliaddr);
+	return accept(listenfd, (struct sockaddr *) &cliaddr, &clilen);
+}
+
 // Answers the first command of a client with BUSY and a reason, then closes its connections.
 static void refuseBusy(int commandFd, int dataFd) {
 	static const char reply[] = "BUSY the last session is still ending\n";
@@ -381,8 +402,7 @@ int main(int argc, char** argv) {
 	while (true) {
 		logger_flush();
 		printf("\033[0m");
-		clilen = sizeof (cliaddr);
-		int clifdTmp = accept(listenfd, (struct sockaddr *) &cliaddr, &clilen);
+		int clifdTmp = acceptCommandConnection(listenfd);
 		if (clifdTmp >= 0) {
 			LOG_INFO("Connection established %s\r\n", inet_ntoa(cliaddr.sin_addr));
 			// The SCPI library writes a reply in several small writes (value, then line end);
@@ -401,13 +421,14 @@ int main(int argc, char** argv) {
 			struct timespec start, nowTs;
 			clock_gettime(CLOCK_MONOTONIC, &start);
 			while (!gotData && !closedEarly) {
+				feedWatchdogBetweenSessions();
 				clock_gettime(CLOCK_MONOTONIC, &nowTs);
 				if (nowTs.tv_sec - start.tv_sec >= 3) break;
 				fd_set rd;
 				FD_ZERO(&rd);
 				FD_SET(datasockfd, &rd);
 				FD_SET(clifdTmp, &rd);
-				struct timeval tv = { .tv_sec = 0, .tv_usec = 100000 };
+				struct timeval tv = { .tv_sec = 0, .tv_usec = 10000 };
 				if (select(MAX(datasockfd, clifdTmp) + 1, &rd, NULL, NULL, &tv) > 0) {
 					char peek;
 					if (FD_ISSET(clifdTmp, &rd) && recv(clifdTmp, &peek, 1, MSG_PEEK | MSG_DONTWAIT) == 0)

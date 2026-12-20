@@ -454,6 +454,9 @@ void* communicationThread(void* p) {
 		// Loop exit; the main thread joins this thread and the control thread
 		if(!commThreadRunning) {
 			stopTx();
+			// The trigger can still be on; an offset would stay at the outputs
+			setOffset(0, 0);
+			setOffset(0, 1);
 			//setMasterTrigger(OFF);
 			controlThreadRunning = false;
 			break;

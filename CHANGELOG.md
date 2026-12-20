@@ -67,6 +67,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - A damaged bitfile is detected and no longer hangs the board.
 - The log file is limited to 4 MB with 2 backups; before, it was 1 GiB with 5 backups. A larger file becomes a backup at the first new entry.
 - The server is started again 3 s after a crash, by the new service script (`make install`). The trigger is off then.
+- **Changed behavior:** the offsets of the fast outputs are set to zero at the end of a session (issue #98); before, the next trigger put them out again.
 - A new connection waits up to 3 s for the end of the last session, including its ramp-down. After that the server answers the first command with `BUSY` and closes the connection; before, the client ran into its timeout.
 - New commands `RP:DAC:CHannel#:COMPonent#:AWG` and `AWG?`; `:SIGnaltype` and `:AMPlitude` work for component 3.
 - A complex amplitude is refused on a channel whose H-bridge is on, and the H-bridge on a channel with a complex amplitude (error −16). It needs the waveform `SINE` (error −17) and is switched on and off in configuration mode. It replaces `amplitudeDAC!` and `phaseDAC!` of the component, which are refused while it is on (error −18).
