@@ -74,7 +74,7 @@ void setServerMode(serverMode_t mode) {
 	serverMode = mode;
 }
 
-sequenceState_t seqState;
+_Atomic sequenceState_t seqState;
 
 // Transmission 
 transmissionState_t transmissionState;
@@ -95,10 +95,10 @@ int numSlowDACLostSteps = 0;
 
 // Performance data
 struct performance perf;
-uint8_t avgDeltaControl = 0;
-uint8_t avgDeltaSet = 0;
-uint8_t minDeltaControl = 0;
-uint8_t maxDeltaSet = 0;
+_Atomic uint8_t avgDeltaControl = 0;
+_Atomic uint8_t avgDeltaSet = 0;
+_Atomic uint8_t minDeltaControl = 0;
+_Atomic uint8_t maxDeltaSet = 0;
 
 int64_t channel;
 
@@ -108,8 +108,8 @@ bool initialized = false;
 // RP:CLOCK:RESet/CLEar, never during a session.
 bool plDefaultsPending = false;
 // Run flags of the control and communication threads (read in their loops from other threads)
-volatile bool controlThreadRunning = false;
-volatile bool commThreadRunning = false;
+atomic_bool controlThreadRunning = false;
+atomic_bool commThreadRunning = false;
 // Whether pControl / pComm hold a thread that has not been joined yet. Only the main thread
 // creates and joins them, so a new connection never runs alongside the previous one's threads
 // (they share the SCPI context, the socket variables and the transfer buffer).

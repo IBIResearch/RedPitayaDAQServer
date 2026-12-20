@@ -82,6 +82,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - New commands `RP:CALib:ADC:CH#:RANGe`, `RP:CALib:ADC:CH#:FILTer`, `RP:CALib:SOURce?`. New program `src/tools/rp_calib.c` that shows the calibration of an EEPROM.
 - **Changed behavior:** `RP:MODe CONFIGURATION` is refused while the master trigger is on (issue #97).
 - **Changed behavior:** `RP:TRIGger:ALiVe OFF` returns error −8 while the master trigger is on and −9 if the RAM writer does not stop within 500 ms; before, it ignored the request or waited without limit.
+- Fix reports of lost steps that could get lost when a readout set its own error flags at the same moment, and extreme values missing in the DAC performance data.
 - New commands for image 12: `RP:ADC:CH#:FILTer`, `RP:ADC:CH#:FILTer:COEFficients`, `RP:ADC:CH#:SATurated?`, `RP:STATus:FLAGs:CLEar`, `RP:DAC:CH#:COMP#:CHIRP`, `:CHIRP:END`, `RP:DAC:CH#:COMP#:CAMPlitude`, `:CAMPlitude:MODe`, `RP:WatchDog:TIMEout`, `:ALIVE`, `:STATus?`, `RP:CLOCK:STATus?`, `:COUNTers?`, `:RESet`, `:CLEar`, `:ROLE` (errors −11 and −12), `RP:InstantReset:FORward`, `RP:DELay?`, `RP:DELay:DAC?`, `RP:DELay:ADC?`; on older images they return error −10. `RP:STATus?` bit 5 reports a missing PL clock, bit 6 a lost PL configuration.
 - `RP:VERsion:IMAGe?` reports the image version without the feature bits of the version register.
 - `RP:PERF?` replies also outside a data transfer.

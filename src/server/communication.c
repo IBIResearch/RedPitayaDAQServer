@@ -424,14 +424,13 @@ void sendADCPerformanceDataToClient(bool transferOnly) {
 
 void sendDACPerformanceDataToClient(bool transferOnly) {
 	// TODO update performance values to larger bit size
-	uint8_t perfValues[4] = {avgDeltaControl, avgDeltaSet, minDeltaControl, maxDeltaSet};
+	// Reading the extremes starts the next interval; the control thread can update them at any time
+	uint8_t perfValues[4] = {avgDeltaControl, avgDeltaSet, atomic_exchange(&minDeltaControl, 0xFF), atomic_exchange(&maxDeltaSet, 0x00)};
 	int n = 0;
 	n = writeAll(newdatasockfd, perfValues, sizeof(uint8_t) * 4, transferOnly);
 	if (n < 0) {
 		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending DAC performance data");
 	}
-	minDeltaControl = 0xFF; //Race condition
-	maxDeltaSet = 0x00; 
 }
 
 void sendStatusToClient() {
