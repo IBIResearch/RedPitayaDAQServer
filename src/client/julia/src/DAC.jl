@@ -548,7 +548,7 @@ scpiReturn(::typeof(instantResetTriggered)) = Bool
     instantResetForwarding!(rp::RedPitaya, val::Bool)
 
 Pass an instant reset of `rp` on to the next board over the SATA cable (FPGA image 12 and later;
-off by default). It needs the trigger propagation of `rp`, and the next board acts on it if its
+off by default), and also the stop by the watchdog when the server of `rp` does not run. It needs the trigger propagation of `rp`, and the next board acts on it if its
 instant reset is enabled ([`enableInstantReset!`](@ref)).
 """
 function instantResetForwarding!(rp::RedPitaya, val::Bool)

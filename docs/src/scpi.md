@@ -141,7 +141,7 @@ These commands need FPGA image 12 or later; on older images they return error �
 | RP:CLOCK:COUNTers? | | Return timed-out (bits 31:16) and blocked (15:0) register accesses | Any | RP:CLOCK:COUNT? |
 | RP:CLOCK:ROLE | PRIMARY, SECONDARY, STANDALONE | Set the clock source: own ADC clock, SATA clock, or clock of the processor for a board modified as a secondary. A change applies the default configuration. Error −11: DIO0_N is high and forces SECONDARY, −12: no clock in this role | C | RP:CLOCK:ROLE SECONDARY |
 | RP:CLOCK:ROLE? | | Return the role of the board | Any | RP:CLOCK:ROLE? |
-| RP:InstantReset:FORward | ON, OFF | Pass an instant reset on to the next board over SATA | Any | RP:IR:FOR ON |
+| RP:InstantReset:FORward | ON, OFF | Pass an instant reset and a stop by the watchdog on to the next board over SATA | Any | RP:IR:FOR ON |
 | RP:InstantReset:FORward? | | Return whether the instant reset is passed on | Any | RP:IR:FOR? |
 | RP:CLOCK:RESet | | Reset the MMCMs and apply the default configuration | C | RP:CLOCK:RES |
 | RP:CLOCK:CLEar | | Clear the sticky clock status; apply the default configuration if it was lost | C | RP:CLOCK:CLE |

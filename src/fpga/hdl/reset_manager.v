@@ -2,8 +2,8 @@
 
 module reset_manager #
 (
-    parameter integer ALIVE_SIGNAL_LOW_TIME = 100, // in milliseconds
-    parameter integer ALIVE_SIGNAL_HIGH_TIME = 10, // in milliseconds
+    parameter integer ALIVE_SIGNAL_LOW_TIME = 50, // in milliseconds
+    parameter integer ALIVE_SIGNAL_HIGH_TIME = 50, // in milliseconds
     parameter integer RAMWRITER_DELAY = 1 // in milliseconds
 )
 (
@@ -87,11 +87,12 @@ stop at once.
 
 /*
 Forwarding of the instant reset over SATA: the only data lane carries the trigger level.
-After an instant reset (from DIO3_P or received over SATA) the lane goes low for 2 of
-every 8 cycles until the trigger goes off. The glitch filter of the next board keeps its
-trigger on, and its detector sees the pulses and acts like on an instant reset of its own.
-If the instant reset is already active when the trigger rises, the trigger is not
-forwarded: the next board would otherwise start its output before it detects the pulses.
+After an instant reset (from DIO3_P or received over SATA), or when the watchdog of this
+board is not fed, the lane goes low for 2 of every 8 cycles until the trigger goes off. The
+glitch filter of the next board keeps its trigger on, and its detector sees the pulses and
+acts like on an instant reset of its own.
+If one of the two is already active when the trigger rises, the trigger is not forwarded:
+the next board would otherwise start its output before it detects the pulses.
 */
 
 /*
@@ -103,8 +104,8 @@ Bit 3 => Start ramp down channel 1
 Bit 4-7 => unused
 */
 
-localparam integer ALIVE_SIGNAL_LOW_TIME_CYCLES = 12500000;//(125000000/ALIVE_SIGNAL_LOW_TIME)*1000;
-localparam integer ALIVE_SIGNAL_HIGH_TIME_CYCLES = 1250000;//(125000000/ALIVE_SIGNAL_HIGH_TIME)*1000;
+localparam integer ALIVE_SIGNAL_LOW_TIME_CYCLES = 6250000;//(125000000/ALIVE_SIGNAL_LOW_TIME)*1000;
+localparam integer ALIVE_SIGNAL_HIGH_TIME_CYCLES = 6250000;//(125000000/ALIVE_SIGNAL_HIGH_TIME)*1000;
 
 reg triggerState = 0;
 reg masterTriggerState_pre = 0;
@@ -403,8 +404,9 @@ wire instantResetRequest = (instant_reset_in_int || sata_instant_reset) && reset
 
 // Forwarding of the instant reset over SATA
 wire forward_instant_reset = ctrl_cfg[322];
-reg forward_pulses = 0; // instant reset while the trigger was on
-reg forward_block = 0;  // instant reset active when the trigger rose
+wire forwardRequest = forward_instant_reset && (instantResetRequest || wd_expired);
+reg forward_pulses = 0; // request while the trigger was on
+reg forward_block = 0;  // request active when the trigger rose
 reg [2:0] forward_phase = 0;
 reg forward_low = 0;
 always @(posedge clk)
@@ -412,13 +414,13 @@ begin
     if (!triggerForward)
     begin
         forward_pulses <= 0;
-        forward_block <= forward_instant_reset && instantResetRequest;
+        forward_block <= forwardRequest;
         forward_phase <= 0;
         forward_low <= 0;
     end
     else
     begin
-        if (forward_instant_reset && instantResetRequest)
+        if (forwardRequest)
             forward_pulses <= 1;
         forward_phase <= forward_phase + 1;
         forward_low <= forward_pulses && forward_phase[2:1] == 0;

@@ -9,7 +9,7 @@ The project uses most but not all connections that are used in the original RedP
 * `DIO1_P` is the input for the watchdog (see configuration register section for further details)
 * `DIO2_P` is used to acknowledge a received watchdog signal.
 * `DIO3_P` is the instant reset. When it is enabled (`enableInstantReset!`), a high level stops the DAC outputs: channels with ramping enabled ramp down, the others stop at once. The outputs stay off until the trigger is off and `DIO3_P` is low again; a trigger that rises while `DIO3_P` is high does not start them. With `instantResetForwarding!`, the boards of a cluster pass the instant reset on over the SATA cables, so only the master needs this connection.
-* `DIO4_P` outputs a high for 10 ms after a 100 ms pause on low to provide an alive signal.
+* `DIO4_P` provides an alive signal: 50 ms high, 50 ms low (10 ms high, 100 ms low before FPGA image 12). With `watchdogAlive!` it pauses on low while the server does not run.
 * `DIO5_P` can be set to high via the configuration register to provide the mutual trigger signal.
 * `DIO7_P`, `DIO7_N`, `DIO6_P`, `DIO6_N`, `DIO5_N`, `DIO4_N`, `DIO3_N`, `DIO2_N` can be used as arbitrary outputs set via the server.
 * `DIO2_N` (LSB) to `DIO4_N` (MSB) can output a 3-bit counter configurable by `counterSamplesPerStep!` (deactivate with 0)

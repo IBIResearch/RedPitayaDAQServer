@@ -205,6 +205,7 @@ end
 
 As with single RedPitaya, but applied to all RedPitayas in a cluster. `true` also enables the
 instant reset of all of them, so that one wire to `DIO3_P` of the master stops the cluster.
+When the server of a RedPitaya dies, its watchdog also stops the RedPitayas behind it in the chain.
 If the instant reset is active when the trigger rises, the slaves do not get the trigger.
 """
 function instantResetForwarding!(rpc::RedPitayaCluster, val::Bool)

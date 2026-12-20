@@ -9,6 +9,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - **Changed behavior:** the recorded samples are delayed by 8 clock cycles (64 ns) more than with image 11, with and without the new input filter. The client corrects the start of a readout for the delays of the image, see below.
 - **Changed behavior:** the receive chain limits values to ±32767 instead of wrapping around to the opposite sign, with the FIR filter on and off; the ADC code −8192 is passed on as −8191.
 - **Changed behavior:** low glitches on the external and the SATA trigger shorter than 64 ns are ignored; switching the trigger off acts 56 ns later.
+- **Changed behavior:** the alive signal on `DIO4_P` is 50 ms high and 50 ms low; before, it was 10 ms high and 100 ms low. Optionally it pauses while the server does not run (`watchdogAlive!`).
 - **Changed behavior:** a watchdog between server and FPGA is on by default (timeout 0.1 s). If the server stops feeding it while the trigger is on (server killed or hanging), the channels with ramping enabled ramp down, the others and the slow DAC (PDM) outputs stop, and the output stays off until the trigger is switched off.
 - New input correction filter for the analog input stage of each receive channel, bypassed by default. Its output has 16 bits, and it carries rounding errors along, so it adds no offset that depends on the signal (the official filter is off by up to several ADC codes).
 - New saturation flags per receive channel (ADC at its limit, input filter at its limit, output limited).
@@ -22,7 +23,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - The role of a board (primary, secondary) can be set by software; the jumper on `DIO0_N` is not needed any more, and a high level there still forces secondary. The pin is averaged over 84 ms when the role is chosen and ignored afterwards, so hum or noise on an open pin does not make a board secondary.
 - New standalone role: a board modified as a secondary runs without SATA clock on a clock of its processor, for tests of a single board.
 - Fix the DAC outputs switching on and off every clock cycle after a pulse of only 8 ns on `DIO3_P` with ramping off; such a pulse now acts like a longer one.
-- The instant reset can be forwarded over the SATA cable, so one connection to `DIO3_P` of the primary ramps down the whole cluster (off by default).
+- The instant reset can be forwarded over the SATA cable, so one connection to `DIO3_P` of the primary ramps down the whole cluster (off by default). A stop by the watchdog is forwarded as well, so the boards behind a board with a dead server ramp down.
 - Each sine component starts at its programmed phase; before, it started with 64 ns of a constant at the start value. In the first trigger window after the frequency or phase was changed, the first sample used the previous setting.
 - Fixes in the RAM writer: switching the trigger off during a memory burst no longer leaves an incomplete burst, and a slow sample stream can no longer shift the data against the write pointer.
 - The design fits the xc7z010 with all functions; fewer resources for the memory and register paths, the FIR filter uses 14 instead of 26 DSP slices.
