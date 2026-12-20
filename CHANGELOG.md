@@ -7,7 +7,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 
 ### FPGA image 12
 - **Changed behavior:** the recorded samples are delayed by 8 clock cycles (64 ns) more than with image 11, with and without the new input filter. The client corrects the start of a readout for the delays of the image, see below.
-- **Changed behavior:** the receive chain limits values to ±32767 instead of wrapping around to the opposite sign, with the FIR filter on and off; the ADC code −8192 is passed on as −8191.
+- **Changed behavior:** the receive chain limits values to the range from −32768 to 32767 instead of wrapping around to the opposite sign, with the FIR filter on and off; the ADC code −8192 is passed on as −8191.
 - **Changed behavior:** low glitches on the external and the SATA trigger shorter than 64 ns are ignored; switching the trigger off acts 56 ns later.
 - **Changed behavior:** the alive signal on `DIO4_P` is 50 ms high and 50 ms low; before, it was 10 ms high and 100 ms low. Optionally it pauses while the server does not run (`watchdogAlive!`).
 - **Changed behavior:** a watchdog between server and FPGA is on by default (timeout 0.1 s). If the server stops feeding it while the trigger is on (server killed or hanging), the channels with ramping enabled ramp down, the others and the slow DAC (PDM) outputs stop, and the output stays off until the trigger is switched off.
