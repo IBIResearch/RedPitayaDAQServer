@@ -61,6 +61,25 @@ function readSamplesHeartbeat(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaCl
   end
 end
 
+# Runs f, which starts and reads a transfer. After an error the transfer is stopped on every board and the
+# data already sent is discarded, so the next transfer starts with its own data.
+function stopOnError(f, rpu)
+  try
+    f()
+  catch
+    @sync for rp in rpu
+      rp.isConnected && @async try
+        query(rp, scpiCommand(stopTransmission), Bool)
+        drainDataSocket(rp)
+      catch e
+        rp.outOfSync = true
+        @warn "RP $(rp.host): the transfer could not be stopped after an error. Call connect(rp) to open a new connection." exception = e
+      end
+    end
+    rethrow()
+  end
+end
+
 # The samples of a chunk are not valid if a board lost its PL clock during the acquisition.
 function checkChunkStatus(rpu, chunk::SampleChunk)
   for (i, perf) in enumerate(chunk.performance)
@@ -145,24 +164,25 @@ function readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView
   readSamplesHeartbeat(rpu, wpStart; cancel)
 
   channel = Channel{SampleChunk}(1)
-  startPipelinedData(rpu, wpStart, numOfRequestedSamples, chunkSize)
-  while numOfReceivedSamples < numOfRequestedSamples
-    wpRead = wpStart + numOfReceivedSamples
-    chunk = min(numOfRequestedSamples - numOfReceivedSamples, chunkSize)
-    collectSamples!(rpu, wpRead, chunk, channel, chunkBuffer)
-    numOfReceivedSamples += chunk
-    temp = take!(channel)
-    checkChunkStatus(rpu, temp)
+  stopOnError(rpu) do
+    startPipelinedData(rpu, wpStart, numOfRequestedSamples, chunkSize)
+    while numOfReceivedSamples < numOfRequestedSamples
+      wpRead = wpStart + numOfReceivedSamples
+      chunk = min(numOfRequestedSamples - numOfReceivedSamples, chunkSize)
+      collectSamples!(rpu, wpRead, chunk, channel, chunkBuffer)
+      numOfReceivedSamples += chunk
+      temp = take!(channel)
 
-    # Add Samples
-    samples = temp.samples
-    rawData[:, index:(index + chunk - 1)] = samples
-    index += chunk
-    # Add Performance Info
-    if !isnothing(rpInfo)
-      perfs = temp.performance
-      for (i,perf) in enumerate(perfs)
-        push!(rpInfo.performances[i].data, perf)
+      # Add Samples
+      samples = temp.samples
+      rawData[:, index:(index + chunk - 1)] = samples
+      index += chunk
+      # Add Performance Info
+      if !isnothing(rpInfo)
+        perfs = temp.performance
+        for (i,perf) in enumerate(perfs)
+          push!(rpInfo.performances[i].data, perf)
+        end
       end
     end
   end
@@ -190,14 +210,16 @@ function readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView
 
   readSamplesHeartbeat(rpu, wpStart; cancel)
 
-  startPipelinedData(rpu, wpStart, numOfRequestedSamples, chunkSize)
-  while numOfReceivedSamples < numOfRequestedSamples
-    wpRead = wpStart + numOfReceivedSamples
-    chunk = min(numOfRequestedSamples - numOfReceivedSamples, chunkSize)
-    collectSamples!(rpu, wpRead, chunk, channel, chunkBuffer)
-    numOfReceivedSamples += chunk
+  stopOnError(rpu) do
+    startPipelinedData(rpu, wpStart, numOfRequestedSamples, chunkSize)
+    while numOfReceivedSamples < numOfRequestedSamples
+      wpRead = wpStart + numOfReceivedSamples
+      chunk = min(numOfRequestedSamples - numOfReceivedSamples, chunkSize)
+      collectSamples!(rpu, wpRead, chunk, channel, chunkBuffer)
+      numOfReceivedSamples += chunk
+    end
   end
-
+  return nothing
 end
 
 function collectSamples!(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpRead::Int64, chunk::Int64, channel::Channel, chunkBuffer)
@@ -210,7 +232,7 @@ function collectSamples!(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaCluster
 
   # A failed read (closed socket, parse error) ends the wait at once instead of after the timeout.
   failures = Vector{Any}(nothing, length(rpu))
-  for (d, rp) in enumerate(rpu)
+  readers = map(enumerate(rpu)) do (d, rp)
     @async begin
       try
         buffer = view(chunkBuffer, 1:(2 * chunk), d)
@@ -237,8 +259,15 @@ function collectSamples!(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaCluster
     timeoutHappened = true
   end
 
-  wait(iterationDone)
-  close(t)
+  try
+    wait(iterationDone)
+  finally
+    close(t)
+    # A reader that still waits would take the first samples of the next transfer
+    for reader in readers
+      istaskdone(reader) || schedule(reader, EOFError(); error = true)
+    end
+  end
   d = findfirst(!isnothing, failures)
   if d !== nothing
     host, err = failures[d]
@@ -249,7 +278,9 @@ function collectSamples!(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaCluster
     error("Timeout reached when reading from sockets")
   end
 
-  put!(channel, SampleChunk(result, performances))
+  chunkResult = SampleChunk(result, performances)
+  checkChunkStatus(rpu, chunkResult)
+  put!(channel, chunkResult)
 
 end
 

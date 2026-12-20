@@ -45,6 +45,8 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - Deprecated: `signalTypeDAC`, `signalTypeDAC!` (use `waveformDAC`, `waveformDAC!`), `waveformDAC!(rp, channel, wave)` without component (it also sets the amplitude of component 4 to 1) and `scaleWaveformDAC!` (use `amplitudeDAC!` with component 4; a negative scale is refused).
 - Fix `waveformDAC!` with `TRIANGLE` and `SAWTOOTH`, which threw a `TypeError`. The shapes are those of the components 1 to 3, between -1 and 1.
 - **Breaking:** the functions `offsetDACSeq!`, `frequencyDACSeq!` and `phaseDACSeq!` (not exported) are removed; the server never had their commands.
+- After an error, `readSamples` stops the transfer and discards what was sent, so the next readout starts with its own samples.
+- **Changed behavior:** `readSamples` with a `Channel` throws as well if a board lost its PL clock during the readout.
 - A connection that the server refuses because the last session is still ramping down throws an error that says so, instead of a timeout.
 - New `updateIntervalDAC!`, `updateIntervalDAC`: update the fast outputs every 1, 2, 4 or 8 clock cycles.
 - New `boardRole`, `boardRole!` with the roles `PRIMARY`, `SECONDARY` and `STANDALONE`; new `instantResetForwarding`, `instantResetForwarding!`.
