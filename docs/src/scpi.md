@@ -83,7 +83,7 @@ During an active trigger the buffer is periodically updated by the server. If th
 | RP:ADC:WP:CURRent? |  | Return the current writepointer | A, T | RP:ADC:WP? |
 | RP:ADC:DATa? | readpointer, number of samples | Transmit number of samples from the buffer component of the readpointer over the data socket. Return true on the command socket if transmission is started. | A | RP:ADC:DATa? 400,1024 |
 | RP:ADC:DATa:PIPElined? | readpointer, number of samples, chunksize | Transmit number of samples from the readpointer on in chunks of chunksize over the data socket. After every chunk status and performance data is transmitted over the data socket. Return true if pipeline was started. | A | RP:ADC:DAT:PIPE? 400,1024,128 |
-| RP:STATus? |  | Transmit status as one byte with flags from lower bits: overwritten, corrupted, lost steps, master trigger, sequence active | Any | RP:STAT? |
+| RP:STATus? |  | Transmit status as one byte with flags from lower bits: overwritten, corrupted, lost steps, master trigger, sequence active, PL clock missing, PL configuration lost, receive channel saturated since the start of the sequence. The same byte follows every chunk of samples | Any | RP:STAT? |
 | RP:STATus:OVERwritten? |  | Transmit overwritten flag | Any | RP:STAT:OVER? |
 | RP:STATus:CORRupted? |  | Transmit corrupted flag | Any | RP:STAT:CORR? |
 | RP:STATus:LOSTSteps? |  | Transmit lost steps flag | Any | RP:STAT:LOSTS? |
