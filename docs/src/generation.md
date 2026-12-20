@@ -31,7 +31,7 @@ Switching the trigger off stops all outputs at once. Stops caused by software an
 | SATA cable of a slave pulled (that board and those behind it) | stop at once | stop at once |
 | `stopSequence!` | ramp down, then the trigger goes off | stop with the trigger |
 | `startRampDown!`, ramp-down step of a sequence | ramp down | continue |
-| End of a sequence | ramp down | stop after the ramp |
+| End of a sequence | ramp down, with the fast outputs of the sequence holding their last step | stop at once |
 | Client disconnects, or another client connects | ramp down | stop after the ramp |
 | Client is lost, for example by a pulled network cable | ramp down, after about 10 s | stop after the ramp |
 | Instant reset (`DIO3_P`, `enableInstantReset!`) | ramp down | stop at once |

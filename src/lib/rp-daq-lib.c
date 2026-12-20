@@ -2191,10 +2191,11 @@ int getDIO(const char* pin) {
 // Ramping state of a fast DAC channel in getRampingState(): 2 bits per channel (signal_ramper.v)
 #define RAMPING_STATE_DONE 1
 
-static bool rampDownDone(const bool ramping[2]) {
+// Whether all channels with ramping enabled have ramped down; true if there is none
+bool isRampDownDone() {
 	uint8_t status = getRampingState();
 	for (int ch = 0; ch < 2; ch++) {
-		if (ramping[ch] && ((status >> (4 * ch + 1)) & 0x3) != RAMPING_STATE_DONE) {
+		if (getEnableRamping(ch) == ON && ((status >> (4 * ch + 1)) & 0x3) != RAMPING_STATE_DONE) {
 			return false;
 		}
 	}
@@ -2205,12 +2206,10 @@ void stopTx() {
 	// With the trigger on, channels with ramping enabled ramp down before their outputs are
 	// set to zero. With the trigger off, the FPGA has stopped the output already.
 	if (getMasterTrigger() == ON) {
-		bool ramping[2] = {false, false};
 		double timeout = 0.1; // seconds, added to the longest ramp time
 		double longestRamp = 0.0;
 		for (int ch = 0; ch < 2; ch++) {
 			if (getEnableRamping(ch) == ON) {
-				ramping[ch] = true;
 				double frequency = getRampingFrequency(ch);
 				if (frequency > 0) {
 					longestRamp = fmax(longestRamp, 1.0 / frequency);
@@ -2222,7 +2221,7 @@ void stopTx() {
 
 		struct timespec start, now;
 		clock_gettime(CLOCK_MONOTONIC, &start);
-		while (!rampDownDone(ramping)) {
+		while (!isRampDownDone()) {
 			clock_gettime(CLOCK_MONOTONIC, &now);
 			if ((now.tv_sec - start.tv_sec) + (now.tv_nsec - start.tv_nsec) * 1e-9 > timeout) {
 				printf("Ramp-down did not finish within %f s, stopping without it\n", timeout);
@@ -2253,6 +2252,10 @@ void stopTxImmediately() {
 		setPDMAllValuesVolt(0.0, d);
 		setEnableDACAll(1,d);
 		setResyncDACAll(0,d);
+	}
+	// Left in the sequence memory, the flag would ramp down the next output without a sequence
+	for (int channel = 0; channel < 2; channel++) {
+		setRampDownDACAll(0, channel);
 	}
 }
 

@@ -1340,14 +1340,16 @@ static scpi_result_t RP_GetMasterTrigger(scpi_t * context) {
 }
 
 static scpi_result_t RP_SetMasterTrigger(scpi_t * context) {
-	if (getServerMode() != ACQUISITION) {
-		return returnSCPIStatus(context, INVALID_MODE);
-	}
-
 	int32_t master_trigger_selection;
 
 	if (!SCPI_ParamChoice(context, onoff_modes, &master_trigger_selection, TRUE)) {
-		return returnSCPIStatus(context, INVALID_SCPI); 
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+
+	// Stopping the output must also be possible during a data transfer.
+	serverMode_t mode = getServerMode();
+	if (mode != ACQUISITION && !(mode == TRANSMISSION && master_trigger_selection == OFF)) {
+		return returnSCPIStatus(context, INVALID_MODE);
 	}
 
 	int result = setMasterTrigger(master_trigger_selection);
@@ -1385,6 +1387,10 @@ static scpi_result_t RP_DAC_SetEnableRamping(scpi_t *context) {
 	int result = setEnableRamping(ramping_selection, channel);
 	if (result < 0) {
 		return returnSCPIStatus(context, result);
+	}
+	// The steps after the end of a sequence depend on it, and they can be in the sequence memory already.
+	if (seqState == PREPARED) {
+		prepareSequence();
 	}
 
 	return returnSCPIStatus(context, SUCCESS);

@@ -88,6 +88,9 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - `RP:PERF?` replies also outside a data transfer.
 - Fix a refused sequence upload leaving its data in the data connection, where a later transfer read it.
 - Fix the DAC offset calibration of channel 2 (also used for its limits): channel 1's value was used.
+- Fix `RP:TRIGger OFF` being refused during a data transfer: `masterTrigger!(rp, false)` did not stop the output while `readSamples` was running.
+- Fix the end of a sequence cutting off channels with ramping enabled that are part of the sequence. They hold their last step and ramp down.
+- Fix a sequence that is uploaded after another one without a trigger in between: its first steps were those of the earlier sequence.
 - **Changed behavior:** when the server stops the output itself (client disconnects, a second client connects, end of a sequence), channels with ramping enabled ramp down first. Stopping with the trigger stays immediate.
 - **Changed behavior:** `RP:TRIGger OFF` and `RP:MODe CONFIGURATION` reply only after the sequence has stopped; the reply is `false` if it is still running after 1 s.
 - During a data transfer, commands are answered also while the server waits for new samples, and `RP:ADC:DATa:SToP?` ends the transfer then.

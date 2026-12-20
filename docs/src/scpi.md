@@ -72,7 +72,7 @@ During an active trigger the buffer is periodically updated by the server. If th
 ## Acquisition and Transmission
 | Command | Arguments | Description | Mode | Example |
 | :--- | :--- | :--- | :---: | :--- |
-| RP:TRIGger | trigger status (OFF, ON) | Set the internal trigger status. With OFF, the reply comes after the sequence has stopped; it is `false` if the sequence is still running after 1 s | A | RP:TRIG ON |
+| RP:TRIGger | trigger status (OFF, ON) | Set the internal trigger status. With OFF, the reply comes after the sequence has stopped; it is `false` if the sequence is still running after 1 s | A, T (only OFF) | RP:TRIG ON |
 | RP:TRIGger? |  | Return the trigger status | Any | RP:TRIG? |
 | RP:TRIGger:WAIT | clock cycles of 8 ns (0 to 127) | Set how long the board waits after its trigger before it starts output and recording; the trigger is passed on over SATA without the wait (image 12) | C | RP:TRIG:WAIT 4 |
 | RP:TRIGger:WAIT? |  | Return the trigger wait | Any | RP:TRIG:WAIT? |
