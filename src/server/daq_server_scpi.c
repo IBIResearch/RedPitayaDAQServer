@@ -169,7 +169,7 @@ bool applyPLDefaultsIfClockOK() {
 
 // Bits 0-2: errors (getErrorStatus), 3: master trigger on, 4: sequence running,
 // 5: PL clock missing, 6: PL configuration lost since the last RP:CLOCK:CLEar,
-// 7: a receive channel saturated since the start of the sequence (image 12).
+// 7: a receive channel saturated since the trigger (image 12).
 // Without PL clock the trigger and saturation flags cannot be read; bits 3 and 7 are 0 then.
 uint8_t getStatus() {
 	uint8_t status = getErrorStatus() | (seqState == RUNNING) << 4;

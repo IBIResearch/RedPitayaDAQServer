@@ -48,7 +48,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - **Breaking:** the functions `offsetDACSeq!`, `frequencyDACSeq!` and `phaseDACSeq!` (not exported) are removed; the server never had their commands.
 - After an error, `readSamples` stops the transfer and discards what was sent, so the next readout starts with its own samples.
 - **Changed behavior:** `readSamples` with a `Channel` throws as well if a board lost its PL clock during the readout.
-- The status in the performance data of every chunk (`RPStatus`) has the new field `saturated`: a receive channel was at its limit since the start of the sequence.
+- The status in the performance data of every chunk (`RPStatus`) has the new field `saturated`: a receive channel was at its limit since the trigger.
 - `getLog` throws if no data arrives within the timeout; commands are sent without the delay of Nagle's algorithm.
 - `rampingDAC!` warns about ramps longer than 2.9 s: the restart after a crash would cut off their ramp-down, and a new connection during it is refused.
 - A connection that the server refuses because the last session is still ramping down throws an error that says so, instead of a timeout.

@@ -27,7 +27,7 @@ struct RPStatus
   dacEnabled::Bool
   plClockMissing::Bool
   plConfigLost::Bool
-  saturated::Bool # a channel since the start of the sequence, see the function saturated
+  saturated::Bool # a channel since the trigger, see the function saturated
 end
 
 RPStatus(statusRaw::Integer) = RPStatus((statusRaw >> 0) & 1, (statusRaw >> 1) & 1, (statusRaw >> 2) & 1, (statusRaw >> 3) & 1, (statusRaw >> 4) & 1,

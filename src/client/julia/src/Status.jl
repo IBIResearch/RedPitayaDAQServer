@@ -40,7 +40,7 @@ watchdogAlive(rp::RedPitaya) = (requireImage(rp, 12); occursin("ON", query(rp, "
     watchdogStatus(rp::RedPitaya)
 
 Return `(tripped, expired)`: `tripped` is set when the watchdog acted since the last
-[`clearStatusFlags!`](@ref) or start of a sequence, `expired` while it is not fed.
+[`clearStatusFlags!`](@ref) or the last trigger, `expired` while it is not fed.
 """
 function watchdogStatus(rp::RedPitaya)
   requireImage(rp, 12)
@@ -52,7 +52,7 @@ end
     saturated(rp::RedPitaya, channel)
 
 Return the latched saturation flags of receive `channel` (1 or 2) since the last
-[`clearStatusFlags!`](@ref) or start of a sequence: `adc` (the ADC delivered its minimum or
+[`clearStatusFlags!`](@ref) or the last trigger: `adc` (the ADC delivered its minimum or
 maximum code), `filter` (the input filter output reached its limit), `output` (the receive
 chain limited a value to 16 bit). FPGA image 12 and later.
 """
@@ -73,8 +73,8 @@ saturated(rpc::RedPitayaCluster, channel::Integer) = saturated(rpc[div(channel -
 """
     clearStatusFlags!(rp::RedPitaya)
 
-Clear the latched saturation flags and the latched watchdog trip. The server clears them at the
-start of every sequence as well.
+Clear the latched saturation flags and the latched watchdog trip. The server clears them at
+every trigger as well.
 """
 clearStatusFlags!(rp::RedPitaya) = query(rp, "RP:STATus:FLAGs:CLEar", Bool)
 clearStatusFlags!(rpc::RedPitayaCluster) = foreach(clearStatusFlags!, rpc)
@@ -103,7 +103,7 @@ function checkSaturation(rpu)
     imgversion(rp) >= 12 || continue   # older images have no saturation flags
     flags = saturated(rp, ch)
     if flags.adc || flags.filter || flags.output
-      msg = "RP $(rp.host), channel $ch saturated since the start of the sequence: $flags"
+      msg = "RP $(rp.host), channel $ch saturated since the trigger: $flags"
       saturationCheck() == :error ? error(msg) : @warn msg
     end
   end

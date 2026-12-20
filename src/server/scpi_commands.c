@@ -1339,6 +1339,8 @@ static scpi_result_t RP_GetMasterTrigger(scpi_t * context) {
 	return SCPI_RES_OK;
 }
 
+atomic_bool statusFlagsCleared = false;
+
 static scpi_result_t RP_SetMasterTrigger(scpi_t * context) {
 	int32_t master_trigger_selection;
 
@@ -1350,6 +1352,14 @@ static scpi_result_t RP_SetMasterTrigger(scpi_t * context) {
 	serverMode_t mode = getServerMode();
 	if (mode != ACQUISITION && !(mode == TRANSMISSION && master_trigger_selection == OFF)) {
 		return returnSCPIStatus(context, INVALID_MODE);
+	}
+
+	// The status flags refer to the time since the trigger. An external trigger can start later than this.
+	if (master_trigger_selection == OFF) {
+		statusFlagsCleared = false;
+	} else if (getMasterTrigger() == OFF && getTriggerMode() == TRIGGER_MODE_INTERNAL) {
+		clearStatusFlags();
+		statusFlagsCleared = true;
 	}
 
 	int result = setMasterTrigger(master_trigger_selection);
