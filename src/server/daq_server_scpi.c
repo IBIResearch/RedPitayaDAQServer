@@ -327,7 +327,7 @@ FILE* getLogFile() {
  */
 int main(int argc, char** argv) {
 
-	if (!logger_initFileLogger("/media/mmcblk0p1/apps/RedPitayaDAQServer/log.txt", 1024 * 1024 * 1024, 5)) {
+	if (!logger_initFileLogger("/media/mmcblk0p1/apps/RedPitayaDAQServer/log.txt", 4 * 1024 * 1024, 2)) {
 		// e.g. read-only SD card; a log call without any logger would abort the server
 		logger_initConsoleLogger(stderr);
 	}

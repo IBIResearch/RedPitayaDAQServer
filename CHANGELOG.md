@@ -48,6 +48,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - After an error, `readSamples` stops the transfer and discards what was sent, so the next readout starts with its own samples.
 - **Changed behavior:** `readSamples` with a `Channel` throws as well if a board lost its PL clock during the readout.
 - The status in the performance data of every chunk (`RPStatus`) has the new field `saturated`: a receive channel was at its limit since the start of the sequence.
+- `getLog` throws if no data arrives within the timeout; commands are sent without the delay of Nagle's algorithm.
 - A connection that the server refuses because the last session is still ramping down throws an error that says so, instead of a timeout.
 - New `updateIntervalDAC!`, `updateIntervalDAC`: update the fast outputs every 1, 2, 4 or 8 clock cycles.
 - New `boardRole`, `boardRole!` with the roles `PRIMARY`, `SECONDARY` and `STANDALONE`; new `instantResetForwarding`, `instantResetForwarding!`.
@@ -63,6 +64,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 ### Server
 - **Changed behavior:** the server loads the FPGA image when it starts, also at boot, and no longer at the first connection. With FPGA images before 12, a secondary board that starts without SATA clock hangs then.
 - A damaged bitfile is detected and no longer hangs the board.
+- The log file is limited to 4 MB with 2 backups; before, it was 1 GiB with 5 backups. A larger file becomes a backup at the first new entry.
 - A new connection waits up to 3 s for the end of the last session, including its ramp-down. After that the server answers the first command with `BUSY` and closes the connection; before, the client ran into its timeout.
 - New commands `RP:DAC:CHannel#:COMPonent#:AWG` and `AWG?`; `:SIGnaltype` and `:AMPlitude` work for component 3.
 - A complex amplitude is refused on a channel whose H-bridge is on, and the H-bridge on a channel with a complex amplitude (error −16). It needs the waveform `SINE` (error −17) and is switched on and off in configuration mode. It replaces `amplitudeDAC!` and `phaseDAC!` of the component, which are refused while it is on (error −18).

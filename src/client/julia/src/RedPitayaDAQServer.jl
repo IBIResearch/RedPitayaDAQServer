@@ -232,6 +232,7 @@ function connect(rp::RedPitaya)
     end
     if !rp.isConnected
       rp.socket = connectTimeout(rp.host, rp.port, getTimeout())
+      Sockets.nagle(rp.socket, false)
       rp.dataSocket = connectTimeout(rp.host, rp.dataPort, getTimeout())
       rp.isConnected = true
       checkNotBusy(rp)
@@ -270,20 +271,42 @@ function disconnect(rp::RedPitaya)
   return nothing
 end
 
+"""
+    getLog(rp::RedPitaya, log::IO)
+
+Write the current log file of the server to `log` and close `log`. Throws if no data arrives for
+[`getTimeout()`](@ref) seconds; the connection is unusable then until `connect(rp)` is called.
+"""
 function getLog(rp::RedPitaya, log)
   lock(rp.lock) do
-    command = "RP:LOG?"
-    send(rp, command)
-    chunk_size = 1024
-    size = read(rp.dataSocket, Int64)
-    recv = 0
-    while (recv != size)
-      buff = read(rp.dataSocket, min(chunk_size, size - recv))
-      recv = recv + length(buff)
-      write(log, buff)
+    lastData = time()
+    timedOut = false
+    watch = Timer(0.1; interval = 0.1) do _
+      if !timedOut && time() - lastData > getTimeout()
+        timedOut = true
+        rp.outOfSync = true
+        close(rp.dataSocket)
+      end
+    end
+    try
+      send(rp, "RP:LOG?")
+      remaining = read(rp.dataSocket, Int64)
+      while remaining > 0
+        buff = read(rp.dataSocket, min(1024, remaining))
+        isempty(buff) && throw(EOFError())
+        remaining -= length(buff)
+        lastData = time()
+        write(log, buff)
+      end
+    catch
+      timedOut && error("RP $(rp.host): no log data for $(getTimeout()) s; the connection is unusable until connect(rp) is called")
+      rethrow()
+    finally
+      close(watch)
+      close(log)
     end
   end
-  close(log)
+  return nothing
 end
 
 function stringToEnum(enumType::Type{T}, value::AbstractString) where {T <: Enum}
