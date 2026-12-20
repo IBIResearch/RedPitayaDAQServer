@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 700" font-family="Segoe UI, Helvetica, Arial, sans-serif"><defs><marker id="k" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker><marker id="r" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f6fb2"/></marker><marker id="g" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c4561b"/></marker><marker id="t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e8b57"/></marker></defs><style>text{text-anchor:middle;fill:#222}.t{font-size:15px;font-weight:600}.s{font-size:13px}.h{font-size:15px;font-weight:700;text-anchor:start}</style><rect width="1240" height="700" fill="#fff"/>
+<rect x="16" y="60" width="190" height="560" rx="10" fill="#f4f6f8" stroke="#4a5a68" stroke-width="1.6"/>
+<text x="30" y="84" class="h" fill="#4a5a68">Computer</text>
+<rect x="32" y="110" width="158" height="220" rx="6" fill="#fff" stroke="#555" stroke-width="1.4"/>
+<text x="111.0" y="193" class="t">Julia client</text>
+<text x="111.0" y="209" class="s">settings,</text>
+<text x="111.0" y="225" class="s">waveforms,</text>
+<text x="111.0" y="241" class="s">sequences,</text>
+<text x="111.0" y="257" class="s">volts</text>
+<rect x="32" y="390" width="158" height="190" rx="6" fill="#fff" stroke="#555" stroke-width="1.4"/>
+<text x="111.0" y="466" class="t">Your program</text>
+<text x="111.0" y="482" class="s">readFrames,</text>
+<text x="111.0" y="498" class="s">readSamples,</text>
+<text x="111.0" y="514" class="s">…</text>
+<path d="M111,390 L111,332" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#k)" marker-start="url(#k)"/>
+<rect x="300" y="16" width="924" height="668" rx="10" fill="#fbfbf7" stroke="#7a6f45" stroke-width="1.6"/>
+<text x="314" y="40" class="h" fill="#7a6f45">Red Pitaya</text>
+<rect x="316" y="60" width="206" height="560" rx="10" fill="#eef3fb" stroke="#1f4e86" stroke-width="1.6"/>
+<text x="330" y="84" class="h" fill="#1f4e86">Processor (Linux, server)</text>
+<rect x="332" y="110" width="174" height="120" rx="6" fill="#fff" stroke="#555" stroke-width="1.4"/>
+<text x="419.0" y="159" class="t">Communication thread</text>
+<text x="419.0" y="175" class="s">SCPI commands,</text>
+<text x="419.0" y="191" class="s">sample transfer</text>
+<rect x="332" y="270" width="174" height="120" rx="6" fill="#fff" stroke="#555" stroke-width="1.4"/>
+<text x="419.0" y="319" class="t">Control thread</text>
+<text x="419.0" y="335" class="s">next sequence steps,</text>
+<text x="419.0" y="351" class="s">feeds the watchdog</text>
+<rect x="332" y="430" width="174" height="66" rx="6" fill="#fff" stroke="#555" stroke-width="1.4"/>
+<text x="419.0" y="460" class="t">rp-daq-lib</text>
+<text x="419.0" y="476" class="s">register access</text>
+<path d="M208,150 L330,150" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#k)" marker-start="url(#k)"/>
+<text x="255" y="138" class="s" text-anchor="middle" style="text-anchor:middle">commands</text>
+<text x="255" y="170" class="s" text-anchor="middle" style="text-anchor:middle">TCP 5025</text>
+<path d="M330,210 L208,210" fill="none" stroke="#1f6fb2" stroke-width="2.2" marker-end="url(#r)"/>
+<text x="255" y="198" class="s" text-anchor="middle" style="text-anchor:middle">samples</text>
+<text x="255" y="230" class="s" text-anchor="middle" style="text-anchor:middle">TCP 5026</text>
+<path d="M419,232 L419,268" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#k)" marker-start="url(#k)"/>
+<path d="M419,392 L419,428" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#k)"/>
+<rect x="590" y="60" width="618" height="560" rx="10" fill="#fdf3ec" stroke="#a84a14" stroke-width="1.6"/>
+<text x="604" y="84" class="h" fill="#a84a14">FPGA (125 MHz)</text>
+<text x="606" y="112" class="s" text-anchor="start" style="text-anchor:start">Receive path, two channels</text>
+<rect x="1080" y="124" width="112" height="66" rx="6" fill="#e3eefa" stroke="#1f6fb2" stroke-width="1.4"/>
+<text x="1136.0" y="154" class="t">ADC</text>
+<text x="1136.0" y="170" class="s">IN1, IN2</text>
+<rect x="936" y="124" width="118" height="66" rx="6" fill="#e3eefa" stroke="#1f6fb2" stroke-width="1.4"/>
+<text x="995.0" y="154" class="t">Input filter</text>
+<text x="995.0" y="170" class="s">16 bit</text>
+<rect x="770" y="124" width="140" height="66" rx="6" fill="#e3eefa" stroke="#1f6fb2" stroke-width="1.4"/>
+<text x="840.0" y="154" class="t">CIC and FIR filter</text>
+<text x="840.0" y="170" class="s">decimation</text>
+<rect x="606" y="124" width="138" height="66" rx="6" fill="#e3eefa" stroke="#1f6fb2" stroke-width="1.4"/>
+<text x="675.0" y="154" class="t">RAM writer</text>
+<text x="675.0" y="170" class="s">write pointer</text>
+<path d="M1080,157 L1056,157" fill="none" stroke="#1f6fb2" stroke-width="2.2" marker-end="url(#r)"/>
+<path d="M936,157 L912,157" fill="none" stroke="#1f6fb2" stroke-width="2.2" marker-end="url(#r)"/>
+<path d="M770,157 L746,157" fill="none" stroke="#1f6fb2" stroke-width="2.2" marker-end="url(#r)"/>
+<text x="606" y="232" class="s" text-anchor="start" style="text-anchor:start">Signal generation, two channels</text>
+<rect x="606" y="244" width="138" height="96" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="675.0" y="281" class="t">Sequence memory</text>
+<text x="675.0" y="297" class="s">values, enable,</text>
+<text x="675.0" y="313" class="s">resync, ramp down</text>
+<rect x="770" y="244" width="140" height="96" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="840.0" y="281" class="t">Four components</text>
+<text x="840.0" y="297" class="s">waveform, offset,</text>
+<text x="840.0" y="313" class="s">sequence value</text>
+<rect x="936" y="244" width="118" height="96" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="995.0" y="281" class="t">Output stage</text>
+<text x="995.0" y="297" class="s">ramp, calibration,</text>
+<text x="995.0" y="313" class="s">limit</text>
+<rect x="1080" y="259" width="112" height="66" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="1136.0" y="289" class="t">DAC</text>
+<text x="1136.0" y="305" class="s">OUT1, OUT2</text>
+<path d="M744,292 L768,292" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<path d="M910,292 L934,292" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<path d="M1054,292 L1078,292" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<rect x="936" y="372" width="256" height="50" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="1064.0" y="394" class="t">Slow outputs (PDM)</text>
+<text x="1064.0" y="410" class="s">AO0 to AO3</text>
+<path d="M675,342 L675,397 L934,397" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<rect x="770" y="456" width="284" height="84" rx="6" fill="#e2f3e8" stroke="#2e8b57" stroke-width="1.4"/>
+<text x="912.0" y="487" class="t">Trigger, instant reset, watchdog</text>
+<text x="912.0" y="503" class="s">starts recording and outputs together,</text>
+<text x="912.0" y="519" class="s">stops the outputs</text>
+<rect x="606" y="456" width="138" height="84" rx="6" fill="#fff" stroke="#555" stroke-width="1.4"/>
+<text x="675.0" y="495" class="t">Registers</text>
+<text x="675.0" y="511" class="s">settings, status</text>
+<rect x="1080" y="456" width="112" height="84" rx="6" fill="#e2f3e8" stroke="#2e8b57" stroke-width="1.4"/>
+<text x="1136.0" y="487" class="t">E1 pins</text>
+<text x="1136.0" y="503" class="s">DIO0_P trigger</text>
+<text x="1136.0" y="519" class="s">DIO3_P reset</text>
+<path d="M1080,498 L1056,498" fill="none" stroke="#2e8b57" stroke-width="2.2" marker-end="url(#t)"/>
+<rect x="770" y="564" width="284" height="42" rx="6" fill="#e2f3e8" stroke="#2e8b57" stroke-width="1.4"/>
+<text x="912.0" y="590" class="t">Clock and trigger over SATA</text>
+<path d="M912,562 L912,542" fill="none" stroke="#2e8b57" stroke-width="2.2" marker-end="url(#t)" marker-start="url(#t)"/>
+<path d="M1056,585 L1236,585" fill="none" stroke="#2e8b57" stroke-width="2.2" marker-end="url(#t)" marker-start="url(#t)"/>
+<text x="1140" y="575" class="s" text-anchor="middle" style="text-anchor:middle">other boards</text>
+<path d="M744,498 L768,498" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#k)"/>
+<path d="M508,463 L552,463 L552,498 L604,498" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#k)" marker-start="url(#k)"/>
+<path d="M508,292 L604,292" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<text x="543" y="282" class="s" text-anchor="middle" style="text-anchor:middle">steps</text>
+<rect x="520" y="636" width="420" height="36" rx="6" fill="#e3eefa" stroke="#1f6fb2" stroke-width="1.4"/>
+<text x="730.0" y="659" class="t">Main memory: ring buffer of 128 MB for the samples</text>
+<path d="M598,157 L572,157 L572,634" fill="none" stroke="#1f6fb2" stroke-width="2.2" marker-end="url(#r)"/>
+<path d="M538,654 L308,654 L308,180 L330,180" fill="none" stroke="#1f6fb2" stroke-width="2.2" marker-end="url(#r)"/>
+</svg>

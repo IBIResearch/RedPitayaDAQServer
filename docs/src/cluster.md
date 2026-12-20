@@ -53,13 +53,14 @@ For the output voltages of Gen 2 boards see [Load at the Output](generation.md#L
 
 The trigger over SATA passes from board to board. Each board starts its output and recording 3 clock cycles (24 ns) plus the signal run time after the one before, in total about 30 ns per cable. The lag is constant, so it appears as a fixed phase between the boards: 0.3° at 25 kHz and 11° at 1 MHz between neighbors.
 
-With FPGA image 12 the boards can wait for those behind them:
+With FPGA image 12 each board therefore waits for those behind it, and all start together. `RedPitayaCluster` sets this up by default:
 
 ```julia
-rpc = RedPitayaCluster(["192.168.1.100", "192.168.1.101", "192.168.1.102"]; triggerWait = 4)
+rpc = RedPitayaCluster(["192.168.1.100", "192.168.1.101", "192.168.1.102"])                   # triggerWait = 4
+rpc = RedPitayaCluster(["192.168.1.100", "192.168.1.101", "192.168.1.102"]; triggerWait = 0)  # without waits
 ```
 
-The hosts must be listed in the order of the SATA cables. `triggerWait` is the lag per cable in clock cycles of 8 ns: here the first board waits 8 cycles, the second 4 and the last none. `4` fits cables up to about 1.5 m. The waits are off by default, and [`triggerWait!`](@ref) changes them later. They change the phase between the boards, so calibrate phases again afterwards.
+The hosts must be listed in the order of the SATA cables. `triggerWait` is the lag per cable in clock cycles of 8 ns: with 4, the first of three boards waits 8 cycles, the second 4 and the last none. `4` fits cables up to about 1.5 m. [`triggerWait!`](@ref) changes the waits later. They change the phase between the boards compared with earlier versions, so calibrate phases again.
 
 The waits have steps of 8 ns, so a few nanoseconds remain. With more than two boards the error of `triggerWait` adds up along the chain; use the measured lag then, for example `triggerWait = 3.7`, and each wait is rounded on its own. To measure the lag, switch the waits off and record the same sine (for example 1 MHz, split and led to both boards with cables of equal length) with the first and the last board. A phase difference of `φ` degrees at the frequency `f` is a lag of `φ / 360 / f`, divided by the number of SATA cables between the two boards.
 

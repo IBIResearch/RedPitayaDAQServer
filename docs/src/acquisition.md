@@ -50,14 +50,38 @@ A signal outside the input range is cut off at the limit. `readSamples` then war
 
 ## Start of a Measurement
 
-Recorded sample n belongs to the output at sample n after the trigger: the client corrects the delays inside the board. The delay of the analog parts and the cables, about 0.1 µs, remains.
+Recorded sample n belongs to the output at sample n after its start: the client corrects the delays inside the board. The delay of the analog parts and the cables, about 0.1 µs, remains.
 
-The filters need a few samples to settle. If a signal is already present at the trigger, the first samples are wrong, by up to 24 % at a decimation of 64; from sample 5 on the error is below 1 %. `leadIn!(rp, true)` removes this: the outputs then start 32 samples after the recording, and the client skips these samples. The setting is off by default and has to be the same on all boards of a cluster. The filters also ring around an output that starts abruptly. Use [ramping](generation.md#Ramping) against this, or discard the first period.
+The filters need a few samples to settle after the trigger. The outputs therefore start 32 samples after the recording (lead-in), and the client skips these samples, so signals that are already present at the trigger are correct from sample 0 on. In time, the lead-in is 2 µs at a decimation of 8 and 16 µs at 64. This matters if another device starts with the same trigger, for example from `DIO5_P`: the outputs follow that much later. Switch the lead-in off then:
+
+```julia
+leadIn!(rp, false)   # in configuration mode
+```
+
+Without the lead-in, the first samples of a signal that is already present at the trigger are wrong, by up to 24 % at a decimation of 64; from sample 5 on the error is below 1 %. On all boards of a cluster the setting has to be the same.
+
+The filters also ring around an output that starts abruptly, with and without the lead-in. Use [ramping](generation.md#Ramping) against this, or discard the first period.
 
 ## Input Filter
 
-The analog input of the board does not have the same gain at all frequencies: between a few kHz and 1 MHz it changes by several percent. A filter corrects this with coefficients that are stored on the board. It is off after a connection:
+The analog input of a board does not have the same gain at all frequencies. Between about 1 kHz and 100 kHz it rises, and it then stays higher. The input filter corrects this and is on by default. Amplitude of a sine from OUT1 to IN1 in the LV range, relative to the one set, measured on one Gen 1 board:
+
+| Frequency | Without filter | With filter |
+| :---: | :---: | :---: |
+| 1 kHz | 0.997 | 0.997 |
+| 10 kHz | 1.010 | 0.995 |
+| 20 kHz | 1.029 | 0.992 |
+| 100 kHz | 1.058 | 0.987 |
+| 1 MHz | 1.063 | 0.989 |
+
+In the HV range the deviation is much larger, about 40 % according to the coefficients of the manufacturer, so leave the filter on there. The filter also corrects the phase. It does not change the delay of the samples. To switch it off, for example to compare with measurements of an earlier version:
 
 ```julia
-inputFilterBypass!(rp, 1, false)   # switch the filter of input 1 on
+inputFilterBypass!(rp, 1, true)   # input 1, in configuration mode
 ```
+
+The filter uses coefficients that are stored on the board. They are the same for all boards of a type, unless the manufacturer stored individual ones. [Calibrating the input filter](calibration.md#Calibrate-the-input-filter) is only necessary if 1 to 2 % between frequencies is not accurate enough.
+
+## How Long Settings Stay
+
+The server keeps the settings when a client disconnects, also the lead-in and the input filter. They return to the defaults when the server starts, so after switching the board on. If several programs use a board, set everything in each program that differs from the defaults.

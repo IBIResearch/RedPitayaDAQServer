@@ -74,6 +74,7 @@ RedPitayaDAQServer.samplesPerStep
 RedPitayaDAQServer.samplesPerStep!
 RedPitayaDAQServer.stepsPerFrame!
 RedPitayaDAQServer.clearSequence!
+RedPitayaDAQServer.clearTx!
 RedPitayaDAQServer.sequence!
 RedPitayaDAQServer.calibDACOffset
 RedPitayaDAQServer.calibDACOffset!

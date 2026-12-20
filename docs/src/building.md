@@ -62,7 +62,16 @@ Then cd into RedPitayaDAQServer
 ```
 cd /root/apps/RedPitayaDAQServer
 ```
-and enter `make server`. This will compile the library, the server, and some example applications. After you restart the RedPitaya the DAQ server will automatically run and you can access it via TCP.
+and enter `make server`. This will compile the library, the server, and some example applications. It also installs the script that starts the server at boot and again after a crash.
+
+The system of the board runs in memory, so save the start script to the SD card and restart the board:
+```
+lbu commit -d
+reboot
+```
+The DAQ server then runs automatically and you can access it via TCP.
+
+These steps are only needed if you update or change the server on a board by hand. The SD card image of a release contains the built server and the start script.
 
 ## Developing Julia Client Library
 Another option when installing the Julia client is to add the package with the  `dev` command:

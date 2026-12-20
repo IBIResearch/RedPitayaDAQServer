@@ -63,7 +63,8 @@ During an active trigger the buffer is periodically updated by the server. If th
 | RP:DAC:SEQ:LUT:ReSYNC |  | Instruct the server to receive a resync LUT over the data socket of the same shape as the regular LUT| C | |
 | RP:DAC:SEQ:LUT:UP | steps, repetitions | Instruct the server to receive a ramp up LUT over the data socket | C | |
 | RP:DAC:SEQ:LUT:DOWN | steps, repetitions | Instruct the server to receive a ramp down LUT over the data socket | C | |
-| RP:DAC:SEQ:CLEAR |  | Clear the set sequence values from the FPGA buffer | C | |
+| RP:DAC:SEQ:CLEAR |  | Remove the sequence | C | |
+| RP:DAC:CLEar |  | Remove the sequence and set amplitudes, offsets and slow outputs to zero | C | |
 | RP:DAC:SEQ:SET |  | Set the current configured sequence as the acquisition sequence | C | |
 
 
@@ -76,9 +77,9 @@ During an active trigger the buffer is periodically updated by the server. If th
 | RP:TRIGger? |  | Return the trigger status | Any | RP:TRIG? |
 | RP:TRIGger:WAIT | clock cycles of 8 ns (0 to 127) | Set how long the board waits after its trigger before it starts output and recording; the trigger is passed on over SATA without the wait (image 12) | C | RP:TRIG:WAIT 4 |
 | RP:TRIGger:WAIT? |  | Return the trigger wait | Any | RP:TRIG:WAIT? |
-| RP:TRIGger:LEADin | ON, OFF | Start the outputs and the sequence 32 samples after the recording, so that the receive filters have settled; `RP:DELay:DAC?` includes the lead-in (image 12) | C | RP:TRIG:LEAD ON |
+| RP:TRIGger:LEADin | ON, OFF | Start the outputs and the sequence 32 samples after the recording, so that the receive filters have settled; `RP:DELay:DAC?` includes the lead-in (image 12; ON when the server starts) | C | RP:TRIG:LEAD ON |
 | RP:TRIGger:LEADin? |  | Return whether the lead-in is on | Any | RP:TRIG:LEAD? |
-| RP:TRIGger:ALiVe | keep alive status (OFF, ON) | Set the keep alive bypass | A | RP:TRIG:ALV OFF |
+| RP:TRIGger:ALiVe | keep alive status (OFF, ON) | Hold off the reset of the RAM writer and the sequence memory while the trigger is off, see [Keep-Alive Reset](internals.md#Keep-Alive-Reset) | A | RP:TRIG:ALV OFF |
 | RP:TRIGger:ALiVe? |  | Return the keep alive status | Any | RP:TRIG:ALV? |
 | RP:ADC:WP:CURRent? |  | Return the current writepointer | A, T | RP:ADC:WP? |
 | RP:ADC:DATa? | readpointer, number of samples | Transmit number of samples from the buffer component of the readpointer over the data socket. Return true on the command socket if transmission is started. | A | RP:ADC:DATa? 400,1024 |
@@ -119,7 +120,7 @@ These commands need FPGA image 12 or later; on older images they return error âˆ
 
 | Command | Arguments | Description | Mode | Example |
 | :--- | :--- | :--- | :---: | :--- |
-| RP:ADC:CHannel#:FILTer | ON, OFF | Enable the input correction filter of a receive channel (OFF: bypassed, the default) | C | RP:ADC:CH0:FILT ON |
+| RP:ADC:CHannel#:FILTer | ON, OFF | Enable the input correction filter of a receive channel (OFF: bypassed; ON when the server starts) | C | RP:ADC:CH0:FILT ON |
 | RP:ADC:CHannel#:FILTer? | | Return whether the input filter is enabled | Any | RP:ADC:CH0:FILT? |
 | RP:ADC:CHannel#:FILTer:COEFficients | aa, bb, kk, pp | Set the input filter coefficients (aa < 2^17; bb, kk, pp < 2^24) | C | RP:ADC:CH0:FILT:COEF 32147,276423,13267778,9830 |
 | RP:ADC:CHannel#:FILTer:COEFficients? | | Return the input filter coefficients | Any | RP:ADC:CH0:FILT:COEF? |

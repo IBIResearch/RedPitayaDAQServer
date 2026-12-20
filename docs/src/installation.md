@@ -30,6 +30,8 @@ To try out the Julia examples one can either download them from Github directly,
 ## Network Connection
 The system as provided here should not be made accessible from the internet since it uses a default public password and ssh-key.
 
+### DHCP Server on the Computer
+
 One possible configuration to run single or a cluster of RedPitayas is to directly connect them with the measurement computer. In case of a cluster one can use a switch such that only a single network connector is required. In case that the measurement computer has no free ethernet port one can use a USB network adapter.
 
 
@@ -78,5 +80,36 @@ one can start the DHCP service and should see the RedPitayas using the DHCP prot
 journalctl -f -u isc-dhcp-server
 ```
 This displays the latest log messages of the DHCP service. 
+
+### Static IP Address
+
+Without a DHCP server you can give a board a fixed address. Log in over ssh (password `root`):
+```
+ssh root@rp-f?????.local
+```
+where `f?????` are the last six digits of the MAC address printed on the board. Open `/etc/dhcpcd.conf`, for example with `nano`, and replace the lines
+```
+interface eth0
+fallback static_eth0
+```
+by
+```
+interface eth0
+static ip_address=192.168.1.101/24
+static routers=192.168.1.1
+static domain_name_servers=192.168.1.1
+```
+with your own addresses; each board needs a different one. The system of the board runs in memory, so save the change to the SD card, then restart the board:
+```
+lbu commit -d
+reboot
+```
+The computer must be in the same network, here for example with the address 192.168.1.1 and the netmask 255.255.255.0.
+
+If you leave the file as it is, the board asks for an address by DHCP. Without an answer within 20 s it uses 192.168.1.100, so a single board can be connected to a computer without any configuration. Several boards would all get this same address.
+
+A new SD card image replaces this setting. Keep a copy of the file, or enter it again.
+
+### Internet Access of the Board
 
 If you need internet at your RedPitaya you need to configure the firewall to allow this using iptables. In this repository there is in the `scripts` directory a script `rp-internet.sh` where you need to change the network adapters to allow traffic going from the internet network adapter to the RedPitaya network adapter.

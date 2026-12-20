@@ -100,7 +100,7 @@ Address `0x40000000`, 13 words of 64 bits for channel 0, then 13 for channel 1.
 | 11 | Phase increment of component 3 | Unused |
 | 12 | Phase offset of component 3 | Unused |
 
-In the words 1, 4 and 7, the bits 0 to 15 hold the signal type (0 sine, 2 triangle, 3 sawtooth). Bit 16 switches to the [complex amplitude](generation.md#Chirp-and-Complex-Amplitude): the output is then ``i \sin + q \cos`` with ``i`` in the bits 48 to 63 and ``q`` in the bits 32 to 47, both signed. A phase increment of ``2^{48}`` per clock cycle of 8 ns is one period.
+In the words 1, 4 and 7, the bits 0 to 15 hold the signal type (0 sine, 2 triangle, 3 sawtooth). Bit 16 switches to the [complex amplitude](generation.md#Complex-Amplitude): the output is then ``i \sin + q \cos`` with ``i`` in the bits 48 to 63 and ``q`` in the bits 32 to 47, both signed. A phase increment of ``2^{48}`` per clock cycle of 8 ns is one period.
 
 ## Sequence Memory
 Each step is one word of 128 bits, divided into 8 values of 16 bits.

@@ -91,13 +91,47 @@ calibADCOffset!(rp, channel, newOffset)
 
 4. Check it: `measure(rp, channel)` now agrees with the multimeter.
 
-Leave the [input filter](acquisition.md#Input-Filter) off during these steps, as it is after a connection. Its gain is taken into account when you switch it on.
+The [input filter](acquisition.md#Input-Filter) can be on or off during these steps: the client takes its gain into account.
+
+## Calibrate the input filter
+
+This is usually not necessary. With the stored coefficients, the gain on the board we measured was the same within about 1 % between 300 Hz and 1 MHz; with this calibration, within about 0.1 %. A calibration is useful if you need a higher accuracy at different frequencies and do not already correct the frequency response, for example with a measured transfer function of the whole setup.
+
+You need a sine source whose amplitude is the same at 1 kHz and at 500 kHz, checked with a precise oscilloscope or voltmeter. The output of the board can serve as the source, but its own errors then go into the result. Measure the amplitude at both frequencies with the filter on, and correct the coefficient `aa`, which sets the ratio of the gains:
+
+```julia
+function measureAmplitude(rp, channel, frequency)
+  serverMode!(rp, CONFIGURATION)
+  decimation!(rp, frequency < 10e3 ? 128 : 16)
+  serverMode!(rp, ACQUISITION)
+  masterTrigger!(rp, true)
+  u = readSamples(rp, 5000, 40000)[channel, :] .* rp.calib[1, channel]
+  masterTrigger!(rp, false)
+  t = (0:length(u)-1) .* decimation(rp) ./ 125e6
+  A = [sin.(2pi * frequency .* t) cos.(2pi * frequency .* t) ones(length(t))]
+  a, b, _ = A \ u
+  return hypot(a, b)
+end
+
+serverMode!(rp, CONFIGURATION)
+inputFilterBypass!(rp, channel, false)
+low = measureAmplitude(rp, channel, 1e3)     # source at 1 kHz
+```
+```julia
+high = measureAmplitude(rp, channel, 500e3)  # source at 500 kHz, same amplitude
+
+c = calibInputFilter(rp, channel)
+serverMode!(rp, CONFIGURATION)
+calibInputFilter!(rp, channel, InputFilterCoefficients(round(Int, c.aa * low / high), c.bb, c.kk, c.pp))
+```
+
+`calibInputFilter!` stores the coefficients on the board, for the selected input range. Do not use frequencies around 190 kHz for this: the analog parts of the board we measured have a small resonance there (about 2 %), which the filter cannot correct.
 
 ## Calibrate an output
 
 Calibrate the input first, because it measures the output here. With a multimeter at the output you can also enter its readings as `m1` and `m2`.
 
-1. Connect the output to the input with the same number, for example OUT1 to IN1, without a 50 Ω termination. The input has to be in the LV range.
+1. Connect the output to the input with the same number, for example OUT1 to IN1. On Gen 2 boards, do not add a 50 Ω termination. The input has to be in the LV range.
 2. Measure two voltages, calculate the new values and store them:
 
 ```julia

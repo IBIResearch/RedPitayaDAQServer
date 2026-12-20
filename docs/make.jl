@@ -1,7 +1,7 @@
 using RedPitayaDAQServer, Documenter
 
 makedocs(
-    format = Documenter.HTML(prettyurls = false, collapselevel = 1),
+    format = Documenter.HTML(prettyurls = false, collapselevel = 1, size_threshold = 400 * 2^10),
     modules = [RedPitayaDAQServer],
     sitename = "RP DAQ Server",
     authors = "Tobias Knopp, Niklas Hackelberg, Jonas Beuke, Matthias Gräser",
@@ -19,6 +19,8 @@ makedocs(
         "Examples" => [
             "Simple" => "examples/simple.md",
             "Waveforms" => "examples/waveforms.md",
+            "Chirp" => "examples/chirp.md",
+            "Complex Amplitude" => "examples/complexAmplitude.md",
             "Ramping" => "examples/ramping.md",
             "Sequence" => "examples/sequence.md",
             "Sequence with Several Channels" => "examples/sequenceMultiChannel.md",

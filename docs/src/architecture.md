@@ -11,6 +11,16 @@ The FPGA image is responsible for generating and acquiring synchronized out- and
 The Julia client library can be used to implement a data acquisition client application, which controls a (cluster of) RedPitaya(s). This Julia library acts as a reference, but in principle it is possible to write clients in any programming language, as the communication is language agnostic. In the [example directory](https://github.com/IBIResearch/RedPitayaDAQServer/tree/master/src/examples/python) we provide a rudimentary Python client that allows to perform a simple data acquisition experiment.
 
 
+## Overview
+The figure shows one board and the paths of the samples (blue), the output signals (orange), and the trigger and clock (green).
+
+![Architecture](./assets/architecture.svg)
+
+* **Receive path:** the ADC delivers 125 million samples per second. The input filter corrects the analog input, the CIC and FIR filters reduce the rate by the decimation, and the RAM writer stores the result in a ring buffer in the main memory. The communication thread of the server sends samples from there to the client.
+* **Signal generation:** the four components of a channel, its offset and the current value of the sequence are added, then multiplied by the ramp, calibrated and limited. The sequence memory of the FPGA holds only the next steps; the control thread of the server refills it while the sequence runs.
+* **Trigger:** one signal starts the recording and the outputs of a board, and reaches the next board over the SATA cable. The instant reset and the watchdog stop the outputs but not the recording.
+* **Settings** are registers of the FPGA image (see [Register Map](registers.md)), which the server writes through `rp-daq-lib`.
+
 ## Communication
 The various components of the distributed system communicate over different interfaces. Communication within a RedPitaya is based on memory-mapped I/O, while communication between the server and a client is based on SCPI commands over a TCP/IP connection, usually over Ethernet. Lastly communication between RedPitayas is limited to signals distributed over cables as described in [Cluster](cluster.md).
 ### FPGA and CPU
