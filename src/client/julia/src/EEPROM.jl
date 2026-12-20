@@ -1,4 +1,4 @@
-export calibDACOffset, calibDACOffset!, calibADCScale, calibADCScale!, calibADCOffset, calibADCOffset!, updateCalib!, calibDACScale!, calibDACScale, calibFlags, calibDACLowerLimit, calibDACLowerLimit!, calibDACUpperLimit, calibDACUpperLimit!, calibDACLimit!, calibReset!, calibSource, calibADCRange, calibADCRange!, calibInputFilter, calibInputFilter!
+export calibDACOffset, calibDACOffset!, calibADCScale, calibADCScale!, calibADCOffset, calibADCOffset!, updateCalib!, calibDACScale!, calibDACScale, calibFlags, calibDACLowerLimit, calibDACLowerLimit!, calibDACUpperLimit, calibDACUpperLimit!, calibDACLimit!, calibReset!, calibSource, inputRangeADC, inputRangeADC!, calibInputFilter, calibInputFilter!
 
 """
     calibDACOffset!(rp::RedPitaya, channel::Integer, val)
@@ -102,7 +102,7 @@ end
     calibADCOffset!(rp::RedPitaya, channel::Integer, val)
 
 Store calibration ADC offset `val` in V for given channel and its input range
-([`calibADCRange!`](@ref)) into the RedPitayas EEPROM.
+([`inputRangeADC!`](@ref)) into the RedPitayas EEPROM.
 
 See also [`convertSamplesToPeriods!`](@ref),[`convertSamplesToFrames`](@ref).
 """
@@ -128,7 +128,7 @@ scpiReturn(::typeof(calibADCOffset)) = Float64
 """
     calibADCScale!(rp::RedPitaya, channel::Integer, val)
 
-Store calibration ADC scale `val` for given channel and its input range ([`calibADCRange!`](@ref))
+Store calibration ADC scale `val` for given channel and its input range ([`inputRangeADC!`](@ref))
 into the RedPitayas EEPROM: volts per step of the 16-bit samples, measured with the input filter
 bypassed. The client corrects the scale for the gain of the filter when it is on.
 
@@ -182,14 +182,14 @@ server uses the factory calibration).
 calibSource(rp::RedPitaya) = String(strip(query(rp, "RP:CALib:SOURce?"), ['"', '\r', '\n', ' ']))
 
 """
-    calibADCRange!(rp::RedPitaya, channel::Integer, range)
+    inputRangeADC!(rp::RedPitaya, channel::Integer, range)
 
 Select the input range of receive `channel`: `:LV` (1:1) or `:HV` (1:20). The jumper on the board
 sets the range; this function tells the server which one it is. Calibration and filter
 coefficients exist for both ranges, and the server uses those of the selected range. The
 selection is stored in the EEPROM.
 """
-function calibADCRange!(rp::RedPitaya, channel::Integer, range)
+function inputRangeADC!(rp::RedPitaya, channel::Integer, range)
   Symbol(range) in (:LV, :HV) || throw(ArgumentError("range must be :LV or :HV, not $range"))
   1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
   result = query(rp, string("RP:CALib:ADC:CH", channel - 1, ":RANGe ", range), Bool)
@@ -198,11 +198,11 @@ function calibADCRange!(rp::RedPitaya, channel::Integer, range)
 end
 
 """
-    calibADCRange(rp::RedPitaya, channel::Integer)
+    inputRangeADC(rp::RedPitaya, channel::Integer)
 
 Return the selected input range of receive `channel`, `:LV` or `:HV`.
 """
-function calibADCRange(rp::RedPitaya, channel::Integer)
+function inputRangeADC(rp::RedPitaya, channel::Integer)
   1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
   reply = query(rp, string("RP:CALib:ADC:CH", channel - 1, ":RANGe?"))
   occursin("LV", reply) && return :LV
@@ -234,8 +234,8 @@ function calibInputFilter(rp::RedPitaya, channel::Integer)
 end
 
 # Cluster versions: channel counts the receive channels of the cluster, two per RedPitaya.
-calibADCRange!(rpc::RedPitayaCluster, channel::Integer, range) = calibADCRange!(rpc[div(channel - 1, 2) + 1], mod1(channel, 2), range)
-calibADCRange(rpc::RedPitayaCluster, channel::Integer) = calibADCRange(rpc[div(channel - 1, 2) + 1], mod1(channel, 2))
+inputRangeADC!(rpc::RedPitayaCluster, channel::Integer, range) = inputRangeADC!(rpc[div(channel - 1, 2) + 1], mod1(channel, 2), range)
+inputRangeADC(rpc::RedPitayaCluster, channel::Integer) = inputRangeADC(rpc[div(channel - 1, 2) + 1], mod1(channel, 2))
 calibInputFilter!(rpc::RedPitayaCluster, channel::Integer, c::InputFilterCoefficients) = calibInputFilter!(rpc[div(channel - 1, 2) + 1], mod1(channel, 2), c)
 calibInputFilter(rpc::RedPitayaCluster, channel::Integer) = calibInputFilter(rpc[div(channel - 1, 2) + 1], mod1(channel, 2))
 

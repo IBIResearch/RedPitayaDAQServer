@@ -6,13 +6,13 @@ export outputLoad, outputLoad!
     outputLoad!(rp::RedPitaya, channel, load)
 
 Tell the server the load at the output of `channel`: `:HighZ` (high impedance, the state after a
-connection) or `:Ohm50`. A 50 Ω load halves the voltage of the output, so with `:Ohm50` the server
+connection) or `:Ohm50`. A 50 Ω load halves the output voltage of Gen 2 boards, so with `:Ohm50` the server
 doubles amplitudes, offsets, complex amplitudes, waveforms and sequence values: all of them are then in
 volts at the load. The DAC calibration and its limits ([`calibDACLimit!`](@ref)) stay in volts into
 high impedance, so a limit of 1 V allows 0.5 V at 50 Ω.
 
 A change sets the outputs of both channels to zero. Only in configuration mode; `:Ohm50` only on
-Gen 2 boards.
+Gen 2 boards: the output voltage of Gen 1 boards is the same with both loads.
 """
 function outputLoad!(rp::RedPitaya, channel::Integer, load::Symbol)
   load in (:HighZ, :Ohm50) || throw(ArgumentError("load must be :HighZ or :Ohm50, not $load"))

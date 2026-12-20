@@ -5,19 +5,25 @@
 Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clock FCLK0
 (devicetree `fclk-enable = <0x1>`, in `image/kernel/zynq-red-pitaya.dts`).
 
+### New defaults
+Three corrections of FPGA image 12 are on by default. Each can be switched off in configuration mode.
+- **Changed behavior:** the input filter corrects the frequency response of the analog inputs. Without it, a 1 V signal is measured about 6 % too large above 100 kHz in the LV range. Amplitudes and phases change compared with earlier versions (mainly between 1 kHz and 1 MHz), so measure transfer functions and other calibrations with AC signals again. Off: `inputFilterBypass!(rp, channel, true)`.
+- **Changed behavior:** the lead-in lets the outputs start 32 samples after the trigger (2 µs at decimation 8, 16 µs at 64). The client skips these samples. It matters for devices that are started by the same trigger as the board or by `DIO5_P`. Off: `leadIn!(rp, false)`.
+- **Changed behavior:** the boards of a SATA cluster start together instead of about 30 ns after one another per cable, so calibrate phases between boards again. Off: `triggerWait = 0` in `RedPitayaCluster` or `triggerWait!(rpc, 0)`.
+
 ### FPGA image 12
 - **Changed behavior:** the recorded samples are delayed by 8 clock cycles (64 ns) more than with image 11, with and without the new input filter. The client corrects the start of a readout for the delays of the image, see below.
 - **Changed behavior:** the receive chain limits values to the range from −32768 to 32767 instead of wrapping around to the opposite sign, with the FIR filter on and off; the ADC code −8192 is passed on as −8191.
 - **Changed behavior:** low glitches on the external and the SATA trigger shorter than 64 ns are ignored; switching the trigger off acts 56 ns later.
 - **Changed behavior:** the alive signal on `DIO4_P` is 50 ms high and 50 ms low; before, it was 10 ms high and 100 ms low. Optionally it pauses while the server does not run (`watchdogAlive!`).
 - **Changed behavior:** a watchdog between server and FPGA is on by default (timeout 0.1 s). If the server stops feeding it while the trigger is on (server killed or hanging), the channels with ramping enabled ramp down, the others and the slow DAC (PDM) outputs stop, and the output stays off until the trigger is switched off.
-- New input correction filter for the analog input stage of each receive channel, bypassed by default. Its output has 16 bits, and it carries rounding errors along, so it adds no offset that depends on the signal (the official filter is off by up to several ADC codes).
+- New input correction filter for the analog input stage of each receive channel, switched on by the server. Its output has 16 bits, and it carries rounding errors along, so it adds no offset that depends on the signal (the official filter is off by up to several ADC codes).
 - New saturation flags per receive channel (ADC at its limit, input filter at its limit, output limited).
 - Less crosstalk between the fast outputs: a code is only sent to the DAC when it changes. With one output in use, this removes the odd harmonics at a constant level of about −72 dBFS on Gen 1 boards. An optional longer update interval of the outputs reduces the crosstalk further when both are in use.
 - Fix small errors of the second fast output at code changes (about 0.15 mV rms at 0.5 V), caused by the timing of the DAC clock.
 - New linear chirp of the sine components, with an optional end frequency, and a complex amplitude (amplitude and phase set with one register write).
 - New trigger wait per board (0 to 127 clock cycles) that compensates the lag of the trigger over SATA.
-- New optional lead-in: the outputs and the sequence start 32 samples after the recording, when the receive filters have settled.
+- New lead-in: the outputs and the sequence start 32 samples after the recording, when the receive filters have settled. The server switches it on.
 - New clock guard: a secondary board without SATA clock no longer hangs at the first register access; the PL clock is monitored and relocked automatically, and a loss of the PL clock is reported.
 - A secondary board that loses the SATA clock reports it and sets its outputs to 0 V before its clock stops, also when only the SATA clock MMCM loses its lock.
 - The role of a board (primary, secondary) can be set by software; the jumper on `DIO0_N` is not needed any more, and a high level there still forces secondary. The pin is averaged over 84 ms when the role is chosen and ignored afterwards, so hum or noise on an open pin does not make a board secondary.
@@ -33,14 +39,16 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - **Changed behavior:** the conversion to volts takes the gain of the input filter into account.
 - **Changed behavior:** `calibReset!` restores the factory calibration of the board instead of ideal values.
 - New `outputLoad!`, `outputLoad`: with `:Ohm50` the voltages of a DAC channel are at a 50 Ω load (factor of two, Gen 2 boards only, `:HighZ` after a connection).
-- New `calibADCRange!`, `calibADCRange` to select the LV or HV input range of a channel (as set by its jumper) with its own calibration and filter coefficients; new `calibInputFilter!`, `calibInputFilter` to store coefficients; new `calibSource`. A connection warns if the stored calibration is damaged or the board has none.
+- New `inputRangeADC!`, `inputRangeADC` to select the LV or HV input range of a channel (as set by its jumper) with its own calibration and filter coefficients; new `calibInputFilter!`, `calibInputFilter` to store coefficients; new `calibSource`. A connection warns if the stored calibration is damaged or the board has none.
 - **Changed behavior:** `readSamples` (with `correct_filter_delay = true`) shifts the start by the delays the server reports for image 12 (DAC and ADC path at the current decimation), so recorded and played samples are aligned; the previous correction missed half a sample of the FIR filter and the start of the filters (at decimation 8 with FIR it shifted 5.8 samples too far). `sampleDelay` returns the shift and the remaining fraction of a sample.
 - **Changed behavior:** `masterTrigger!` with `true` throws if a board has no PL clock or lost its configuration, and `readSamples` throws if a board lost its PL clock during the readout; it warns about saturated channels (`saturationCheck!` selects warning, error or nothing).
 - New functions for image 12: `inputFilter!`, `inputFilterBypass!` with `InputFilterCoefficients` and the official default sets; `saturated`, `clearStatusFlags!`; `chirpDAC!`, `chirpEndDAC`, `checkChirp`; `complexAmplitudeMode!` (with a sine or a cosine as reference), `complexAmplitudeDAC!`; `watchdogMode!`, `watchdogTimeout!`, `watchdogAlive!`, `watchdogStatus`; `clockStatus`, `clockCounters`, `resetClock!`, `clearClockStatus!`. Getters of these functions throw a clear error on older images.
 - **Changed behavior:** with image 12, the `RedPitayaCluster` constructor sets the first board to primary and the others to secondary, and throws if a board has no clock in its role.
-- New keyword `triggerWait` of `RedPitayaCluster`, new `triggerWait!` and `triggerWait`: all boards of a SATA cluster start together instead of about 30 ns after one another per cable (off by default).
-- New `leadIn!`, `leadIn`: with the lead-in, signals that are already present at the trigger are correct from the first sample of a readout on (off by default).
-- **Breaking:** the counter trigger only uses the digital pins as source. `COUNTER_TRIGGER_ADC`, `CounterTriggerSourceADCChannel`, `COUNTER_TRIGGER_IN1` and `COUNTER_TRIGGER_IN2` are removed; the trigger never fired with an ADC channel.
+- New keyword `triggerWait` of `RedPitayaCluster`, new `triggerWait!` and `triggerWait`: all boards of a SATA cluster start together instead of about 30 ns after one another per cable.
+- New `leadIn!`, `leadIn`: with the lead-in, signals that are already present at the trigger are correct from the first sample of a readout on.
+- New `clearTx!` sets all amplitudes, offsets and slow outputs to zero and removes the sequence.
+- Fix `keepAliveReset`, which returned the state of the trigger.
+- The counter trigger no longer offers the ADC channels as source (`COUNTER_TRIGGER_ADC`, `CounterTriggerSourceADCChannel`, `COUNTER_TRIGGER_IN1`, `COUNTER_TRIGGER_IN2`). No working function is lost: in all earlier versions the trigger never fired with an ADC channel. The digital pins work as before.
 - `waveformDAC!(rp, channel, component, wave)` sets the waveform of every component, with the new getter `waveformDAC`. Component 4 now takes the same signal types as the others, and samples as before.
 - **Changed behavior:** `amplitudeDAC!` scales component 4 as well; before, the value was stored without an effect.
 - Deprecated: `signalTypeDAC`, `signalTypeDAC!` (use `waveformDAC`, `waveformDAC!`), `waveformDAC!(rp, channel, wave)` without component (it also sets the amplitude of component 4 to 1) and `scaleWaveformDAC!` (use `amplitudeDAC!` with component 4; a negative scale is refused).
@@ -50,7 +58,7 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - **Changed behavior:** `readSamples` with a `Channel` throws as well if a board lost its PL clock during the readout.
 - The status in the performance data of every chunk (`RPStatus`) has the new field `saturated`: a receive channel was at its limit since the trigger.
 - `getLog` throws if no data arrives within the timeout; commands are sent without the delay of Nagle's algorithm.
-- `rampingDAC!` warns about ramps longer than 2.9 s: the restart after a crash would cut off their ramp-down, and a new connection during it is refused.
+- `rampingDAC!` warns about ramps longer than 3 s: the restart after a crash would cut off their ramp-down, and a new connection during it is refused.
 - A connection that the server refuses because the last session is still ramping down throws an error that says so, instead of a timeout.
 - New `updateIntervalDAC!`, `updateIntervalDAC`: update the fast outputs every 1, 2, 4 or 8 clock cycles.
 - New `boardRole`, `boardRole!` with the roles `PRIMARY`, `SECONDARY` and `STANDALONE`; new `instantResetForwarding`, `instantResetForwarding!`.
@@ -67,16 +75,17 @@ Requires FPGA image 12 and server 0.12; the Linux image must enable the FPGA clo
 - **Changed behavior:** the server loads the FPGA image when it starts, also at boot, and no longer at the first connection. With FPGA images before 12, a secondary board that starts without SATA clock hangs then.
 - A damaged bitfile is detected and no longer hangs the board.
 - The log file is limited to 4 MB with 2 backups; before, it was 1 GiB with 5 backups. A larger file becomes a backup at the first new entry.
-- The server is started again 3 s after a crash, by the new service script (`make install`). The trigger is off then.
+- The server is started again 4 s after a crash, by the new service script. The SD card image of the release contains it; on a board updated by hand, `make server` installs it and `lbu commit -d` keeps it. The trigger is off then.
 - **Changed behavior:** the offsets of the fast outputs are set to zero at the end of a session (issue #98); before, the next trigger put them out again.
-- A new connection waits up to 3 s for the end of the last session, including its ramp-down. After that the server answers the first command with `BUSY` and closes the connection; before, the client ran into its timeout.
+- A new connection waits up to 3.5 s for the end of the last session, including its ramp-down. After that the server answers the first command with `BUSY` and closes the connection; before, the client ran into its timeout.
 - New commands `RP:DAC:CHannel#:COMPonent#:AWG` and `AWG?`; `:SIGnaltype` and `:AMPlitude` work for component 3.
 - A complex amplitude is refused on a channel whose H-bridge is on, and the H-bridge on a channel with a complex amplitude (error −16). It needs the waveform `SINE` (error −17) and is switched on and off in configuration mode. It replaces `amplitudeDAC!` and `phaseDAC!` of the component, which are refused while it is on (error −18).
 - **Changed behavior:** without an own calibration the server uses the factory calibration of the board instead of ideal values (typically 12 % for the ADC, 9 % for the DAC output). An existing calibration is kept.
 - **Changed behavior:** the calibration is stored as a new record (version 4) with LV and HV values, 64-bit numbers and a checksum, in the place of the old one. Calibrations of older servers (version 3) and the factory records of all 125-14 boards are converted. A server before 0.12 cannot read the new record and uses ideal values. See "Calibration Records" in the documentation.
 - **Changed behavior:** `RP:CALib:RESet` restores the factory calibration and needs the configuration mode. A failed write to the EEPROM is reported (error −13).
 - New command `RP:TRIGger:WAIT`: clock cycles a board waits after its trigger (image 12).
-- New command `RP:TRIGger:LEADin`.
+- New commands `RP:TRIGger:LEADin` and `RP:DAC:CLEar`.
+- Fix `RP:DAC:SEQ:CLEAR`, which left the cleared sequence active: the next trigger started it without its values.
 - `RP:CounterTrigger:SouRCe:TYPe ADC` is refused, see the client section.
 - New command `RP:DAC:CH#:LOAD` for 50 Ω loads at the outputs of Gen 2 boards.
 - New commands `RP:CALib:ADC:CH#:RANGe`, `RP:CALib:ADC:CH#:FILTer`, `RP:CALib:SOURce?`. New program `src/tools/rp_calib.c` that shows the calibration of an EEPROM.

@@ -1,4 +1,4 @@
-export seqChan, seqChan!, samplesPerStep, samplesPerStep!, stepsPerFrame!, AbstractSequence, SimpleSequence, sequence!, clearSequence!, HoldBorderRampingSequence, StartUpSequence, SequenceLUT, SimpleRampingSequence, seqTiming
+export seqChan, seqChan!, samplesPerStep, samplesPerStep!, stepsPerFrame!, AbstractSequence, SimpleSequence, sequence!, clearSequence!, clearTx!, HoldBorderRampingSequence, StartUpSequence, SequenceLUT, SimpleRampingSequence, seqTiming
 
 """
   seqChan(rp::RedPitaya)
@@ -73,6 +73,20 @@ Instruct the server to remove all sequences from its list. Return `true` if the 
 clearSequence!(rp::RedPitaya) = query(rp, scpiCommand(clearSequence!), scpiReturn(clearSequence!))
 scpiCommand(::typeof(clearSequence!)) = "RP:DAC:SEQ:CLEAR"
 scpiReturn(::typeof(clearSequence!)) = Bool
+
+"""
+    clearTx!(rp::RedPitaya)
+
+Set everything that `rp` can output to zero: the amplitudes of all components (also complex ones), the
+offsets and the slow outputs; the sequence is removed. Frequencies, phases, waveforms, chirps and the
+ramping settings stay. Return `true` if the command was successful.
+
+Only in `CONFIGURATION` mode, in which the trigger is off. To stop a running output, call
+[`stopSequence!`](@ref) first, which ramps down.
+"""
+clearTx!(rp::RedPitaya) = query(rp, scpiCommand(clearTx!), scpiReturn(clearTx!))
+scpiCommand(::typeof(clearTx!)) = "RP:DAC:CLEar"
+scpiReturn(::typeof(clearTx!)) = Bool
 
 # Helper function for sequences
 struct SequenceLUT

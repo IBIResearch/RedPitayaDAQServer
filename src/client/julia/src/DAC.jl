@@ -412,8 +412,8 @@ scpiReturn(::typeof(signalTypeDAC!)) = scpiReturn(waveformDAC!)
 
 Configure the DAC of `channel` to ramp for `value` seconds.
 
-Warns if the ramp is longer than 2.9 s. A server that crashed is started again after 3 s and switches the
-trigger off, which cuts off a ramp-down that still runs. A new connection waits 3 s for a ramp-down and
+Warns if the ramp is longer than 3 s. A server that crashed is started again after 4 s and switches the
+trigger off, which cuts off a ramp-down that still runs. A new connection waits 3.5 s for a ramp-down and
 is refused then.
 """
 function rampingDAC!(rp::RedPitaya, channel, value)
@@ -424,9 +424,9 @@ end
 scpiCommand(::typeof(rampingDAC!), channel, value) = string("RP:DAC:CH", Int(channel)-1, ":RAMP ", Float64(value))
 scpiReturn(::typeof(rampingDAC!)) = Bool
 
-# 3 s: respawn_delay in scripts/daq_server_scpi and SESSION_END_TIMEOUT_MS of the server. After a crash the
-# ramp-down starts when the watchdog expires, 0.1 s later.
-const _longestRamp = 2.9
+# Must stay below respawn_delay in scripts/daq_server_scpi (after a crash the ramp-down starts when the
+# watchdog expires, 0.1 s later) and below SESSION_END_TIMEOUT_MS of the server.
+const _longestRamp = 3.0
 warnLongRamp(f, args...) = nothing
 function warnLongRamp(::typeof(rampingDAC!), channel, value)
   if value > _longestRamp

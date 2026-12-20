@@ -48,7 +48,7 @@ Scale and offset pass from the client to the EEPROM and back with at least 15 si
 
 ### Input range
 
-The jumper on the board sets the input range of a channel, LV (1:1) or HV (1:20). `RP:CALib:ADC:CHannel#:RANGe` and `calibADCRange!` tell the server which one it is. The server keeps scale, offset and filter coefficients for both ranges; the ADC calibration commands act on the selected range, and the server loads its coefficients into the input filter.
+The jumper on the board sets the input range of a channel, LV (1:1) or HV (1:20). `RP:CALib:ADC:CHannel#:RANGe` and `inputRangeADC!` tell the server which one it is. The server keeps scale, offset and filter coefficients for both ranges; the ADC calibration commands act on the selected range, and the server loads its coefficients into the input filter.
 
 ## Conversion of the older records
 

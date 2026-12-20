@@ -116,9 +116,10 @@ atomic_bool commThreadRunning = false;
 static bool controlThreadStarted = false;
 static bool commThreadStarted = false;
 
-// A new client waits this long for the end of the last session. Shorter than the reply timeout of the
-// client (5 s by default), so it gets the refusal. rampingDAC! of the client warns about longer ramps.
-#define SESSION_END_TIMEOUT_MS 3000
+// A new client waits this long for the end of the last session: a ramp of 3 s, the longest without a
+// warning of rampingDAC!, and a margin. Shorter than the reply timeout of the client (5 s by default), so
+// the client gets the refusal.
+#define SESSION_END_TIMEOUT_MS 3500
 
 bool slowDACInterpolation = false;
 float *slowADCBuffer = NULL;

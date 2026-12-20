@@ -17,7 +17,7 @@ struct RedPitayaCluster
 end
 
 """
-    RedPitayaCluster(hosts::Vector{String} [, port = 5025, dataPort = 5026]; triggerMode = ALL_INTERNAL, triggerWait = 0)
+    RedPitayaCluster(hosts::Vector{String} [, port = 5025, dataPort = 5026]; triggerMode = ALL_INTERNAL, triggerWait = 4)
 
 Construct a `RedPitayaCluster`.
 
@@ -27,9 +27,11 @@ mode of each RedPitaya follows `triggerMode`: `ALL_INTERNAL` sets all RedPitayas
 others to `INTERNAL`. Trigger propagation is enabled on all RedPitayas except the last one.
 
 `hosts` must be in the order of the SATA cables, since the trigger passes from one RedPitaya to
-the next and each starts about 4 clock cycles of 8 ns after the one before. `triggerWait` is
-this lag in clock cycles per cable; with it, every RedPitaya waits for those behind it, so all
-start together (see [`triggerWait!`](@ref)). It needs FPGA image 12.
+the next, about 4 clock cycles of 8 ns per cable. `triggerWait` is this lag in clock cycles per
+cable: every RedPitaya waits for those behind it, so all start together (see
+[`triggerWait!`](@ref)). `0` switches the waits off; each RedPitaya then starts about 30 ns after
+the one before, as with images before 12. With `ALL_EXTERNAL` the default is `0`, because the
+trigger reaches all RedPitayas directly. The waits need FPGA image 12.
 
 With FPGA image 12, the first board of two or more gets the role `PRIMARY` and the others
 `SECONDARY` (see [`boardRole!`](@ref)), so the secondaries need no jumper on `DIO0_N`.
@@ -50,8 +52,8 @@ julia> rp == rpc[1]
 true
 ```
 """
-function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int64=5026; triggerMode::ClusterTriggerSetup=ALL_INTERNAL, triggerWait::Real=0)
-  waits = triggerWaits(triggerWait, length(hosts))
+function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int64=5026; triggerMode::ClusterTriggerSetup=ALL_INTERNAL, triggerWait::Union{Real, Nothing}=nothing)
+  waits = triggerWaits(something(triggerWait, triggerMode == ALL_EXTERNAL ? 0 : 4), length(hosts))
   triggerMode == ALL_EXTERNAL && any(!iszero, waits) &&
     throw(ArgumentError("triggerWait only applies to a trigger passed on over SATA, not to ALL_EXTERNAL"))
   # the first RP is the primary
@@ -82,7 +84,7 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
       enterConfiguration!(rp)
       triggerMode!(rp, modes[i]) || error("RedPitaya $(rp.host) refused trigger mode $(modes[i])")
       triggerPropagation!(rp, true) || error("RedPitaya $(rp.host) refused to enable trigger propagation")
-      (imgversion(rp) >= 12 || waits[i] != 0) && setTriggerWait!(rp, waits[i])
+      (imgversion(rp) >= 12 || (!isnothing(triggerWait) && waits[i] != 0)) && setTriggerWait!(rp, waits[i])
     end
   end
 
@@ -254,7 +256,7 @@ Return the trigger wait of every RedPitaya in clock cycles.
 """
 triggerWait(rpc::RedPitayaCluster) = [triggerWait(rp) for rp in rpc]
 
-for op in [:clearSequence!, :sequence!, :stopTransmission, :enableInstantReset, :instantResetTriggered]
+for op in [:clearSequence!, :clearTx!, :sequence!, :stopTransmission, :enableInstantReset, :instantResetTriggered]
   @eval begin
     @doc """
         $($op)(rpc::RedPitayaCluster)
@@ -513,7 +515,9 @@ export waitSequenceStopped, stopSequence!
 """
     waitSequenceStopped(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
 
-Wait until no `RedPitaya` in `rpu` reports a running sequence. Throw an error naming the
+Wait until no `RedPitaya` in `rpu` reports a running sequence: either the trigger is off, or the sequence
+has played all its steps and the ramp-down after them is over. The function only waits; use
+[`stopSequence!`](@ref) to stop a sequence. Throw an error naming the
 `RedPitaya` if its sequence is still running after `timeout` seconds.
 
 After the trigger goes off, the server notices it only on the next pass of its control loop

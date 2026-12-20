@@ -1859,6 +1859,22 @@ static scpi_result_t RP_DAC_ClearSequence(scpi_t * context) {
 }
 
 
+// Removes the sequence and sets amplitudes, offsets and slow outputs to zero. Everything else
+// (frequencies, phases, waveforms, ramping) stays.
+static scpi_result_t RP_DAC_ClearOutputs(scpi_t * context) {
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	if (!isSequenceConfigurable()) {
+		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
+	}
+	clearSequence();
+	stopTxImmediately();
+	setOffset(0, 0);
+	setOffset(0, 1);
+	return returnSCPIStatus(context, SUCCESS);
+}
+
 static scpi_result_t RP_DAC_PrepareSequence(scpi_t * context) {
 	bool result = false;
 	if (isSequenceConfigurable() ) {
@@ -2255,6 +2271,7 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:AMPlitude", .callback = RP_DAC_SetAmplitude,},
 	{.pattern = "RP:DAC:CHannel#:OFFset?", .callback = RP_DAC_GetOffset,},
 	{.pattern = "RP:DAC:CHannel#:OFFset", .callback = RP_DAC_SetOffset,},
+	{.pattern = "RP:DAC:CLEar", .callback = RP_DAC_ClearOutputs,},
 	{.pattern = "RP:DAC:INTerval?", .callback = RP_DAC_GetInterval,},
 	{.pattern = "RP:DAC:INTerval", .callback = RP_DAC_SetInterval,},
 	{.pattern = "RP:DAC:CHannel#:LOAD?", .callback = RP_DAC_GetLoad,},

@@ -272,7 +272,9 @@ const MAX_TRIGGER_WAIT = 127
     triggerWait!(rp::RedPitaya, cycles::Integer)
 
 Let `rp` wait `cycles` clock cycles of 8 ns (0 to 127) after its trigger before it starts output
-and recording; it passes the trigger on over SATA without the wait. Needs FPGA image 12 and
+and recording; it passes the trigger on over SATA without the wait. In a cluster, the trigger reaches
+each board about 4 cycles later than the one before it: with the waits, the first boards start together
+with the last one. Needs FPGA image 12 and
 `CONFIGURATION` mode. For a cluster use the method for `RedPitayaCluster`.
 """
 function triggerWait!(rp::RedPitaya, cycles::Integer)
@@ -290,11 +292,13 @@ triggerWait(rp::RedPitaya) = (requireImage(rp, 12); query(rp, "RP:TRIGger:WAIT?"
 """
     leadIn!(rp::RedPitaya, val::Bool)
 
-With `true`, the outputs and the sequence start 32 samples after the recording (off by default).
+With `true`, the outputs and the sequence start 32 samples after the recording (the state after a start
+of the server). The setting stays when the client disconnects.
 The receive filters start from zero at the trigger and need 24 samples to settle: without the
 lead-in, signals that are already present at the trigger (offsets, background, external sources)
 are wrong in the first samples of a readout. [`readSamples`](@ref) skips the lead-in, so sample 0
-still belongs to the start of the output. The ringing of the filters around an output that starts
+still belongs to the start of the output. With `false` the outputs start with the trigger, for example
+for devices that are started by the same trigger. The ringing of the filters around an output that starts
 abruptly stays; use ramping for that.
 
 Needs FPGA image 12 and `CONFIGURATION` mode.
@@ -314,7 +318,12 @@ leadIn(rp::RedPitaya) = (requireImage(rp, 12); occursin("ON", query(rp, "RP:TRIG
 """
     keepAliveReset!(rp::RedPitaya, val::Bool)
 
-Set the keepAliveReset to `val`.
+With `true`, the memory writer and the sequence memory of the FPGA image are not reset while the trigger
+is off. [`masterTrigger!`](@ref) uses this when it switches the trigger off, so that samples on their way
+to the memory are still written; `false` then waits until the write pointer stands still. User programs do
+not need this function.
+
+It has nothing to do with the alive signal at `DIO4_P`, see [`watchdogAlive!`](@ref).
 """
 function keepAliveReset!(rp::RedPitaya, val::Bool)
   return query(rp, scpiCommand(keepAliveReset!, val), scpiReturn(keepAliveReset!))
@@ -328,7 +337,7 @@ scpiReturn(::typeof(keepAliveReset!)) = Bool
 Determine whether the keepAliveReset is set.
 """
 keepAliveReset(rp::RedPitaya) = occursin("ON", query(rp, scpiCommand(keepAliveReset)))
-scpiCommand(::typeof(keepAliveReset)) = "RP:TRIGger?"
+scpiCommand(::typeof(keepAliveReset)) = "RP:TRIGger:ALiVe?"
 scpiReturn(::typeof(keepAliveReset)) = String
 parseReturn(::typeof(keepAliveReset), ret) = occursin("ON", ret)
 

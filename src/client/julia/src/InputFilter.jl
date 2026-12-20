@@ -35,9 +35,8 @@ const INPUT_FILTER_UNIVERSAL = InputFilterCoefficients(0x82D5, 0x45EAA, 0xDFFFFF
     inputFilter!(rp::RedPitaya, channel, coeffs::InputFilterCoefficients)
 
 Set the input filter coefficients of receive `channel` (1 or 2). Only in configuration mode.
-After a connection the coefficients are those stored for the input range of the channel
-([`calibInputFilter!`](@ref), [`calibADCRange!`](@ref)) scaled to a maximum gain of 1, and the
-filter is bypassed (see [`inputFilterBypass!`](@ref)).
+After a start of the server the coefficients are those stored for the input range of the channel
+([`calibInputFilter!`](@ref), [`inputRangeADC!`](@ref)) scaled to a maximum gain of 1. See [`inputFilterBypass!`](@ref) to switch the filter off.
 """
 function inputFilter!(rp::RedPitaya, channel::Integer, c::InputFilterCoefficients)
   1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
@@ -66,7 +65,8 @@ end
 """
     inputFilterBypass!(rp::RedPitaya, channel, bypass::Bool)
 
-Bypass (`true`, the state after a connection) or enable the input filter of receive `channel`.
+Bypass (`true`) or enable (`false`, the state after a start of the server) the input filter of receive
+`channel`. The setting stays when the client disconnects.
 Both paths have the same delay, so switching changes only the frequency response. The conversion
 to volts takes the gain of the filter into account. Only in configuration mode.
 """

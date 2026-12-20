@@ -8,9 +8,10 @@ command_args=""
 #command_user="root"
 pidfile="/run/$RC_SVCNAME/$RC_SVCNAME.pid"
 # Restart after a crash. The new server switches the trigger off, also for the other boards of a cluster, so
-# the delay leaves time for the ramp-down by the watchdog; rampingDAC! warns about ramps that take longer.
+# the delay leaves time for the ramp-down by the watchdog: 0.1 s until it acts and a ramp of 3 s, the longest
+# without a warning of rampingDAC!. Whole seconds only.
 supervisor=supervise-daemon
-respawn_delay=3
+respawn_delay=4
 respawn_max=10
 respawn_period=300
 # stderr carries the log when the log file on the SD card cannot be written

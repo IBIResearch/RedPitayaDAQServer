@@ -26,7 +26,7 @@ Each input has a jumper for its range: LV (±1 V) or HV (±20 V). The server can
 
 ```julia
 serverMode!(rp, CONFIGURATION)
-calibADCRange!(rp, 1, :HV)   # input 1; :LV is the default
+inputRangeADC!(rp, 1, :HV)   # input 1; :LV is the default
 ```
 
 The choice is stored on the board. Both ranges have their own calibration.

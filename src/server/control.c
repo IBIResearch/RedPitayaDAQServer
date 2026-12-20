@@ -100,8 +100,12 @@ sequenceData_t *setSequence(sequenceData_t *seq) {
 }
 
 void clearSequence() {
+	// The control thread must not start a sequence without its tables at the next trigger
+	seqState = CONFIG;
 	if (activeSequence != NULL) {
 		freeSequence(activeSequence);
+		free(activeSequence);
+		activeSequence = NULL;
 	}
 	
 	setPDMAllValuesVolt(0.0, 0);

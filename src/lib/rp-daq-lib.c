@@ -83,7 +83,7 @@ double getCalibDACScale(int channel, bool isPDM) {
 }
 
 // DAC full scale fraction per volt at the load. A 50 Ohm load halves the voltage of the
-// output. Calibration and limits stay in volts into high impedance.
+// output of a Gen 2 board. Calibration and limits stay in volts into high impedance.
 double getDACScale(int channel) {
 	double factor = (channel == 0 || channel == 1) && outputLoad[channel] == LOAD_50_OHM ? 2.0 : 1.0;
 	return factor * getCalibDACScale(channel, false);
@@ -434,7 +434,7 @@ void initDefaults() {
 	setWatchdogAlive(OFF);
 	setInstantResetForwarding(OFF);
 	setTriggerWait(0);
-	setLeadIn(OFF);
+	setLeadIn(ON);
 	setDACInterval(1);
 	setWatchdogMode(ON);
 	clearStatusFlags();
@@ -449,10 +449,10 @@ void initDefaults() {
 		}
 	}
 
-	// Input filter bypassed, coefficients from the calibration
+	// Input filter on, coefficients from the calibration
 	for (int channel = 0; channel < 2; channel++) {
-		setInputFilterEnabled(channel, OFF);
 		loadInputFilter(channel);
+		setInputFilterEnabled(channel, ON);
 	}
 	setRAMWriterMode(ADC_MODE_TRIGGERED);
 	setFIREnabled(ON);
