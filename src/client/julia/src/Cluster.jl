@@ -21,9 +21,9 @@ end
 
 Construct a `RedPitayaCluster`.
 
-During the construction the first host is labelled the master RedPitaya of a cluster. The trigger
+During the construction the first host is labelled the primary RedPitaya of a cluster. The trigger
 mode of each RedPitaya follows `triggerMode`: `ALL_INTERNAL` sets all RedPitayas to `INTERNAL`,
-`ALL_EXTERNAL` sets all to `EXTERNAL`, and `MASTER_EXTERNAL` sets the master to `EXTERNAL` and the
+`ALL_EXTERNAL` sets all to `EXTERNAL`, and `MASTER_EXTERNAL` sets the primary to `EXTERNAL` and the
 others to `INTERNAL`. Trigger propagation is enabled on all RedPitayas except the last one.
 
 `hosts` must be in the order of the SATA cables, since the trigger passes from one RedPitaya to
@@ -54,7 +54,7 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
   waits = triggerWaits(triggerWait, length(hosts))
   triggerMode == ALL_EXTERNAL && any(!iszero, waits) &&
     throw(ArgumentError("triggerWait only applies to a trigger passed on over SATA, not to ALL_EXTERNAL"))
-  # the first RP is the master
+  # the first RP is the primary
   rps = RedPitaya[]
   connectInOrder!(rps, hosts) do i, host
     rp = RedPitaya(host, port, dataPort, i==1)
@@ -104,8 +104,8 @@ function enterConfiguration!(rp::RedPitaya)
   return nothing
 end
 
-# Connect one RedPitaya after the other, the master first: a RedPitaya loads its FPGA image at
-# the first connection, and the master's image drives the clock of the others, whose first
+# Connect one RedPitaya after the other, the primary first: a RedPitaya loads its FPGA image at
+# the first connection, and the primary's image drives the clock of the others, whose first
 # register access hangs without that clock. If one fails, those connected so far are
 # disconnected and the error is rethrown.
 function connectInOrder!(connectOne, connected::Vector{RedPitaya}, items)
@@ -135,7 +135,7 @@ numChan(rpc::RedPitayaCluster) = 2*length(rpc)
 """
     master(rpc::RedPitayaCluster)
 
-Return the master `RedPitaya` of the cluster.
+Return the primary `RedPitaya` of the cluster.
 """
 master(rpc::RedPitayaCluster) = rpc.rp[1]
 
@@ -171,7 +171,7 @@ for op in [:currentFrame, :currentPeriod, :currentWP, :periodsPerFrame, :samples
     @doc """
         $($op)(rpc::RedPitayaCluster)
 
-    As with single RedPitaya, but applied to only the master.
+    As with single RedPitaya, but applied to only the primary.
     """
     $op(rpc::RedPitayaCluster) = $op(master(rpc))
     batchIndices(::typeof($op), rpc::RedPitayaCluster) = 1
@@ -204,9 +204,9 @@ end
     instantResetForwarding!(rpc::RedPitayaCluster, val::Bool)
 
 As with single RedPitaya, but applied to all RedPitayas in a cluster. `true` also enables the
-instant reset of all of them, so that one wire to `DIO3_P` of the master stops the cluster.
+instant reset of all of them, so that one wire to `DIO3_P` of the primary stops the cluster.
 When the server of a RedPitaya dies, its watchdog also stops the RedPitayas behind it in the chain.
-If the instant reset is active when the trigger rises, the slaves do not get the trigger.
+If the instant reset is active when the trigger rises, the secondaries do not get the trigger.
 """
 function instantResetForwarding!(rpc::RedPitayaCluster, val::Bool)
   if val
@@ -276,7 +276,7 @@ end
     connect(rpc::RedPitayaCluster)
 
 As with single RedPitaya, but applied to all RedPitayas in a cluster, one after the other and
-the master first. If one fails, the RedPitayas connected so far are disconnected again.
+the primary first. If one fails, the RedPitayas connected so far are disconnected again.
 """
 function connect(rpc::RedPitayaCluster)
   connectInOrder!(RedPitaya[], rpc) do _, rp

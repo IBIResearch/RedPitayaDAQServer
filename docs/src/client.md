@@ -1,4 +1,4 @@
-# Client
+# Function Reference
 This page contains documentation of the public API of the Julia client. In the Julia
 REPL one can access this documentation by entering the help mode with `?` and
 then writing the function for which the documentation should be shown.
@@ -141,7 +141,7 @@ RedPitayaDAQServer.stopTransmission
 Modules = [RedPitayaDAQServer]
 Pages   = ["SlowIO.jl"]
 ```
-## EEPROM and Calibration
+## Calibration
 ```@autodocs
 Modules = [RedPitayaDAQServer]
 Pages   = ["EEPROM.jl"]

@@ -1,4 +1,4 @@
-# SCPI Interface
+# SCPI Commands
 
 For communication betten the server and the client an [SCPI](https://en.wikipedia.org/wiki/Standard_Commands_for_Programmable_Instruments) interface with custom commands is used. In the following tables an overview of the available commands and their behaviour is given. The Julia [Client](client.md) library encapsulates these commands into function calls, abstracting their communication details and also combining commands to manage a cluster of RedPitayas at the same time.
 
@@ -83,7 +83,7 @@ During an active trigger the buffer is periodically updated by the server. If th
 | RP:ADC:WP:CURRent? |  | Return the current writepointer | A, T | RP:ADC:WP? |
 | RP:ADC:DATa? | readpointer, number of samples | Transmit number of samples from the buffer component of the readpointer over the data socket. Return true on the command socket if transmission is started. | A | RP:ADC:DATa? 400,1024 |
 | RP:ADC:DATa:PIPElined? | readpointer, number of samples, chunksize | Transmit number of samples from the readpointer on in chunks of chunksize over the data socket. After every chunk status and performance data is transmitted over the data socket. Return true if pipeline was started. | A | RP:ADC:DAT:PIPE? 400,1024,128 |
-| RP:STATus? |  | Transmit status as one byte with flags from lower bits: overwritten, corrupted, lost steps, master trigger, sequence active, PL clock missing, PL configuration lost, receive channel saturated since the start of the sequence. The same byte follows every chunk of samples | Any | RP:STAT? |
+| RP:STATus? |  | Transmit status as one byte with flags from lower bits: overwritten, corrupted, lost steps, master trigger, sequence active, PL clock missing, PL configuration lost, receive channel saturated since the trigger. The same byte follows every chunk of samples | Any | RP:STAT? |
 | RP:STATus:OVERwritten? |  | Transmit overwritten flag | Any | RP:STAT:OVER? |
 | RP:STATus:CORRupted? |  | Transmit corrupted flag | Any | RP:STAT:CORR? |
 | RP:STATus:LOSTSteps? |  | Transmit lost steps flag | Any | RP:STAT:LOSTS? |
@@ -124,7 +124,7 @@ These commands need FPGA image 12 or later; on older images they return error âˆ
 | RP:ADC:CHannel#:FILTer:COEFficients | aa, bb, kk, pp | Set the input filter coefficients (aa < 2^17; bb, kk, pp < 2^24) | C | RP:ADC:CH0:FILT:COEF 32147,276423,13267778,9830 |
 | RP:ADC:CHannel#:FILTer:COEFficients? | | Return the input filter coefficients | Any | RP:ADC:CH0:FILT:COEF? |
 | RP:ADC:CHannel#:SATurated? | | Return the latched saturation flags: bit 0 ADC at its limit, bit 1 input filter at its limit, bit 2 output limited to 16 bit | Any | RP:ADC:CH0:SAT? |
-| RP:STATus:FLAGs:CLEar | | Clear the saturation flags and the latched watchdog trip (also done at the start of every sequence) | Any | RP:STAT:FLAG:CLE |
+| RP:STATus:FLAGs:CLEar | | Clear the saturation flags and the latched watchdog trip (also done at every trigger) | Any | RP:STAT:FLAG:CLE |
 | RP:DAC:CHannel#:COMPonent#:CHIRP | rate in Hz/s | Set the linear chirp rate of sine component 0 to 2; the frequency restarts at every start of the waveform (trigger, resync) | Any | RP:DAC:CH0:COMP0:CHIRP -100000 |
 | RP:DAC:CHannel#:COMPonent#:CHIRP? | | Return the chirp rate | Any | RP:DAC:CH0:COMP0:CHIRP? |
 | RP:DAC:CHannel#:COMPonent#:CHIRP:END | frequency in Hz, 0 for none | Set the frequency at which the chirp stops; the output stays at it until the waveform starts again | Any | RP:DAC:CH0:COMP0:CHIRP:END 20000 |

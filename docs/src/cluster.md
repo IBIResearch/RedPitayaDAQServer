@@ -1,10 +1,10 @@
 # Cluster
 
-The RedPitayaDAQServer allows to use multiple RedPitayas in a fully synchronized fashion. One of the RedPitayas will act as the master and distribute its clock to all other RedPitayas acting as slaves.
+The RedPitayaDAQServer allows to use multiple RedPitayas in a fully synchronized fashion. One of the RedPitayas will act as the primary and distribute its clock to all other RedPitayas acting as secondaries.
 
 ## Prerequisites
 
-Unfortunately, the STEMlab 125-4 does not allow cluster synchronization without hardware modifications. It is therefore necessary to resolder all slaves according to [this](https://redpitaya.readthedocs.io/en/latest/developerGuide/hardware/GEN1/125-14/top.html#external-adc-clock) documentation. The required mode for this project is 'Directly from FPGA' which requires resistors on R27 and R28. The heatsink has to be removed temporarily in order to unsolder the two resistor below it. In the following image you can see the new position of the 0 Ohm 0402 resistors. Since they get lost easily, make sure you have some in stock.
+Unfortunately, the STEMlab 125-4 does not allow cluster synchronization without hardware modifications. It is therefore necessary to resolder all secondaries according to [this](https://redpitaya.readthedocs.io/en/latest/developerGuide/hardware/GEN1/125-14/top.html#external-adc-clock) documentation. The required mode for this project is 'Directly from FPGA' which requires resistors on R27 and R28. The heatsink has to be removed temporarily in order to unsolder the two resistor below it. In the following image you can see the new position of the 0 Ohm 0402 resistors. Since they get lost easily, make sure you have some in stock.
 
 [![Cluster](./assets/soldering_small.jpg)](./assets/soldering.jpg)
 
@@ -14,23 +14,26 @@ To run a cluster of RedPitayas one needs to connect the devices using different 
 
 ![Cluster](./assets/cluster.png)
 
-The clock is distributed from the master to the first slave via an SATA cable (green). Additional slaves can be used by connecting the next slave to the previous one. With FPGA image 12, the `RedPitayaCluster` constructor sets the clock source of every board. Older images need a connection from +3.3 Volt to `DIO0_N` on all slaves; with image 12 it still works and forces the board to be a slave.
+The SATA cables (green) pass the clock and the trigger from the primary to the first secondary and on to the next boards. Additional secondaries can be used by connecting the next secondary to the previous one. The jumpers from +3.3 Volt to `DIO0_N` on the secondaries (blue) are optional with FPGA image 12: the `RedPitayaCluster` constructor sets the clock source of every board, and a jumper only forces its board to be a secondary. Older images need them.
 
-In order to send a mutual trigger signal for starting the acquisition and the signal generation, you also have to connect the master's `DIO5_P` pin with the `DIO0_P` pin of all devices including the master.
+The trigger that starts the acquisition and the signal generation needs no further cable: `masterTrigger!(rpc, true)` sets it on the primary, and every board passes it on over SATA. Only an external trigger has to be wired, depending on the argument `triggerMode` of `RedPitayaCluster`:
+
+* `MASTER_EXTERNAL`: connect the trigger signal to `DIO0_P` of the primary. The other boards get it over SATA.
+* `ALL_EXTERNAL`: connect the trigger signal to `DIO0_P` of every board. It can also come from `DIO5_P` of the primary, which follows `masterTrigger!`.
 
 ## Gen 2 boards
 
 The STEMlab 125-14 Pro and Pro Z7020 Gen 2 have USB-C connectors S1 and S2 in place of the SATA connectors. The base model of Gen 2 has none and cannot be part of a cluster.
 
-* Connect S1 of a board with S2 of the next one, starting at the master. S1 is the output and S2 the input.
+* Connect S1 of a board with S2 of the next one, starting at the primary. S1 is the output and S2 the input.
 * S1 and S2 carry the clock and the trigger, not USB. Never connect them to a USB port of a computer, a charger or another device.
-* Slaves need a hardware modification, see below.
+* Secondaries need a hardware modification, see below.
 * Use either only Gen 1 or only Gen 2 boards in a cluster.
 * On boards without the modification, the pin `ADC CLK SEL` on the connector E2 selects the clock of the ADC: connected to GND, the board expects an external clock; open or at 3.3 V, it uses its own oscillator. On Gen 1 boards this pin is GND. An extension board made for Gen 1 can therefore switch a Gen 2 board to the external clock, without which the image does not run ([migration guide](https://redpitaya.readthedocs.io/en/latest/developerGuide/hardware/migration_guide/migration_guide_OG_Gen2.html)).
 
-### Modification of the slaves
+### Modification of the secondaries
 
-As on Gen 1, the ADC of a slave has to take its clock from the FPGA. Move the 0 Ohm resistors R78 and R80 (red) to R81 and R82 (green). They are on the bottom side of the board:
+As on Gen 1, the ADC of a secondary has to take its clock from the FPGA. Move the 0 Ohm resistors R78 and R80 (red) to R81 and R82 (green). They are on the bottom side of the board:
 
 ![Position of the resistors on the bottom side](./assets/gen2_clock_resistors.png)
 
@@ -44,7 +47,7 @@ Both images are taken from the [schematic](https://downloads.redpitaya.com/doc/S
 
 A cluster of Gen 2 boards has not been tested with this project yet. Red Pitaya itself recommends another method of synchronization for Gen 2, with clock and trigger over the connectors E1 and E2; this project does not support it.
 
-For the output voltages of Gen 2 boards see [Calibration](generation.md#Calibration).
+For the output voltages of Gen 2 boards see [Load at the Output](generation.md#Load-at-the-Output).
 
 ## Starting all boards together
 
@@ -62,7 +65,7 @@ The waits have steps of 8 ns, so a few nanoseconds remain. With more than two bo
 
 The waits do not apply to a trigger that is wired to every board (`triggerMode = ALL_EXTERNAL`).
 
-## Using a slave alone
+## Using a secondary alone
 
 The ADC of a modified board has no clock without the FPGA, so such a board does not start on its own. With FPGA image 12 it can run alone on a clock of its processor:
 
@@ -72,4 +75,4 @@ serverMode!(rp, CONFIGURATION)
 boardRole!(rp, STANDALONE)
 ```
 
-This clock has more jitter than the ADC clock and the SATA clock, so use it for tests of a single board and not for the master of a cluster. `DIO0_N` must not be connected to +3.3 Volt.
+This clock has more jitter than the ADC clock and the SATA clock, so use it for tests of a single board and not for the primary of a cluster. `DIO0_N` must not be connected to +3.3 Volt.

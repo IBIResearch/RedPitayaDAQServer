@@ -9,8 +9,8 @@
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    width="186.97221mm"
-   height="108.38584mm"
-   viewBox="0 0 186.97221 108.38584"
+   height="125.5mm"
+   viewBox="0 0 186.97221 125.5"
    version="1.1"
    id="svg8"
    inkscape:version="0.92.5 (2060ec1f9f, 2020-04-08)"
@@ -134,15 +134,19 @@
        style="fill:none;stroke:#00b900;stroke-width:10;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1" />
     <text
        xml:space="preserve"
-       style="font-size:8.81944px;line-height:1.25;font-family:'Lucida Grande';-inkscape-font-specification:'Lucida Grande';stroke-width:0.264583"
+       style="font-size:7.5px;line-height:1.25;font-family:'Lucida Grande','DejaVu Sans',sans-serif;-inkscape-font-specification:'Lucida Grande';stroke-width:0.264583"
        x="22.113596"
        y="12.184758"
        id="text925"><tspan
-         sodipodi:role="line"
-         id="tspan923"
-         x="22.113596"
+         x="35.57"
          y="12.184758"
-         style="stroke-width:0.264583">Master              Slave1              Slave2</tspan></text>
+         style="stroke-width:0.264583;text-anchor:middle">Primary</tspan><tspan
+         x="102.58"
+         y="12.184758"
+         style="stroke-width:0.264583;text-anchor:middle">Secondary 1</tspan><tspan
+         x="169.59"
+         y="12.184758"
+         style="stroke-width:0.264583;text-anchor:middle">Secondary 2</tspan></text>
     <path
        style="fill:none;stroke:#03a0e7;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
        d="m 78.746456,65.64697 v 4.699834"
@@ -156,22 +160,22 @@
        d="m 146.30068,65.949404 v 4.699834"
        style="fill:none;stroke:#03a0e7;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1" />
     <path
-       style="fill:none;stroke:#00f0f8;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-       d="m 80.193842,66.855869 6.490119,0 0,-33.149267 -66.704812,-4e-6 V 66.855869 H 13.1533"
-       id="path948"
-       inkscape:connector-curvature="0"
-       sodipodi:nodetypes="cccccc" />
+       id="legendSATA"
+       style="fill:none;stroke:#00b900;stroke-width:3"
+       d="m 12,119.3 h 8" />
+    <text
+       id="legendSATAText"
+       x="22.5"
+       y="121"
+       style="font-size:5px;line-height:1.25;font-family:'Lucida Grande','DejaVu Sans',sans-serif">SATA: clock and trigger</text>
     <path
-       sodipodi:nodetypes="cc"
-       inkscape:connector-curvature="0"
-       id="path948-6"
-       d="m 12.940154,55.392401 7.038995,0.0083"
-       style="fill:none;stroke:#00f0f8;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1" />
-    <path
-       style="fill:none;stroke:#00f0f8;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-       d="m 74.327027,33.595119 80.179703,0.111483 0,33.149267 -6.69415,0"
-       id="path967"
-       inkscape:connector-curvature="0"
-       sodipodi:nodetypes="cccc" />
+       id="legendJumper"
+       style="fill:none;stroke:#03a0e7;stroke-width:2"
+       d="m 16,124.4 v 4.7" />
+    <text
+       id="legendJumperText"
+       x="22.5"
+       y="128.5"
+       style="font-size:5px;line-height:1.25;font-family:'Lucida Grande','DejaVu Sans',sans-serif">Jumper DIO0_N to +3.3 V: optional with image 12</text>
   </g>
 </svg>

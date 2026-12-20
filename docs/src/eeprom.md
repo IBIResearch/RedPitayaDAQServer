@@ -1,6 +1,6 @@
 # Calibration Records
 
-This page describes the calibration records in the EEPROM of Red Pitaya 125-14 boards and how the server uses them. The code is in `src/lib/calib_eeprom.c`. The official formats come from the source code of the official software and from EEPROM dumps of eight boards.
+How to calibrate a board is described in [Calibration](calibration.md). This page describes the calibration records in the EEPROM of Red Pitaya 125-14 boards and how the server uses them. The code is in `src/lib/calib_eeprom.c`. The official formats come from the source code of the official software and from EEPROM dumps of eight boards.
 
 ## Memory map
 

@@ -22,7 +22,7 @@ After creating the respective bitfile you need to copy it to your Red Pitayas. Y
 
 `scp ./build/fpga/<xc7z010clg400-1,xc7z020clg400-1>/firmware/RedPitayaDAQServer.runs/impl_1/system_wrapper.bit root@<IP>:/root/apps/RedPitayaDAQServer/bitfiles/daq_<xc7z010clg400-1,xc7z020clg400-1>.bit`
 
-for this. Set your IP and FPGA version accordingly. Another option is to build the [SD card image](installation.md#SD-Card-Image) with the new bitfiles and copy it to the SD card.
+for this. Set your IP and FPGA version accordingly. Another option is to build the [SD card image](building.md#SD-Card-Image) with the new bitfiles and copy it to the SD card.
 
 Since using git with Vivado can be annoying here are some hints how you can make your changes ready for git:
 

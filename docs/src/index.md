@@ -13,6 +13,17 @@ This project contains software to be used with the STEMlab 125-14 device from Re
 
 The code is contained in this [repository](https://github.com/IBIResearch/RedPitayaDAQServer).
 
+## Where to Start
+
+**You want to measure or generate signals:** the User Guide covers this, from the SD card to the calibration.
+
+1. [Installation](installation.md): prepare the SD card, the network and the Julia client
+2. [Measuring Signals](acquisition.md) and [Generating Signals](generation.md)
+3. [Cluster](cluster.md), to use several boards together
+
+The [examples](examples/simple.md) are complete programs to start from, and the [Function Reference](client.md) lists all functions of the Julia client.
+
+**You want to understand or change the project, or write a client in another language:** the Developer Guide starts with the [Architecture](architecture.md) and covers the [SCPI commands](scpi.md), the server and the FPGA image.
 
 ## License / Terms of Usage
 
