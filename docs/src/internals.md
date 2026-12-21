@@ -58,7 +58,13 @@ At this sampling rate a single RedPitaya produces new samples at a data rate of 
 The table only refers to the data rate of new samples being produced. The data rate of samples being transmitted to a client can differ greatly depending on how the client queries and processes the samples and the available network bandwidth and usage. At the higher sampling rates it is recommended to have client threads that exclusively receive samples and perform any computation on samples in different threads to maximise the transmission speed, as a server can only transmit data at a rate of just above 500 Mbit/s. This exceeds the highest supported sampling rate by only a few Mbit/s and a client with frequency interruptions of its sample reception might not be able to keep up with the sampling rate.
 
 ## Waveform Generation
-The fourth component plays a table of 16384 samples that represents one period, so its waveform can also be an arbitrary one: `waveformDAC!(rp, channel, 4, samples)`. The FPGA does not scale this table. The server writes all samples again when the waveform or the amplitude of this component changes, so with the output on the change is not instantaneous; the amplitude of the other components changes with one register write. The chirp and the complex amplitude are only available for components 1 to 3.
+The figure shows the path of one output channel in the FPGA. Both channels have their own copy.
+
+![Output path of one channel](./assets/outputPath.svg)
+
+The parts of the signal are added first. The enable flag of the current sequence step sets the sum to zero, then the ramp multiplies it, the offset of the calibration is added and the result is limited to the DAC limits of the calibration. The scale of the calibration is not applied in the FPGA: the server multiplies every amplitude, offset and sequence value by it before it writes them. The DAC interface sends a code to the DAC only when it changed, and every 2^16 clock cycles in any case.
+
+The fourth component plays a table of 16384 samples that represents one period, so its waveform can also be an arbitrary one: `waveformDAC!(rp, channel, 4, samples)`. The FPGA multiplies the table by the amplitude of the component, as it does with the sine of the other components; the amplitude changes with one register write. The server writes the table again only when the waveform changes, which is possible only in configuration mode. The chirp and the complex amplitude are only available for components 1 to 3.
 
 Every waveform starts with the sample at its programmed phase at the first DAC sample after the trigger.
 
@@ -73,7 +79,7 @@ The DAC scale is the fraction of the DAC range per volt into high impedance. It 
 ## Ramp-Down
 The ramp down has to be started either by a SCPI command or by a flag from a sequence. Disabling the acquisition trigger removes the ramp down flag, but not the flag that enables ramping itself.
 
-When a client disconnects or another client connects, the server ramps down the channels with ramping enabled and then sets all outputs to zero, including the offsets. A new connection waits for this; if it takes longer than 3.5 s the server refuses the connection, and the client has to connect again later. The master trigger stays on, because switching it off would stop the other boards of a cluster without a ramp. `RedPitayaCluster` stops such a trigger, with a warning, once all boards are connected. After connecting with `RedPitaya`, call `stopSequence!(rp)`; until then the server refuses the configuration mode. `RedPitayaCluster([host])` does this for a single board as well.
+When a client disconnects or another client connects, the server ramps down the channels with ramping enabled and then sets all outputs to zero, including the offsets. A new connection waits for this; if it takes longer than 3.5 s the server refuses the connection, and the client has to connect again later. The master trigger stays on, because switching it off would stop the other boards of a cluster without a ramp. `RedPitayaCluster` stops such a trigger, with a warning, once all boards are connected. After connecting with `RedPitaya`, call `rampDownAndStop!(rp)`; until then the server refuses the configuration mode. `RedPitayaCluster([host])` does this for a single board as well.
 
 ## Sequence Memory
 The FPGA image features a LUT containing values for all output channels. This LUT is treated as a ring-buffer through which the image iterates and outputs the values on their respective channel. The image can be configured to increment its LUT access every n samples. One period of a value is also called a step. A sequence is a series of steps and the number of times this series is to be repeated.

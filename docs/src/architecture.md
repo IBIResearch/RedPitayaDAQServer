@@ -19,7 +19,10 @@ The figure shows one board and the paths of the samples (blue), the output signa
 * **Receive path:** the ADC delivers 125 million samples per second. The input filter corrects the analog input, the CIC and FIR filters reduce the rate by the decimation, and the RAM writer stores the result in a ring buffer in the main memory. The communication thread of the server sends samples from there to the client.
 * **Signal generation:** the four components of a channel, its offset and the current value of the sequence are added, then multiplied by the ramp, calibrated and limited. The sequence memory of the FPGA holds only the next steps; the control thread of the server refills it while the sequence runs.
 * **Trigger:** one signal starts the recording and the outputs of a board, and reaches the next board over the SATA cable. The instant reset and the watchdog stop the outputs but not the recording.
-* **Settings** are registers of the FPGA image (see [Register Map](registers.md)), which the server writes through `rp-daq-lib`.
+* **Server:** the communication thread answers the commands of the client and sends samples; the control thread refills the sequence memory and feeds the watchdog. Both reach the FPGA only through `rp-daq-lib`, which maps the registers and the memory of the FPGA into the server.
+* **Settings:** amplitudes, frequencies, phases, offsets, ramps, filters and the trigger are registers of the FPGA image (see [Register Map](registers.md)). The communication thread writes them when a command arrives, also while the outputs run.
+
+The path of the output signals is shown in more detail in [Internals](internals.md#Waveform-Generation).
 
 ## Communication
 The various components of the distributed system communicate over different interfaces. Communication within a RedPitaya is based on memory-mapped I/O, while communication between the server and a client is based on SCPI commands over a TCP/IP connection, usually over Ethernet. Lastly communication between RedPitayas is limited to signals distributed over cables as described in [Cluster](cluster.md).

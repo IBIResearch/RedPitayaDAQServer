@@ -42,10 +42,11 @@ the [issue tracker](https://github.com/IBIResearch/RedPitayaDAQServer/issues) to
 * [Niklas Hackelberg](https://www.tuhh.de/ibi/people/niklas-hackelberg.html)
 * [Jonas Schumacher](https://www.imt.uni-luebeck.de/institute/staff/jonas-schumacher.html)
 * [Matthias Gräser](https://www.tuhh.de/ibi/people/matthias-graeser.html)
+* Justin Ackers
 
 ## Credit
 
-This package is partly based on work of Koheron [1] and Pavel Demin [2]
+This package is partly based on work of Koheron [^1] and Pavel Demin [^2]
 
-[1] https://www.koheron.com/blog/2016/11/29/red-pitaya-cluster
-[2] https://github.com/pavel-demin/red-pitaya-notes
+[^1]: https://www.koheron.com/blog/2016/11/29/red-pitaya-cluster
+[^2]: https://github.com/pavel-demin/red-pitaya-notes

@@ -3,8 +3,8 @@ using RedPitayaDAQServer, Documenter
 makedocs(
     format = Documenter.HTML(prettyurls = false, collapselevel = 1, size_threshold = 400 * 2^10),
     modules = [RedPitayaDAQServer],
-    sitename = "RP DAQ Server",
-    authors = "Tobias Knopp, Niklas Hackelberg, Jonas Beuke, Matthias Gräser",
+    sitename = "RedPitayaDAQServer",
+    authors = "Tobias Knopp, Niklas Hackelberg, Jonas Schumacher, Matthias Gräser, Justin Ackers",
     pages = [
         "Home" => "index.md",
         "User Guide" => [
