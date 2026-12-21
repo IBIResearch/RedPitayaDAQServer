@@ -16,6 +16,8 @@ bitfiles
 *.jl.*.cov
 *.jl.mem
 docs/build/
+docs/node_modules/
+docs/package-lock.json
 Manifest.toml
 *.apk
 *.bin

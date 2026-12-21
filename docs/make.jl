@@ -1,7 +1,11 @@
-using RedPitayaDAQServer, Documenter
+using RedPitayaDAQServer, Documenter, DocumenterVitepress
 
 makedocs(
-    format = Documenter.HTML(prettyurls = false, collapselevel = 1, size_threshold = 400 * 2^10),
+    format = DocumenterVitepress.MarkdownVitepress(
+        repo = "github.com/IBIResearch/RedPitayaDAQServer",
+        devbranch = "master",
+        devurl = "dev",
+    ),
     modules = [RedPitayaDAQServer],
     sitename = "RedPitayaDAQServer",
     authors = "Tobias Knopp, Niklas Hackelberg, Jonas Schumacher, Matthias Gräser, Justin Ackers",
@@ -44,5 +48,10 @@ makedocs(
 #    html_prettyurls = false, #!("local" in ARGS),
 )
 
-deploydocs(repo   = "github.com/IBIResearch/RedPitayaDAQServer.git",
-           target = "build")
+DocumenterVitepress.deploydocs(
+    repo = "github.com/IBIResearch/RedPitayaDAQServer.git",
+    target = joinpath(@__DIR__, "build"),
+    branch = "gh-pages",
+    devbranch = "master",
+    push_preview = true,
+)
