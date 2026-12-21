@@ -123,9 +123,6 @@ extern float *slowADCBuffer;
 // State of the sequence, set by the communication and the control thread. Set PREPARED last: it hands the
 // sequence and its settings over to the control thread.
 extern _Atomic sequenceState_t seqState;
-// The status flags were cleared before RP:TRIGger ON started the trigger. Otherwise the control thread
-// clears them when it sees the trigger.
-extern atomic_bool statusFlagsCleared;
 
 // Sequence construction and utility functions
 extern sequenceData_t* allocSequence();

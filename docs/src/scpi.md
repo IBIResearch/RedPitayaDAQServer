@@ -19,11 +19,11 @@ After each SCPI command the server replies with `true` or `false` on the command
 
 | Command | Arguments | Description | Mode | Example |
 | :--- | :--- | :--- | :---: | :--- |
-| RP:DAC:CHannel#:COMPonent#:SIGnaltype | channel (0, 1), component (0, 1, 2, 3), signal type (SINE, TRIANGLE, SAWTOOTH) | Set signal type of given channel and component | Any | RP:DAC:CH0:COMP0:SIG SINE |
+| RP:DAC:CHannel#:COMPonent#:SIGnaltype | channel (0, 1), component (0, 1, 2, 3), signal type (SINE, TRIANGLE, SAWTOOTH) | Set signal type of given channel and component | C | RP:DAC:CH0:COMP0:SIG SINE |
 | RP:DAC:CHannel#:COMPonent#:SIGnaltype? | channel (0, 1), component (0, 1, 2, 3) | Return signal type of given channel and component, ARBITRARY for uploaded samples | Any | RP:DAC:CH1:COMP0:SIG? |
-| RP:DAC:CHannel#:COMPonent#:AWG | channel (0, 1), component (3) | Instruct the server to receive 16384 samples (Float32) of one period over the data socket. The output is the samples times the amplitude, which is kept | Any | RP:DAC:CH0:COMP3:AWG |
+| RP:DAC:CHannel#:COMPonent#:AWG | channel (0, 1), component (3) | Instruct the server to receive 16384 samples (Float32) of one period over the data socket. The output is the samples (between âˆ’1 and 1) times the amplitude, which is kept | C | RP:DAC:CH0:COMP3:AWG |
 | RP:DAC:CHannel#:COMPonent#:AWG? | channel (0, 1), component (3) | Send the samples of the component over the data socket, then the reply | Any | RP:DAC:CH0:COMP3:AWG? |
-| RP:DAC:CHannel#:AWG | channel (0, 1) | Like RP:DAC:CHannel#:COMPonent3:AWG, but set the amplitude to 1 | Any | RP:DAC:CH0:AWG |
+| RP:DAC:CHannel#:AWG | channel (0, 1) | Like RP:DAC:CHannel#:COMPonent3:AWG, but set the amplitude to 1 | C | RP:DAC:CH0:AWG |
 | RP:DAC:CHannel#:OFFset | channel (0, 1), offset [-1, ..., 1] | Set offset for given channel | Any | RP:DAC:CH1:OFF 0.1 |
 | RP:DAC:CHannel#:OFFset? | channel (0, 1) | Return offset of given channel | Any | RP:DAC:CH0:OFF?  |
 | RP:DAC:INTerval | clock cycles (1, 2, 4, 8) | Update both outputs only every so many clock cycles of 8 ns, which reduces the switching of the data lines to the DAC (image 12) | C | RP:DAC:INT 4 |
@@ -65,6 +65,7 @@ During an active trigger the buffer is periodically updated by the server. If th
 | RP:DAC:SEQ:LUT:DOWN | steps, repetitions | Instruct the server to receive a ramp down LUT over the data socket | C | |
 | RP:DAC:SEQ:CLEAR |  | Remove the sequence | C | |
 | RP:DAC:CLEar |  | Remove the sequence and set amplitudes, offsets and slow outputs to zero | C | |
+| RP:DAC:STOP |  | Stop the outputs like an instant reset, also with the instant reset mode off; they stay off until the trigger goes off (image 12) | Any | |
 | RP:DAC:SEQ:SET |  | Set the current configured sequence as the acquisition sequence | C | |
 
 
@@ -125,7 +126,7 @@ These commands need FPGA image 12 or later; on older images they return error âˆ
 | RP:ADC:CHannel#:FILTer:COEFficients | aa, bb, kk, pp | Set the input filter coefficients (aa < 2^17; bb, kk, pp < 2^24) | C | RP:ADC:CH0:FILT:COEF 32147,276423,13267778,9830 |
 | RP:ADC:CHannel#:FILTer:COEFficients? | | Return the input filter coefficients | Any | RP:ADC:CH0:FILT:COEF? |
 | RP:ADC:CHannel#:SATurated? | | Return the latched saturation flags: bit 0 ADC at its limit, bit 1 input filter at its limit, bit 2 output limited to 16 bit | Any | RP:ADC:CH0:SAT? |
-| RP:STATus:FLAGs:CLEar | | Clear the saturation flags and the latched watchdog trip (also done at every trigger) | Any | RP:STAT:FLAG:CLE |
+| RP:STATus:FLAGs:CLEar | | Clear the saturation flags and the latched watchdog trip (the FPGA also clears them when the trigger rises) | Any | RP:STAT:FLAG:CLE |
 | RP:DAC:CHannel#:COMPonent#:CHIRP | rate in Hz/s | Set the linear chirp rate of sine component 0 to 2; the frequency restarts at every start of the waveform (trigger, resync) | Any | RP:DAC:CH0:COMP0:CHIRP -100000 |
 | RP:DAC:CHannel#:COMPonent#:CHIRP? | | Return the chirp rate | Any | RP:DAC:CH0:COMP0:CHIRP? |
 | RP:DAC:CHannel#:COMPonent#:CHIRP:END | frequency in Hz, 0 for none | Set the frequency at which the chirp stops; the output stays at it until the waveform starts again | Any | RP:DAC:CH0:COMP0:CHIRP:END 20000 |

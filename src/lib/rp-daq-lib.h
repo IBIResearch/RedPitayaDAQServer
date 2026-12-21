@@ -154,6 +154,7 @@ extern int getWatchdogAlive();
 extern int getWatchdogState();
 extern int getSaturation(int);
 extern void clearStatusFlags();
+extern void stopOutputs();
 extern int setInputFilterCoefficients(int, uint32_t, uint32_t, uint32_t, uint32_t);
 extern int getInputFilterCoefficients(int, uint32_t *);
 extern int setInputFilterEnabled(int, int);
@@ -198,7 +199,7 @@ extern int setOutputLoad(int, int);
 extern void resetOutputLoad();
 extern int setCalibDACLowerLimit(float, int);
 extern int setCalibDACUpperLimit(float, int);
-extern int setArbitraryWaveform(const float*, double, int);
+extern int setArbitraryWaveform(const float*, int);
 extern const float *getArbitraryWaveform(int);
 //extern int getRampingPeriod(int);
 

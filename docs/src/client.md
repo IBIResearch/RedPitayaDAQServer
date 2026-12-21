@@ -87,7 +87,9 @@ RedPitayaDAQServer.calibDACLowerLimit!
 ```@docs
 RedPitayaDAQServer.masterTrigger
 RedPitayaDAQServer.masterTrigger!
-RedPitayaDAQServer.stopSequence!
+RedPitayaDAQServer.rampDownAndStop!
+RedPitayaDAQServer.stopOutputs!
+RedPitayaDAQServer.outputsStopped
 RedPitayaDAQServer.waitSequenceStopped
 RedPitayaDAQServer.currentWP
 RedPitayaDAQServer.currentFrame

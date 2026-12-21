@@ -6,8 +6,6 @@ To run this example connect the RedPitaya in the following way.
 
 ![RedPitaya](../assets/simpleExample.png)
 
-It is also possible to update the signal type during the acquisition without going back to the `CONFIGURATION` mode.
-
 ## Julia Client
 
 This and all other examples are located in the ```examples``` [directory](https://github.com/IBIResearch/RedPitayaDAQServer/tree/master/src/examples/julia)

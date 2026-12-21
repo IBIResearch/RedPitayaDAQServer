@@ -18,7 +18,7 @@ Three corrections of FPGA image 12 are on by default. Each can be switched off i
 - **Changed behavior:** the alive signal on `DIO4_P` is 50 ms high and 50 ms low; before, it was 10 ms high and 100 ms low. Optionally it pauses while the server does not run (`watchdogAlive!`).
 - **Changed behavior:** a watchdog between server and FPGA is on by default (timeout 0.1 s). If the server stops feeding it while the trigger is on (server killed or hanging), the channels with ramping enabled ramp down, the others and the slow DAC (PDM) outputs stop, and the output stays off until the trigger is switched off.
 - New input correction filter for the analog input stage of each receive channel, switched on by the server. Its output has 16 bits, and it carries rounding errors along, so it adds no offset that depends on the signal (the official filter is off by up to several ADC codes).
-- New saturation flags per receive channel (ADC at its limit, input filter at its limit, output limited).
+- New saturation flags per receive channel (ADC at its limit, input filter at its limit, output limited). They and the latched watchdog trip are cleared when the trigger of the board rises, also with an external trigger and on the boards behind the primary.
 - Less crosstalk between the fast outputs: a code is only sent to the DAC when it changes. With one output in use, this removes the odd harmonics at a constant level of about −72 dBFS on Gen 1 boards. An optional longer update interval of the outputs reduces the crosstalk further when both are in use.
 - Fix small errors of the second fast output at code changes (about 0.15 mV rms at 0.5 V), caused by the timing of the DAC clock.
 - New linear chirp of the sine components, with an optional end frequency, and a complex amplitude (amplitude and phase set with one register write).
@@ -28,7 +28,10 @@ Three corrections of FPGA image 12 are on by default. Each can be switched off i
 - A secondary board that loses the SATA clock reports it and sets its outputs to 0 V before its clock stops, also when only the SATA clock MMCM loses its lock.
 - The role of a board (primary, secondary) can be set by software; the jumper on `DIO0_N` is not needed any more, and a high level there still forces secondary. The pin is averaged over 84 ms when the role is chosen and ignored afterwards, so hum or noise on an open pin does not make a board secondary.
 - New standalone role: a board modified as a secondary runs without SATA clock on a clock of its processor, for tests of a single board.
+- **Changed behavior:** component 4 is multiplied by its amplitude in the FPGA, like the other components. Its amplitude changes at once, also while the output runs, and the component starts at its phase in the same clock cycle as the sine components (before, 8 cycles earlier). The samples of an arbitrary waveform must be between −1 and 1; with an amplitude of 1 they are in volts.
+- Fix a pulse of 8 ns at the end of every ramp: at the end of the ramp-down the output showed the full signal for one clock cycle, at the end of the ramp-up almost zero.
 - Fix the DAC outputs switching on and off every clock cycle after a pulse of only 8 ns on `DIO3_P` with ramping off; such a pulse now acts like a longer one.
+- New software stop: a register bit stops the outputs exactly like the instant reset, also with the instant reset input switched off.
 - The instant reset can be forwarded over the SATA cable, so one connection to `DIO3_P` of the primary ramps down the whole cluster (off by default). A stop by the watchdog is forwarded as well, so the boards behind a board with a dead server ramp down.
 - Each sine component starts at its programmed phase; before, it started with 64 ns of a constant at the start value. In the first trigger window after the frequency or phase was changed, the first sample used the previous setting.
 - Fixes in the RAM writer: switching the trigger off during a memory burst no longer leaves an incomplete burst, and a slow sample stream can no longer shift the data against the write pointer.
@@ -64,10 +67,11 @@ Three corrections of FPGA image 12 are on by default. Each can be switched off i
 - New `boardRole`, `boardRole!` with the roles `PRIMARY`, `SECONDARY` and `STANDALONE`; new `instantResetForwarding`, `instantResetForwarding!`.
 - `serverStatus` reports a missing PL clock and a lost PL configuration.
 - `stopTransmission` discards the part of an interrupted chunk, so the next transfer starts with its own data.
-- The `RedPitayaCluster` constructor stops a trigger left on by an earlier session with `stopSequence!`.
+- The `RedPitayaCluster` constructor stops a trigger left on by an earlier session with `rampDownAndStop!`.
 - **Changed behavior:** after a reply does not arrive within the timeout, every further command on that `RedPitaya` throws an error until `connect(rp)` is called. Before, a late reply was taken as the reply to the next command.
 - `readSamples` throws an error when the write pointer stops before the requested start is reached, and accepts a `cancel` flag that ends the wait.
-- New `stopSequence!` stops a running sequence with a ramp-down before switching the trigger off; new `waitSequenceStopped` waits until the server no longer reports a running sequence.
+- New `stopOutputs!`: stops the outputs like the instant reset (channels with ramping ramp down, the others and the slow outputs stop at once, all stay off until the trigger goes off); the recording goes on. New `outputsStopped` replaces `instantResetTriggered` (deprecated); it reports every such stop.
+- New `rampDownAndStop!` stops the outputs with `stopOutputs!`, waits for the ramp and then switches the trigger off, with or without a sequence; new `waitSequenceStopped` waits until the server no longer reports a running sequence.
 - **Changed behavior:** `serverMode!(rp, CONFIGURATION)` returns only after the sequence has stopped and throws an error if it is still running after the timeout.
 - `slowADC(rp, channel)` reads the slow analog inputs AI0 to AI3 again and is exported; before, the server did not answer the query and the call ran into the timeout.
 
@@ -83,8 +87,9 @@ Three corrections of FPGA image 12 are on by default. Each can be switched off i
 - **Changed behavior:** without an own calibration the server uses the factory calibration of the board instead of ideal values (typically 12 % for the ADC, 9 % for the DAC output). An existing calibration is kept.
 - **Changed behavior:** the calibration is stored as a new record (version 4) with LV and HV values, 64-bit numbers and a checksum, in the place of the old one. Calibrations of older servers (version 3) and the factory records of all 125-14 boards are converted. A server before 0.12 cannot read the new record and uses ideal values. See "Calibration Records" in the documentation.
 - **Changed behavior:** `RP:CALib:RESet` restores the factory calibration and needs the configuration mode. A failed write to the EEPROM is reported (error −13).
+- **Changed behavior:** waveforms (`RP:DAC:CH#:COMP#:SIGnaltype`, `:AWG`, `RP:DAC:CH#:AWG`) can only be changed in configuration mode (error −5); amplitude, frequency and phase still while the output runs.
 - New command `RP:TRIGger:WAIT`: clock cycles a board waits after its trigger (image 12).
-- New commands `RP:TRIGger:LEADin` and `RP:DAC:CLEar`.
+- New commands `RP:TRIGger:LEADin`, `RP:DAC:CLEar` and `RP:DAC:STOP` (stops the outputs like an instant reset).
 - Fix `RP:DAC:SEQ:CLEAR`, which left the cleared sequence active: the next trigger started it without its values.
 - `RP:CounterTrigger:SouRCe:TYPe ADC` is refused, see the client section.
 - New command `RP:DAC:CH#:LOAD` for 50 Ω loads at the outputs of Gen 2 boards.

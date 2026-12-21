@@ -27,7 +27,7 @@ A controller that supervises the board can check that its cable is connected and
 
 ## Instant reset
 
-A high level at `DIO3_P` stops the fast and slow outputs: channels with ramping enabled ramp down, the others stop at once. The outputs stay off until the trigger is off and `DIO3_P` is low again; a trigger that rises while `DIO3_P` is high does not start them. With `instantResetForwarding!`, the boards of a cluster pass the instant reset on over the SATA cables, so only the primary needs this connection.
+A high level at `DIO3_P` stops the fast and slow outputs, like `stopOutputs!(rp)` from a program: channels with ramping enabled ramp down, the others stop at once. The outputs stay off until the trigger is off and `DIO3_P` is low again; a trigger that rises while `DIO3_P` is high does not start them. With `instantResetForwarding!`, the boards of a cluster pass the instant reset on over the SATA cables, so only the primary needs this connection.
 
 ## Free pins
 

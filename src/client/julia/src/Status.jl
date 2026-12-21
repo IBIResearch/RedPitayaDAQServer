@@ -73,8 +73,8 @@ saturated(rpc::RedPitayaCluster, channel::Integer) = saturated(rpc[div(channel -
 """
     clearStatusFlags!(rp::RedPitaya)
 
-Clear the latched saturation flags and the latched watchdog trip. The server clears them at
-every trigger as well.
+Clear the latched saturation flags and the latched watchdog trip. The FPGA clears them when the
+trigger of the board rises as well.
 """
 clearStatusFlags!(rp::RedPitaya) = query(rp, "RP:STATus:FLAGs:CLEar", Bool)
 clearStatusFlags!(rpc::RedPitayaCluster) = foreach(clearStatusFlags!, rpc)

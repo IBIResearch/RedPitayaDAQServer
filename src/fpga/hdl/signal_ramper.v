@@ -13,8 +13,9 @@ module signal_ramper (
 
 reg [12:0] phase; // 0...8191
 reg [12:0] phasePrev;
-reg phaseRising;
-reg phaseRisingDelay;
+// False in the cycle in which the phase wraps, which ends a ramp. It compares with the phase of
+// the cycle before, so the factor never uses the wrapped phase.
+wire phaseRising = (phasePrev <= phase);
 
 reg [1:0] state, stateNext;
 localparam [1:0]
@@ -30,9 +31,7 @@ reg signed [15:0] rampStateTemp;
 always @(posedge clk)
 begin
     phase <= (s_axis_tdata_phase >> 35);
-    phaseRising <= (phasePrev <= phase);
     phasePrev <= phase;
-    phaseRisingDelay <= phaseRising;
     if (~aresetn)
     begin
         state <= stateRampUp;

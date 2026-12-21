@@ -420,16 +420,10 @@ void *controlThread(void *ch) {
 
 	printf("Entering control loop\n");
 
-	bool triggerWasOn = getMasterTrigger() == ON;
 	while (controlThreadRunning) {
 		feedWatchdog();
 
-		// The status flags (saturation, watchdog trip) refer to the time since the trigger
 		bool triggerOn = getMasterTrigger() == ON;
-		if (triggerOn && !triggerWasOn && !atomic_exchange(&statusFlagsCleared, false)) {
-			clearStatusFlags();
-		}
-		triggerWasOn = triggerOn;
 
 		if (triggerOn && (seqState == PREPARED || seqState == RUNNING)) {
 			if (seqState == PREPARED) {

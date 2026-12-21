@@ -1,6 +1,6 @@
 # Cluster Example
 
-In this example we generate and acquire sine waves, similar to to the first [example](simple.md). However, this time we use two RedPitayas sychronized in a cluster. The example will create a sine wave on the first DAC channel of the first RedPitaya and a phase shifted sine wave on the first channel of the second RedPitaya. To run this example connect the RedPitayas in the following way:
+In this example we generate and acquire sine waves, similar to the first [example](simple.md). However, this time we use two RedPitayas synchronized in a cluster. The example creates a sine wave on the first DAC channel of the primary and a phase shifted sine wave on the first channel of the secondary. Connect the RedPitayas in the following way; the secondary needs the [modification](../cluster.md#Prerequisites) for a cluster:
 
 ![RedPitaya](../assets/clusterExample.png)
 

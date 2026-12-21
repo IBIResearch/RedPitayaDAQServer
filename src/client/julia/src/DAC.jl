@@ -2,7 +2,7 @@ export SignalType, SINE, TRIANGLE, SAWTOOTH, DACPerformanceData, DACConfig, Arbi
 amplitudeDAC, amplitudeDAC!, offsetDAC, offsetDAC!, updateIntervalDAC, updateIntervalDAC!, normalize,
 frequencyDAC, frequencyDAC!, phaseDAC, phaseDAC!, signalTypeDAC, signalTypeDAC!,
 rampingDAC!, rampingDAC, enableRamping!, enableRamping, enableRampDown, enableRampDown!, RampingState, RampingStatus, rampingStatus, rampDownDone, rampUpDone, startRampDown!,
-enableInstantReset!, enableInstantReset, instantResetPinStatus, instantResetTriggered, instantResetForwarding, instantResetForwarding!
+enableInstantReset!, enableInstantReset, instantResetPinStatus, instantResetTriggered, stopOutputs!, outputsStopped, instantResetForwarding, instantResetForwarding!
 
 """
     SignalType
@@ -16,7 +16,8 @@ See [`waveformDAC`](@ref), [`waveformDAC!`](@ref).
 """
     ArbitraryWaveform <: AbstractArray
 
-One period of a waveform for component 4 as a vector of $(_awgBufferSize) `Float32` samples. See [`waveformDAC!`](@ref).
+One period of a waveform for component 4 as a vector of $(_awgBufferSize) `Float32` samples between -1 and 1,
+which the amplitude of the component multiplies. See [`waveformDAC!`](@ref).
 """
 mutable struct ArbitraryWaveform <: AbstractArray{Float32, 1}
   samples::Vector{Float32}
@@ -76,13 +77,10 @@ parseReturn(::typeof(waveformDAC), ret) = stringToEnum(SignalType, strip(ret, '\
 Set the waveform of `component` for `channel`. Return `true` if the command was successful.
 
 `wave` is a [`SignalType`](@ref) or its name. For component 4 it can also be one period of samples:
-an [`ArbitraryWaveform`](@ref) or a vector of $(_awgBufferSize) values. The output is the waveform
-times the amplitude set with [`amplitudeDAC!`](@ref), which starts at 0 for every component and is
-kept when the waveform changes. Components 1 to 3 take a new waveform at the next trigger.
-
-The FPGA does not scale component 4: the server writes all samples again when its waveform or
-amplitude changes. With the output on, the change is not instantaneous, and old and new samples
-are mixed for a short time.
+an [`ArbitraryWaveform`](@ref) or a vector of $(_awgBufferSize) values between -1 and 1. The output is the
+waveform times the amplitude set with [`amplitudeDAC!`](@ref), which starts at 0 for every component and is
+kept when the waveform changes. Only in configuration mode; amplitude, frequency and phase can be
+changed while the output runs.
 
 # Examples
 ```julia
@@ -113,7 +111,7 @@ scpiReturn(::typeof(waveformDAC!)) = Bool
     waveformDAC!(rp::RedPitaya, channel, wave)
 
 Deprecated, use `waveformDAC!(rp, channel, 4, wave)` and [`amplitudeDAC!`](@ref). This form sets the
-waveform of component 4 and its amplitude to 1, so the samples are in volts. `nothing` sets the
+waveform of component 4 and its amplitude to 1, so the samples are in volts (at most 1 V). `nothing` sets the
 waveform to zero.
 """
 function waveformDAC!(rp::RedPitaya, channel::Integer, wave::ArbitraryWaveform)
@@ -536,13 +534,41 @@ scpiCommand(::typeof(instantResetPinStatus)) = "RP:InstantReset:STATus?"
 scpiReturn(::typeof(instantResetPinStatus)) = Bool
 
 """
-    instantResetTriggered(rp::RedPitaya)
+    stopOutputs!(rp::RedPitaya)
 
-Returns `true` if the instant reset has been triggered during the running acquisition. Will reset after turning off the master trigger.
+Stop the outputs of `rp` like the instant reset at `DIO3_P`, also when the instant reset is not
+enabled: channels with ramping enabled ramp down, the others and the slow outputs stop at once. The
+outputs stay off until the master trigger goes off; the recording goes on. Returns at once, see
+`rampDownDone` to wait for the ramp and [`rampDownAndStop!`](@ref) to also end the recording.
+With [`instantResetForwarding!`](@ref), the boards behind `rp` in the SATA chain stop as well. Needs
+FPGA image 12; works in every server mode.
 """
-instantResetTriggered(rp::RedPitaya) = query(rp, scpiCommand(instantResetTriggered), scpiReturn(instantResetTriggered))
-scpiCommand(::typeof(instantResetTriggered)) = "RP:InstantReset:TRIGgered?"
-scpiReturn(::typeof(instantResetTriggered)) = Bool
+function stopOutputs!(rp::RedPitaya)
+  requireImage(rp, 12)
+  return query(rp, scpiCommand(stopOutputs!), scpiReturn(stopOutputs!))
+end
+scpiCommand(::typeof(stopOutputs!)) = "RP:DAC:STOP"
+scpiReturn(::typeof(stopOutputs!)) = Bool
+
+"""
+    outputsStopped(rp::RedPitaya)
+
+Return `true` while the outputs of `rp` are stopped by [`stopOutputs!`](@ref), the instant reset or
+the watchdog. It becomes `false` when the master trigger goes off.
+"""
+outputsStopped(rp::RedPitaya) = query(rp, scpiCommand(outputsStopped), scpiReturn(outputsStopped))
+scpiCommand(::typeof(outputsStopped)) = "RP:InstantReset:TRIGgered?"
+scpiReturn(::typeof(outputsStopped)) = Bool
+
+"""
+    instantResetTriggered(rp)
+
+Deprecated, use [`outputsStopped`](@ref).
+"""
+function instantResetTriggered(rpu)
+  Base.depwarn("instantResetTriggered is deprecated, use outputsStopped", :instantResetTriggered)
+  return outputsStopped(rpu)
+end
 
 """
     instantResetForwarding!(rp::RedPitaya, val::Bool)

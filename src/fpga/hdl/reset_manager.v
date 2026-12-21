@@ -61,7 +61,10 @@ Bit 2, 3 => input filter output at its limit, channel A, B
 Bit 4, 5 => receive chain output limited to 16 bit, channel A, B
 
 ctrl_cfg (configuration register at 0x40002000):
-Word 8, bit 2 => clear the latched status flags (saturation, watchdog) while high
+Word 8, bit 2 => clear the latched status flags (saturation, watchdog) while high; they are
+also cleared when the trigger of this board rises, so they refer to the time since the trigger
+Word 8, bit 3 => software stop: acts like an instant reset while high, also with the instant reset
+mode off. The server sets it for a few cycles; the output then stays off until the trigger is off
 Word 8, bits 4-5 => update interval of the DAC: 1, 2, 4 or 8 clock cycles
 Word 9 => watchdog timeout in clock cycles
 Word 10, bit 0 => watchdog heartbeat: every change feeds the watchdog
@@ -228,9 +231,12 @@ begin
     peripheral_aresetn_int <= peripheral_aresetn_int_pre;
 end
 
-// Latched status flags
+// Latched status flags, cleared by the register bit and at the rising edge of the trigger
 reg [5:0] saturation_sts = 0;
-wire clear_sts = ctrl_cfg[258];
+reg triggerStatePrev = 0;
+always @(posedge clk)
+    triggerStatePrev <= triggerState;
+wire clear_sts = ctrl_cfg[258] || (triggerState && !triggerStatePrev);
 always @(posedge clk)
 begin
     if (clear_sts)
@@ -400,7 +406,8 @@ begin
         wd_tripped_sts <= 1;
 end
 
-wire instantResetRequest = (instant_reset_in_int || sata_instant_reset) && reset_cfg[3];
+wire softwareStop = ctrl_cfg[259];
+wire instantResetRequest = ((instant_reset_in_int || sata_instant_reset) && reset_cfg[3]) || softwareStop;
 
 // Forwarding of the instant reset over SATA
 wire forward_instant_reset = ctrl_cfg[322];

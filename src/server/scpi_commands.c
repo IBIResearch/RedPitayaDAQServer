@@ -536,7 +536,12 @@ scpi_choice_def_t signal_types[] = {
 	SCPI_CHOICE_LIST_END /* termination of option list */
 };
 
+// Waveforms change only in configuration mode: a new table of component 3 would be written while the
+// output plays it.
 static scpi_result_t RP_DAC_SetSignalType(scpi_t * context) {
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
 	int32_t numbers[2];
 	SCPI_CommandNumbers(context, numbers, 2, 1);
 	int channel = numbers[0];
@@ -570,7 +575,7 @@ static scpi_result_t RP_DAC_GetSignalType(scpi_t * context) {
 	return SCPI_RES_OK;
 }
 
-// Without component: samples in volts, the amplitude of component 3 is set to 1
+// Without component: samples in volts (at most 1 V), the amplitude of component 3 is set to 1
 static scpi_result_t RP_DAC_SetArbitraryWaveform(scpi_t * context) {
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
@@ -580,10 +585,13 @@ static scpi_result_t RP_DAC_SetArbitraryWaveform(scpi_t * context) {
 	if (!readAll(newdatasockfd, temp, AWG_BUFF_SIZE * sizeof(float))) {
 		return returnSCPIBool(context, false);
 	}
-	return returnSCPIBool(context, !setArbitraryWaveform(temp, 1.0, channel));
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	return returnSCPIBool(context, !setArbitraryWaveform(temp, channel) && !setAmplitudeVolt(1.0, channel, 3));
 }
 
-// Keeps the amplitude, like a change of the signal type
+// Samples with a peak of 1; the amplitude of the component stays, like at a change of the signal type
 static scpi_result_t RP_DAC_SetComponentWaveform(scpi_t * context) {
 	int32_t numbers[2];
 	SCPI_CommandNumbers(context, numbers, 2, 1);
@@ -594,10 +602,13 @@ static scpi_result_t RP_DAC_SetComponentWaveform(scpi_t * context) {
 	if (!readAll(newdatasockfd, temp, AWG_BUFF_SIZE * sizeof(float))) {
 		return returnSCPIBool(context, false);
 	}
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
 	if (component != 3) {
 		return returnSCPIStatus(context, INVALID_COMPONENT);
 	}
-	int result = setArbitraryWaveform(temp, getAmplitudeVolt(channel, component), channel);
+	int result = setArbitraryWaveform(temp, channel);
 	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
@@ -1302,6 +1313,13 @@ static scpi_result_t RP_ClearStatusFlags(scpi_t * context) {
 	return returnSCPIStatus(context, SUCCESS);
 }
 
+// In every mode: stopping the output must also be possible during a data transfer.
+static scpi_result_t RP_DAC_StopOutputs(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	stopOutputs();
+	return returnSCPIStatus(context, SUCCESS);
+}
+
 static scpi_result_t RP_ADC_GetFIREnabled(scpi_t * context) {
 	const char * name;
 
@@ -1339,8 +1357,6 @@ static scpi_result_t RP_GetMasterTrigger(scpi_t * context) {
 	return SCPI_RES_OK;
 }
 
-atomic_bool statusFlagsCleared = false;
-
 static scpi_result_t RP_SetMasterTrigger(scpi_t * context) {
 	int32_t master_trigger_selection;
 
@@ -1352,14 +1368,6 @@ static scpi_result_t RP_SetMasterTrigger(scpi_t * context) {
 	serverMode_t mode = getServerMode();
 	if (mode != ACQUISITION && !(mode == TRANSMISSION && master_trigger_selection == OFF)) {
 		return returnSCPIStatus(context, INVALID_MODE);
-	}
-
-	// The status flags refer to the time since the trigger. An external trigger can start later than this.
-	if (master_trigger_selection == OFF) {
-		statusFlagsCleared = false;
-	} else if (getMasterTrigger() == OFF && getTriggerMode() == TRIGGER_MODE_INTERNAL) {
-		clearStatusFlags();
-		statusFlagsCleared = true;
 	}
 
 	int result = setMasterTrigger(master_trigger_selection);
@@ -2272,6 +2280,7 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:DAC:CHannel#:OFFset?", .callback = RP_DAC_GetOffset,},
 	{.pattern = "RP:DAC:CHannel#:OFFset", .callback = RP_DAC_SetOffset,},
 	{.pattern = "RP:DAC:CLEar", .callback = RP_DAC_ClearOutputs,},
+	{.pattern = "RP:DAC:STOP", .callback = RP_DAC_StopOutputs,},
 	{.pattern = "RP:DAC:INTerval?", .callback = RP_DAC_GetInterval,},
 	{.pattern = "RP:DAC:INTerval", .callback = RP_DAC_SetInterval,},
 	{.pattern = "RP:DAC:CHannel#:LOAD?", .callback = RP_DAC_GetLoad,},

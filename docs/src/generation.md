@@ -20,12 +20,12 @@ amplitudeDAC!(rp, 1, 1, 0.5)
 The range is ±1 V on Gen 1 boards, with a 50 Ω load as well as with a high-impedance load. On Gen 2 boards it is ±2 V into high impedance. Which load to use is described [below](#Load-at-the-Output).
 
 ## Waveforms
-Each of the 14-bit DAC channels can output a composite waveform with four components. Each component is the product of an amplitude ``a_{i,j}`` (`amplitudeDAC!`) and a waveform ``w_{i,j}`` (`waveformDAC!`: sine, triangle or sawtooth with a peak of 1) with a frequency ``f_{i,j}`` and phase ``\varphi_{i,j}``. Amplitude, frequency and phase can be changed while the output runs; components 1 to 3 take a new waveform at the next trigger:
+Each of the 14-bit DAC channels can output a composite waveform with four components. Each component is the product of an amplitude ``a_{i,j}`` (`amplitudeDAC!`) and a waveform ``w_{i,j}`` (`waveformDAC!`: sine, triangle or sawtooth with a peak of 1) with a frequency ``f_{i,j}`` and phase ``\varphi_{i,j}``. Amplitude, frequency and phase can be changed while the output runs, the waveform only in configuration mode:
 ```math
 W_i(t) = \sum_{j=1}^{4}a_{i,j} w_{i,j}(2\pi f_{i,j}t + \varphi_{i, j})
 ```
 
-The waveform of the fourth component can also be an arbitrary one, given as 16384 samples of one period: `waveformDAC!(rp, channel, 4, samples)`. A change of its waveform or amplitude while the output runs takes a few milliseconds, during which old and new samples are mixed.
+The waveform of the fourth component can also be an arbitrary one, given as 16384 samples of one period between −1 and 1: `waveformDAC!(rp, channel, 4, samples)`. As for the other components, the FPGA multiplies it by the amplitude, which can be changed at once while the output runs. To give the samples in volts, set the amplitude to 1.
 
 ## Ramping
 The signals output on the DAC channel can also be multiplied with an increasing/decreasing ramping factor ``r(t)``. Ramping and the ramping duration can be enabled and set on a per channel basis. The increasing factor starts from 0 and goes to 1 from the acquisition start on. The decreasing factor goes from 1 to 0.
@@ -39,18 +39,18 @@ rampingDAC!(rp, 1, 0.5)         # ramp time of 0.5 s for output 1
 enableRamping!(rp, 1, true)
 ```
 
-The ramp up starts with the trigger. `stopSequence!(rp)` ramps down and then switches the trigger off; the [next section](#How-the-Outputs-Stop) lists everything else that stops an output.
+The ramp up starts with the trigger. `rampDownAndStop!(rp)` stops the outputs with a ramp and then switches the trigger off; the [next section](#How-the-Outputs-Stop) lists the ways to stop an output.
 
 ## How the Outputs Stop
-Switching the trigger off stops all outputs at once. Stops caused by software and the instant reset ramp down the channels with ramping enabled. A channel without ramping has no ramp in any of these cases and stops at once, so enable ramping on every channel that drives a current through a coil.
+There are three ways to stop the outputs from a program:
 
-To stop a running measurement smoothly, call
+| Function | Outputs | Recording | Returns |
+| :--- | :--- | :--- | :--- |
+| `stopOutputs!(rp)` | channels with ramping ramp down, the others and the slow outputs stop at once; all stay off until the trigger goes off | goes on | at once |
+| `rampDownAndStop!(rp)` | as `stopOutputs!`, then the trigger goes off when the ramp is done | stops with the trigger | when everything has stopped |
+| `masterTrigger!(rp, false)` | all stop at once, without a ramp | stops at once | at once |
 
-```julia
-stopSequence!(rp)
-```
-
-It works with and without a sequence: it starts the ramp-down on all channels with ramping, waits until it is done, switches the trigger off and returns when everything has stopped. `startRampDown!(rp, channel)` only starts the ramp of one channel and returns at once; the trigger and the recording stay on. `waitSequenceStopped(rp)` stops nothing: it waits until a sequence is over, which means that its last step was played and the ramp-down after it is done, or that the trigger is off.
+`stopOutputs!` does the same as the instant reset at `DIO3_P` and the watchdog, so a stop behaves the same whatever its cause. A channel without ramping has no ramp in any of these cases, so enable ramping on every channel that drives a current through a coil. `outputsStopped(rp)` tells whether the outputs are stopped; it is reset when the trigger goes off. All three work with and without a sequence. `startRampDown!(rp, channel)` starts the ramp of a single channel only and leaves everything else running. `waitSequenceStopped(rp)` stops nothing: it waits until a sequence is over, which means that its last step was played and the ramp-down after it is done, or that the trigger is off.
 
 `clearTx!(rp)` sets the amplitudes, offsets and slow outputs to zero and removes the sequence, so the next measurement starts with silent outputs. It works in configuration mode, that is after the stop.
 
@@ -58,7 +58,8 @@ It works with and without a sequence: it starts the ramp-down on all channels wi
 | :--- | :--- | :--- |
 | `masterTrigger!(rp, false)`, external trigger goes low | stop at once | stop at once |
 | SATA cable of a secondary pulled (that board and those behind it) | stop at once | stop at once |
-| `stopSequence!` | ramp down, then the trigger goes off | stop with the trigger |
+| `stopOutputs!` | ramp down | stop at once |
+| `rampDownAndStop!` | ramp down, then the trigger goes off | stop at once |
 | `startRampDown!`, ramp-down step of a sequence | ramp down | continue |
 | End of a sequence | ramp down, with the fast outputs of the sequence holding their last step | stop at once |
 | Client disconnects, or another client connects | ramp down | stop after the ramp |
@@ -68,9 +69,9 @@ It works with and without a sequence: it starts the ramp-down on all channels wi
 
 An external controller that wants a smooth stop uses the instant reset first and switches the trigger off when the ramp has finished. With an external trigger, low levels shorter than 64 ns are ignored.
 
-In a cluster the trigger of the primary stops all boards at once. An instant reset or the watchdog of one board only stops this board; with `instantResetForwarding!(rpc, true)` the boards behind it in the SATA chain ramp down as well.
+In a cluster the trigger of the primary stops all boards at once. `stopOutputs!(rpc)` and `rampDownAndStop!(rpc)` send the stop to every board, a few milliseconds apart. An instant reset, the watchdog or `stopOutputs!` of one board only stops this board; with `instantResetForwarding!(rpc, true)` the boards behind it in the SATA chain stop in the same clock cycle.
 
-After a session the master trigger stays on, because switching it off would stop the other boards of a cluster without a ramp. `RedPitayaCluster` switches it off, with a warning, once all boards are connected. After connecting with `RedPitaya`, call `stopSequence!(rp)`; until then the configuration mode is refused. A new connection waits up to 3.5 s for a ramp of the last session, and is refused after that: connect again when the ramp has finished.
+After a session the master trigger stays on, because switching it off would stop the other boards of a cluster without a ramp. `RedPitayaCluster` switches it off, with a warning, once all boards are connected. After connecting with `RedPitaya`, call `rampDownAndStop!(rp)`; until then the configuration mode is refused. A new connection waits up to 3.5 s for a ramp of the last session, and is refused after that: connect again when the ramp has finished.
 
 ## Sequences
 A sequence changes the outputs step by step while the measurement runs. It is a table with one value per step and output, and a number of repetitions. The first two outputs are the fast ones, where the value is added to the waveforms; the others are the slow outputs.

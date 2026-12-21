@@ -99,7 +99,7 @@ function enterConfiguration!(rp::RedPitaya)
   if masterTrigger(rp)
     @warn "RedPitaya $(rp.host): the master trigger was left on by an earlier session, stopping it"
     serverMode!(rp, ACQUISITION) || error("RedPitaya $(rp.host) refused ACQUISITION mode")
-    stopSequence!(rp)
+    rampDownAndStop!(rp)
     masterTrigger(rp) && error("RedPitaya $(rp.host) refused to switch the master trigger off")
   end
   serverMode!(rp, CONFIGURATION) || error("RedPitaya $(rp.host) refused CONFIGURATION mode")
@@ -256,7 +256,7 @@ Return the trigger wait of every RedPitaya in clock cycles.
 """
 triggerWait(rpc::RedPitayaCluster) = [triggerWait(rp) for rp in rpc]
 
-for op in [:clearSequence!, :clearTx!, :sequence!, :stopTransmission, :enableInstantReset, :instantResetTriggered]
+for op in [:clearSequence!, :clearTx!, :stopOutputs!, :sequence!, :stopTransmission, :enableInstantReset, :outputsStopped]
   @eval begin
     @doc """
         $($op)(rpc::RedPitayaCluster)
@@ -510,14 +510,14 @@ function execute!(f::Function, rp::Union{RedPitaya, RedPitayaCluster})
   return execute!(rp, scpiBatch)
 end
 
-export waitSequenceStopped, stopSequence!
+export waitSequenceStopped, rampDownAndStop!
 
 """
     waitSequenceStopped(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
 
 Wait until no `RedPitaya` in `rpu` reports a running sequence: either the trigger is off, or the sequence
 has played all its steps and the ramp-down after them is over. The function only waits; use
-[`stopSequence!`](@ref) to stop a sequence. Throw an error naming the
+[`rampDownAndStop!`](@ref) to stop a sequence. Throw an error naming the
 `RedPitaya` if its sequence is still running after `timeout` seconds.
 
 After the trigger goes off, the server notices it only on the next pass of its control loop
@@ -538,24 +538,27 @@ function waitSequenceStopped(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = 
 end
 
 """
-    stopSequence!(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
+    rampDownAndStop!(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
 
-Stop a running sequence with a ramp: start the ramp-down on every channel with ramping enabled,
-wait until it is done, switch the master trigger off and wait until no `RedPitaya` reports a
-running sequence.
-
-The master trigger is switched off even if the ramp-down does not finish within the ramping time
-plus `timeout` seconds; the function then throws an error. Channels without ramping stop at once
-when the trigger goes off. Use [`masterTrigger!`](@ref) with `false` for an immediate stop.
+Stop the outputs and the recording, with or without a sequence: stop the outputs with
+[`stopOutputs!`](@ref) (channels with ramping enabled ramp down, the others and the slow outputs stop
+at once), wait until the ramp is done, switch the master trigger off and wait until no `RedPitaya`
+reports a running sequence. The recording runs on during the ramp. The master trigger is switched off even if the ramp-down does not
+finish within the ramping time plus `timeout` seconds; the function then throws an error. Use
+[`masterTrigger!`](@ref) with `false` for an immediate stop.
 """
-function stopSequence!(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
+function rampDownAndStop!(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
   if masterTrigger(rpu)
     rampingChannels = [(rp, ch) for rp in rpu for ch in 1:2 if enableRamping(rp, ch)]
     try
-      if !isempty(rampingChannels)
-        for (rp, ch) in rampingChannels
-          startRampDown!(rp, ch)
+      for rp in rpu
+        if imgversion(rp) >= 12
+          stopOutputs!(rp)
+        else
+          foreach(ch -> enableRamping(rp, ch) && startRampDown!(rp, ch), 1:2)
         end
+      end
+      if !isempty(rampingChannels)
         deadline = time() + maximum(rampingDAC(rp, ch) for (rp, ch) in rampingChannels) + timeout
         while !all(rampDownDone(rp) for rp in rpu)
           if time() > deadline

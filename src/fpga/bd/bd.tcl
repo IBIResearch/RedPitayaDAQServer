@@ -329,6 +329,7 @@ proc create_hier_cell_waveform_awg1 { parentCell nameHier } {
   create_bd_pin -dir O -from 15 -to 0 S
   create_bd_pin -dir I -type clk aclk
   create_bd_pin -dir I -type rst aresetn
+  create_bd_pin -dir I -from 15 -to 0 amplitude
   create_bd_pin -dir I -from 47 -to 0 freq
   create_bd_pin -dir I -from 47 -to 0 phase
 
@@ -437,6 +438,8 @@ proc create_hier_cell_waveform_awg1 { parentCell nameHier } {
   connect_bd_intf_net -intf_net axis_variable_0_M_AXIS [get_bd_intf_pins axis_variable_0/M_AXIS] [get_bd_intf_pins dds_compiler_0/S_AXIS_CONFIG]
 
   # Create port connections
+  connect_bd_net -net amplitude_1  [get_bd_pins amplitude] \
+  [get_bd_pins wave_awg_composer_0/amplitude]
   connect_bd_net -net aresetn_1  [get_bd_pins aresetn] \
   [get_bd_pins axis_variable_0/aresetn] \
   [get_bd_pins dds_compiler_0/aresetn] \
@@ -518,6 +521,7 @@ proc create_hier_cell_waveform_awg { parentCell nameHier } {
   create_bd_pin -dir O -from 15 -to 0 S
   create_bd_pin -dir I -type clk aclk
   create_bd_pin -dir I -type rst aresetn
+  create_bd_pin -dir I -from 15 -to 0 amplitude
   create_bd_pin -dir I -from 47 -to 0 freq
   create_bd_pin -dir I -from 47 -to 0 phase
 
@@ -626,6 +630,8 @@ proc create_hier_cell_waveform_awg { parentCell nameHier } {
   connect_bd_intf_net -intf_net axis_variable_0_M_AXIS [get_bd_intf_pins axis_variable_0/M_AXIS] [get_bd_intf_pins dds_compiler_0/S_AXIS_CONFIG]
 
   # Create port connections
+  connect_bd_net -net amplitude_1  [get_bd_pins amplitude] \
+  [get_bd_pins wave_awg_composer_0/amplitude]
   connect_bd_net -net aclk_1  [get_bd_pins aclk] \
   [get_bd_pins axis_variable_0/aclk] \
   [get_bd_pins blk_mem_gen_0/clkb] \
@@ -905,6 +911,8 @@ proc create_hier_cell_signal_compose1 { parentCell nameHier } {
   [get_bd_pins waveform_gen_2/freq]
   connect_bd_net -net signal_cfg_slice_0_comp_2_phase  [get_bd_pins signal_cfg_slice_0/comp_2_phase] \
   [get_bd_pins waveform_gen_2/phase]
+  connect_bd_net -net signal_cfg_slice_0_comp_3_amp  [get_bd_pins signal_cfg_slice_0/comp_3_amp] \
+  [get_bd_pins waveform_awg1/amplitude]
   connect_bd_net -net signal_cfg_slice_0_comp_3_freq  [get_bd_pins signal_cfg_slice_0/comp_3_freq] \
   [get_bd_pins waveform_awg1/freq]
   connect_bd_net -net signal_cfg_slice_0_comp_3_phase  [get_bd_pins signal_cfg_slice_0/comp_3_phase] \
@@ -1195,6 +1203,8 @@ proc create_hier_cell_signal_compose { parentCell nameHier } {
   [get_bd_pins waveform_gen_2/freq]
   connect_bd_net -net signal_cfg_slice_0_comp_2_phase  [get_bd_pins signal_cfg_slice_0/comp_2_phase] \
   [get_bd_pins waveform_gen_2/phase]
+  connect_bd_net -net signal_cfg_slice_0_comp_3_amp  [get_bd_pins signal_cfg_slice_0/comp_3_amp] \
+  [get_bd_pins waveform_awg/amplitude]
   connect_bd_net -net signal_cfg_slice_0_comp_3_freq  [get_bd_pins signal_cfg_slice_0/comp_3_freq] \
   [get_bd_pins waveform_awg/freq]
   connect_bd_net -net signal_cfg_slice_0_comp_3_phase  [get_bd_pins signal_cfg_slice_0/comp_3_phase] \

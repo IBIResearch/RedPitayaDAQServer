@@ -17,7 +17,7 @@ The C library `rp-daq-lib` (`src/lib/`) accesses the FPGA image through these re
 | `0x4000A000` | 128 | read, write | [Clock guard](#Clock-Guard) |
 | `0x40010000` | | read | XADC with the slow analog inputs |
 | `0x80000000` | | read, write | [Sequence memory](#Sequence-Memory), 8192 words of 128 bits |
-| `0x80020000`, `0x80028000` | | read, write | Samples of component 3 of channel 0 and 1: 16384 signed values of 16 bits |
+| `0x80020000`, `0x80028000` | | read, write | Samples of component 3 of channel 0 and 1: 16384 signed values of 16 bits, a peak of 1 is 2^14 |
 
 The samples of the inputs are written to the main memory from `0x18000000` on, 128 MB that Linux does not use.
 
@@ -75,7 +75,8 @@ Address `0x40002000`, words of 32 bits. All are 0 after the image is loaded.
 | 0 to 3 | | Input filter of channel 0: AA, BB, KK, PP |
 | 4 to 7 | | Input filter of channel 1 |
 | 8 | 0, 1 | Input filter on, channel 0 and 1 |
-| 8 | 2 | Clear the latched status bits while 1 |
+| 8 | 2 | Clear the latched status bits while 1; they are also cleared when the trigger rises |
+| 8 | 3 | Software stop: stops the outputs like an instant reset while 1, also with the instant reset mode off; they stay off until the trigger goes off |
 | 8 | 4, 5 | Update interval of the fast outputs: 0 to 3 for 1, 2, 4, 8 clock cycles |
 | 9 | | Timeout of the watchdog in clock cycles |
 | 10 | 0 | Feed the watchdog, by every change |
@@ -96,7 +97,7 @@ Address `0x40000000`, 13 words of 64 bits for channel 0, then 13 for channel 1.
 | 1, 4, 7 | Signal type and mode of component 0, 1, 2, see below | Amplitude |
 | 2, 5, 8 | Phase increment | Calibration scale (word 2), lower limit (word 5) |
 | 3, 6, 9 | Phase offset | Calibration offset (word 3), upper limit (word 6) |
-| 10 | Unused | Unused; the server applies the amplitude of component 3 to its samples |
+| 10 | Unused | Amplitude of component 3 |
 | 11 | Phase increment of component 3 | Unused |
 | 12 | Phase offset of component 3 | Unused |
 

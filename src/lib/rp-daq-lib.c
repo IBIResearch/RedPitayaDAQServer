@@ -37,9 +37,8 @@ volatile uint32_t *clk_guard;
 static bool clockGuardPresent = false;
 static volatile uint32_t *amplitudeWord(int channel, int component);
 static float awgWaveform[2][AWG_BUFF_SIZE];
-static double awgAmplitude[2];
 static int awgSignalType[2];
-static int writeAWG(const float *values, double amplitude, int channel);
+static int writeAWG(const float *values, int channel);
 static int setAWGSignalType(int signal_type, int channel);
 static uint32_t cachedImageVersion = 0;
 volatile int32_t *xadc;
@@ -682,9 +681,6 @@ int getComplexAmplitudeVolt(double *c, int channel, int component) {
 }
 
 double getAmplitudeVolt(int channel, int component) {
-	if ((channel == 0 || channel == 1) && component == 3) {
-		return awgAmplitude[channel];
-	}
 	if (getComplexAmplitudeMode(channel, component) > COMPLEX_AMPLITUDE_OFF) {
 		double c[2];
 		getComplexAmplitudeVolt(c, channel, component);
@@ -694,17 +690,6 @@ double getAmplitudeVolt(int channel, int component) {
 }
 
 int setAmplitudeVolt(double amplitude, int channel, int component) {
-	if ((channel == 0 || channel == 1) && component == 3) {
-		if (!(amplitude >= 0)) {
-			return INVALID_VALUE;
-		}
-		int result = writeAWG(awgWaveform[channel], amplitude, channel);
-		if (result == 0) {
-			awgAmplitude[channel] = amplitude;
-		}
-		return result;
-	}
-
 	double scaledAmplitude = amplitude*DAC_BASESCALE*getDACScale(channel)*2.0; // The factor of two is corrected in the FPGA, but allows more discrete amplitude values
 	if (scaledAmplitude < 0 || scaledAmplitude > 2.0*DAC_BASESCALE){
 		return INVALID_VALUE;
@@ -1042,39 +1027,35 @@ int setCalibDACUpperLimit(float value, int channel) {
 	return 0;
 }
 
-// Component 3 plays a table of one period. The FPGA does not scale it: the amplitude is applied here
-// to the samples, so a change rewrites the table and is not instantaneous while the output runs.
-// On an error nothing is changed.
-static int writeAWG(const float *values, double amplitude, int channel) {
-	double scale = amplitude * DAC_BASESCALE * getDACScale(channel);
+// Component 3 plays a table of one period, which the FPGA multiplies by the amplitude of the
+// component like the sine of the other components. The table holds the samples (peak 1) with a peak
+// of 2^14, the peak of that sine. On an error nothing is changed.
+#define AWG_PEAK 16384.0
+static int writeAWG(const float *values, int channel) {
 	for (int i = 0; i < AWG_BUFF_SIZE; i++) {
-		if (!(fabs(values[i] * scale) <= DAC_BASESCALE)) {
+		if (!(fabs(values[i]) <= 1.0)) {
 			return INVALID_VALUE;
 		}
 	}
 	uint32_t *awg_cfg = (channel == 0) ? awg_0_cfg : awg_1_cfg;
 	for (int i = 0; i < AWG_BUFF_SIZE/2; i++) {
 		// Without cast to uint the sign is mistakenly taken into account
-		uint16_t lower = (uint16_t)(int16_t)(values[2*i] * scale);
-		uint16_t upper = (uint16_t)(int16_t)(values[2*i+1] * scale);
+		uint16_t lower = (uint16_t)(int16_t) lround(values[2*i] * AWG_PEAK);
+		uint16_t upper = (uint16_t)(int16_t) lround(values[2*i+1] * AWG_PEAK);
 		*(awg_cfg + i) = (uint32_t) upper << 16 | lower;
 	}
 	return 0;
 }
 
-int setArbitraryWaveform(const float *values, double amplitude, int channel) {
+int setArbitraryWaveform(const float *values, int channel) {
 	if (channel < 0 || channel > 1) {
 		return INVALID_CHANNEL;
 	}
-	if (!(amplitude >= 0)) {
-		return INVALID_VALUE;
-	}
-	int result = writeAWG(values, amplitude, channel);
+	int result = writeAWG(values, channel);
 	if (result < 0) {
 		return result;
 	}
 	memcpy(awgWaveform[channel], values, sizeof(awgWaveform[channel]));
-	awgAmplitude[channel] = amplitude;
 	awgSignalType[channel] = SIGNAL_TYPE_ARBITRARY;
 	return 0;
 }
@@ -1102,7 +1083,7 @@ static int setAWGSignalType(int signal_type, int channel) {
 				return INVALID_VALUE;
 		}
 	}
-	int result = setArbitraryWaveform(values, awgAmplitude[channel], channel);
+	int result = setArbitraryWaveform(values, channel);
 	if (result == 0) {
 		awgSignalType[channel] = signal_type;
 	}
@@ -1692,6 +1673,14 @@ void clearStatusFlags() {
 	ctrl_cfg[8] &= ~4u;
 }
 
+// Stops the outputs like an instant reset, also with the instant reset mode off: channels with
+// ramping enabled ramp down, the others and the slow outputs stop at once, and all stay off until
+// the trigger goes off. The FPGA holds the stop after the pulse of bit 3 of word 8.
+void stopOutputs() {
+	ctrl_cfg[8] |= 8;
+	ctrl_cfg[8] &= ~8u;
+}
+
 int getFIREnabled() {
 	int value = (((int)(*((uint8_t *)(cfg + 1))) & 0x80) >> 7);
 
@@ -2242,10 +2231,6 @@ void stopTxImmediately() {
 			amplitudeWord(channel, component)[1] = 0;
 		}
 	}
-
-	// Stop AWG
-	setAmplitudeVolt(0, 0, 3);
-	setAmplitudeVolt(0, 1, 3);
 
 	// Stop Sequence
 	for(int d=0; d<5; d++) {
