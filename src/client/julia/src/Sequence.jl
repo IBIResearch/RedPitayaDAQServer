@@ -91,7 +91,11 @@ clearTx!(rp::RedPitaya) = query(rp, scpiCommand(clearTx!), scpiReturn(clearTx!))
 scpiCommand(::typeof(clearTx!)) = "RP:DAC:CLEar"
 scpiReturn(::typeof(clearTx!)) = Bool
 
-# Helper function for sequences
+"""
+    SequenceLUT(values, repetitions)
+
+Table of a sequence: `values` has a row per output and a column per step, played `repetitions` times.
+"""
 struct SequenceLUT
   values::Array{Float32}
   repetitions::Int
@@ -114,24 +118,20 @@ Abstract struct of client-side representation of a sequence.
 abstract type AbstractSequence end
 
 """
-    SimpleSequence <: AbstractSequence
+    SimpleSequence(lut, repetitions, enable=nothing, resync=nothing)
 
-Struct representing a sequence in which the server directly takes the values from the given LUT.
+Sequence that plays the steps of `lut`, without ramps. See [`sequence!`](@ref).
+
+# Arguments
+- `lut`: matrix with a row per output and a column per step, or a vector for `OUT1` only
+- `repetitions`: how often the sequence is played
+- `enable`: matrix of `Bool` in the size of `lut`; `false` switches the output off in this step
+- `resync`: matrix of `Bool` in the size of `lut`; `true` restarts the waveforms of a fast output in this step
 """
 struct SimpleSequence <: AbstractSequence
   lut::SequenceLUT
   enable::Union{Matrix{Bool}, Nothing}
   resync::Union{Matrix{Bool}, Nothing}
-  """
-    SimpleSequence(lut, repetitions, enable=nothing)
-
-  Constructor for `SimpleSequence`.
-
-  # Arguments
-  - `lut::Array{Float32}`: `n`x`m` matrix containing `m` steps for `n` channel
-  - `repetitions::Int32`: the number of times the sequence should be repeated
-  - `emable::Union{Array{Bool}, Nothing}`: matrix containing enable flags
-  """
   function SimpleSequence(lut::Matrix{Float32}, repetitions::Integer, enable::Union{Matrix{Bool}, Nothing}=nothing, resync::Union{Matrix{Bool}, Nothing} = nothing)
     if !isnothing(enable) && size(lut) != size(enable)
       throw(DimensionMismatch("Size of enable LUT does not match size of value LUT"))
@@ -156,6 +156,18 @@ function timePerStep(rp::RedPitaya)
   return perStep/(125e6/dec)
 end
 
+"""
+    HoldBorderRampingSequence(lut, repetitions, rampingSteps, enable=nothing)
+
+Sequence with steps for the ramps: the first step of `lut` is held for `rampingSteps` steps before the
+sequence, the last one for `rampingSteps` steps after it. The other arguments are those of
+[`SimpleSequence`](@ref).
+
+    HoldBorderRampingSequence(rp::RedPitaya, lut, repetitions, enable=nothing)
+
+Compute the number of ramping steps from the longest ramp of `rp`, see [`rampingDAC!`](@ref), and the current
+decimation and samples per step. Ramping has to be enabled for an output.
+"""
 struct HoldBorderRampingSequence <: RampingSequence
   lut::SequenceLUT
   enable::Union{Array{Bool}, Nothing}
@@ -163,15 +175,6 @@ struct HoldBorderRampingSequence <: RampingSequence
   rampUp::SequenceLUT
   rampDown::SequenceLUT
 
-  """
-      HoldBorderRampingSequence(lut::Array{Float32}, repetitions::Integer, rampingSteps::Integer, enable::Union{Array{Bool}, Nothing}=nothing)
-
-  Constructor for `HoldBorderRampingSequence`.
-
-  # Arguments
-  - `lut`,`repetitions`,`enable` are used the same as for a `SimpleSequence`
-  - `rampingSteps` is the number of steps the first and last value of the given sequence are repeated before the sequence is started
-  """
   function HoldBorderRampingSequence(lut::Array{Float32}, repetitions::Integer, rampingSteps::Integer, enable::Union{Array{Bool}, Nothing}=nothing, resync::Union{Array{Bool}, Nothing}=nothing)
     if !isnothing(enable) && size(lut) != size(enable)
       throw(DimensionMismatch("Size of enable LUT does not match size of value LUT"))
@@ -221,6 +224,14 @@ valueLUT(seq::ConstantRampingSequence) = seq.lut
 rampUpLUT(seq::ConstantRampingSequence) = seq.ramping
 rampDownLUT(seq::ConstantRampingSequence) = seq.ramping
 
+"""
+    StartUpSequence(lut, repetitions, rampingSteps, startUpSteps, enable=nothing)
+
+Sequence with `rampingSteps` steps for each ramp. The ramp up ends with the last `startUpSteps` steps of
+`lut`, so a periodic sequence is already running when the first repetition starts; before them, the first of
+these steps is held. After the sequence, the last step of `lut` is held. The other arguments are those of
+[`SimpleSequence`](@ref).
+"""
 struct StartUpSequence <: RampingSequence
   lut::SequenceLUT
   enable::Union{Array{Bool}, Nothing}
@@ -380,6 +391,12 @@ function resyncLUT!(rp::RedPitaya, lut::Nothing)
   return true
 end
 
+"""
+    seqTiming(seq::AbstractSequence)
+
+Return the steps at which the parts of `seq` begin, as `(start, down, finish)`: the sequence itself, the ramp
+down, and the end. Step 0 is at the trigger.
+"""
 function seqTiming(seq::AbstractSequence)
   up = 0
   if !isnothing(rampUpLUT(seq)) 

@@ -10,6 +10,11 @@ FPGA ramps down the channels with ramping enabled, stops the others and the PDM 
 keeps the output off until the trigger goes off.
 """
 watchdogMode!(rp::RedPitaya, val::Bool) = query(rp, string("RP:WatchDogMode ", val ? "ON" : "OFF"), Bool)
+"""
+    watchdogMode(rp::RedPitaya)
+
+Return whether the watchdog is on. See [`watchdogMode!`](@ref).
+"""
 watchdogMode(rp::RedPitaya) = occursin("ON", query(rp, "RP:WatchDogMode?"))
 
 """
@@ -34,6 +39,11 @@ controller that monitors the alive signal also detects a dead server. The server
 no client is connected. Off after a start of the server.
 """
 watchdogAlive!(rp::RedPitaya, val::Bool) = query(rp, string("RP:WatchDog:ALIVE ", val ? "ON" : "OFF"), Bool)
+"""
+    watchdogAlive(rp::RedPitaya)
+
+Return whether the alive signal pauses while the watchdog is not fed. See [`watchdogAlive!`](@ref).
+"""
 watchdogAlive(rp::RedPitaya) = (requireImage(rp, 12); occursin("ON", query(rp, "RP:WatchDog:ALIVE?")))
 
 """
@@ -90,6 +100,11 @@ function saturationCheck!(mode::Symbol)
   mode in (:warn, :error, :off) || throw(ArgumentError("mode must be :warn, :error or :off"))
   _saturationCheck[] = mode
 end
+"""
+    saturationCheck()
+
+Return the mode set with [`saturationCheck!`](@ref).
+"""
 saturationCheck() = _saturationCheck[]
 
 boards(rp::RedPitaya) = [rp]

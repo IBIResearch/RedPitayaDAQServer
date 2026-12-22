@@ -13,12 +13,37 @@ See [`triggerMode`](@ref), [`triggerMode!`](@ref).
 """
 @enum TriggerMode INTERNAL EXTERNAL
 
+"""
+    ADCPerformanceData
+
+Performance data of the transfer of a chunk of samples.
+
+# Fields
+- `deltaRead`: samples between the write pointer and the start of the chunk when the server began to send it
+- `deltaSend`: samples recorded while the chunk was sent
+- `chunkSize`: samples in the chunk
+"""
 struct ADCPerformanceData
   deltaRead::UInt64
   deltaSend::UInt64
   chunkSize::UInt64
 end
 
+"""
+    RPStatus
+
+Status flags of a RedPitaya, see [`serverStatus`](@ref).
+
+# Fields
+- `overwritten`: requested samples were overwritten before they were sent
+- `corrupted`: samples could have been overwritten while they were sent
+- `stepsLost`: the server did not write steps of the sequence in time
+- `adcEnabled`: the master trigger is on
+- `dacEnabled`: a sequence is active
+- `plClockMissing`: the FPGA has no clock
+- `plConfigLost`: the FPGA lost its settings, see [`clearClockStatus!`](@ref)
+- `saturated`: a receive channel saturated since the trigger, see [`saturated`](@ref)
+"""
 struct RPStatus
   overwritten::Bool
   corrupted::Bool
@@ -36,7 +61,13 @@ RPStatus(statusRaw::Integer) = RPStatus((statusRaw >> 0) & 1, (statusRaw >> 1) &
 """
     PerformanceData
 
-Holds the performance data that is used for monitoring.
+Performance data and status of a chunk of samples.
+
+# Fields
+- `wpRead`: write pointer of the first sample of the chunk
+- `adc`: [`ADCPerformanceData`](@ref)
+- `dac`: [`DACPerformanceData`](@ref)
+- `status`: [`RPStatus`](@ref)
 """
 struct PerformanceData
   wpRead::UInt64
@@ -45,10 +76,21 @@ struct PerformanceData
   status::RPStatus
 end
 
+"""
+    RPPerformance
+
+The [`PerformanceData`](@ref) of all chunks that one RedPitaya sent, in the field `data`.
+"""
 struct RPPerformance
   data::Vector{PerformanceData}
 end
 
+"""
+    RPInfo()
+
+Collects the performance data of a readout: pass it as `rpInfo` to [`readSamples`](@ref). The field
+`performances` has one [`RPPerformance`](@ref) per RedPitaya.
+"""
 struct RPInfo
   performances::Vector{RPPerformance}
 end
@@ -351,7 +393,8 @@ parseReturn(::typeof(keepAliveReset), ret) = occursin("ON", ret)
 """
     firEnabled!(rp::RedPitaya, val::Bool)
 
-Set the firEnabled to `val`.
+Switch the FIR filter after the CIC filter on (`true`, the state after a start of the server) or off. The
+decimation stays the same. Only in `CONFIGURATION` mode. Return `true` if the command was successful.
 """
 function firEnabled!(rp::RedPitaya, val::Bool)
   return query(rp, scpiCommand(firEnabled!, val), scpiReturn(firEnabled!))
@@ -362,7 +405,7 @@ scpiReturn(::typeof(firEnabled!)) = Bool
 """
     firEnabled(rp::RedPitaya)
 
-Determine whether the firEnabled is set.
+Return whether the FIR filter is on. See [`firEnabled!`](@ref).
 """
 firEnabled(rp::RedPitaya) = occursin("ON", query(rp, scpiCommand(firEnabled)))
 scpiCommand(::typeof(firEnabled)) = "RP:ADC:FIREnabled?"
@@ -437,13 +480,28 @@ scpiReturn(::typeof(triggerPropagation)) = String
 parseReturn(::typeof(triggerPropagation), ret) = occursin("ON", ret)
 
 
+"""
+    overwritten(rp::RedPitaya)
+
+Return whether requested samples were overwritten before the server sent them. See [`serverStatus`](@ref).
+"""
 overwritten(rp::RedPitaya) = query(rp, scpiCommand(overwritten), scpiReturn(overwritten))
 scpiCommand(::typeof(overwritten)) = "RP:STATus:OVERwritten?"
 scpiReturn(::typeof(overwritten)) = Bool
+"""
+    corrupted(rp::RedPitaya)
+
+Return whether samples could have been overwritten while the server sent them. See [`serverStatus`](@ref).
+"""
 corrupted(rp::RedPitaya) = query(rp, scpiCommand(corrupted), scpiReturn(corrupted))
 scpiCommand(::typeof(corrupted)) = "RP:STATus:CORRupted?"
 scpiReturn(::typeof(corrupted)) = Bool
 
+"""
+    serverStatus(rp::RedPitaya)
+
+Return the status flags of `rp` as [`RPStatus`](@ref).
+"""
 serverStatus(rp::RedPitaya) = parseReturn(serverStatus, query(rp, scpiCommand(serverStatus)))
 scpiCommand(::typeof(serverStatus)) = "RP:STATus?"
 scpiReturn(::typeof(serverStatus)) = RPStatus
@@ -455,6 +513,12 @@ function readServerStatus(rp::RedPitaya)
   return RPStatus(statusRaw)
 end
 
+"""
+    performanceData(rp::RedPitaya)
+
+Return the current performance data of `rp` as a tuple of [`ADCPerformanceData`](@ref) and
+[`DACPerformanceData`](@ref). [`readSamples`](@ref) collects them for every chunk, see [`RPInfo`](@ref).
+"""
 function performanceData(rp::RedPitaya, numSamples = 0)
   lock(rp.lock) do
     send(rp, "RP:PERF?")

@@ -22,6 +22,11 @@ function chirpDAC!(rp::RedPitaya, channel::Integer, component::Integer, rate; en
   return query(rp, string(cmd, ":END ", Float64(something(endFrequency, 0))), Bool) &&
          query(rp, string(cmd, " ", Float64(rate)), Bool)
 end
+"""
+    chirpDAC(rp::RedPitaya, channel, component)
+
+Return the chirp rate of sine `component` of `channel` in Hz/s. See [`chirpDAC!`](@ref).
+"""
 function chirpDAC(rp::RedPitaya, channel::Integer, component::Integer)
   requireImage(rp, 12)
   return query(rp, string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":CHIRP?"), Float64)

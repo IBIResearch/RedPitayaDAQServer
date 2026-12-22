@@ -3,7 +3,7 @@ export counterSamplesPerStep, counterSamplesPerStep!
 """
     counterSamplesPerStep(rp::RedPitaya)
 
-Return the number of samples per sequence step.
+Return the number of samples per step of the counter at the pins, see [`counterSamplesPerStep!`](@ref).
 """
 counterSamplesPerStep(rp::RedPitaya) = query(rp, scpiCommand(counterSamplesPerStep), scpiReturn(counterSamplesPerStep))
 scpiCommand(::typeof(counterSamplesPerStep)) = "RP:COU:SAMP?"
@@ -12,7 +12,8 @@ scpiReturn(::typeof(counterSamplesPerStep)) = Int64
 """
     counterSamplesPerStep!(rp::RedPitaya, value::Integer)
 
-Set the number of samples per sequence step. Return `true` if the command was successful.
+Set after how many samples the 3-bit counter at `DIO2_N` (LSB) to `DIO4_N` (MSB) advances; 0 switches it
+off. Return `true` if the command was successful.
 """
 function counterSamplesPerStep!(rp::RedPitaya, value::Integer)
   return query(rp, scpiCommand(counterSamplesPerStep!, value), scpiReturn(counterSamplesPerStep!))

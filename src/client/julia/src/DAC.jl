@@ -135,9 +135,25 @@ function scaleWaveformDAC!(rp::RedPitaya, channel::Integer, scale::Real)
   return amplitudeDAC!(rp, channel, 4, scale)
 end
 
+"""
+    normalize(wave::ArbitraryWaveform)
+
+Return `wave` scaled to a peak of 1.
+"""
 normalize(wave::ArbitraryWaveform) = ArbitraryWaveform(wave/maximum(abs.(wave)))
 
 
+"""
+    DACPerformanceData
+
+Performance data of a sequence, in steps, at most 255.
+
+# Fields
+- `uDeltaControl`: average number of steps that the server had written ahead of the current one
+- `uDeltaSet`: average number of steps that passed while the server wrote new ones
+- `minDeltaControl`: smallest number of steps ahead since the last performance data
+- `maxDeltaSet`: largest number of steps that passed during writing since the last performance data
+"""
 struct DACPerformanceData
   uDeltaControl::UInt8
   uDeltaSet::UInt8
@@ -150,7 +166,21 @@ function readDACPerformanceData(rp::RedPitaya)
   return DACPerformanceData(perf[1], perf[2], perf[3], perf[4])
 end
 
+"""
+    RampingState
+
+State of the ramp of an output: `NORMAL` (full output), `DONE` (ramped down), `UP` or `DOWN` (ramp running).
+"""
 @enum RampingState NORMAL DONE UP DOWN
+"""
+    RampingStatus
+
+Ramps of both outputs, see [`rampingStatus`](@ref).
+
+# Fields
+- `enableCh1`, `enableCh2`: whether ramping is enabled
+- `stateCh1`, `stateCh2`: [`RampingState`](@ref)
+"""
 struct RampingStatus
   enableCh1::Union{Bool, Nothing}
   enableCh2::Union{Bool, Nothing}
@@ -412,7 +442,7 @@ scpiReturn(::typeof(signalTypeDAC!)) = scpiReturn(waveformDAC!)
 """
     rampingDAC!(rp::RedPitaya, channel, value)
 
-Configure the DAC of `channel` to ramp for `value` seconds.
+Set the duration of the ramps of `channel` to `value` seconds. [`enableRamping!`](@ref) switches them on.
 
 Warns if the ramp is longer than 3 s. A server that crashed is started again after 4 s and switches the
 trigger off, which cuts off a ramp-down that still runs. A new connection waits 3.5 s for a ramp-down and
@@ -437,6 +467,11 @@ function warnLongRamp(::typeof(rampingDAC!), channel, value)
   return nothing
 end
 
+"""
+    rampingDAC(rp::RedPitaya, channel)
+
+Return the duration of the ramps of `channel` in seconds. See [`rampingDAC!`](@ref).
+"""
 function rampingDAC(rp::RedPitaya, channel)
   command = scpiCommand(rampingDAC, channel)
   return query(rp, command, scpiReturn(rampingDAC))
@@ -444,6 +479,13 @@ end
 scpiCommand(::typeof(rampingDAC), channel) = string("RP:DAC:CH", channelIndex(channel), ":RAMP?")
 scpiReturn(::typeof(rampingDAC)) = Float64
 
+"""
+    enableRamping!(rp::RedPitaya, channel, value::Bool)
+
+Enable or disable ramping for `channel`. With ramping, the output rises from zero when the trigger goes on,
+and falls to zero when it is stopped by [`rampDownAndStop!`](@ref), [`stopOutputs!`](@ref) or the end of a
+sequence. Only in `CONFIGURATION` mode. [`rampingDAC!`](@ref) sets the duration.
+"""
 function enableRamping!(rp::RedPitaya, channel, value)
   return query(rp, scpiCommand(enableRamping!, channel, value), scpiReturn(enableRamping!))
 end
@@ -451,11 +493,21 @@ scpiCommand(::typeof(enableRamping!), channel, val::Bool) = scpiCommand(enableRa
 scpiCommand(::typeof(enableRamping!), channel, val::String) = string("RP:DAC:CH", channelIndex(channel), ":RAMPing:ENaBle ", val)
 scpiReturn(::typeof(enableRamping!)) = Bool
 
+"""
+    enableRamping(rp::RedPitaya, channel)
+
+Return whether ramping is enabled for `channel`. See [`enableRamping!`](@ref).
+"""
 enableRamping(rp::RedPitaya, channel) = occursin("ON", query(rp, scpiCommand(enableRamping, channel)))
 scpiCommand(::typeof(enableRamping), channel) = string("RP:DAC:CH", channelIndex(channel), ":RAMPing:ENaBle?")
 scpiReturn(::typeof(enableRamping)) = String
 parseReturn(::typeof(enableRamping), ret) = occursin("ON", ret)
 
+"""
+    enableRampDown!(rp::RedPitaya, channel, value)
+
+Deprecated, use [`startRampDown!`](@ref).
+"""
 function enableRampDown!(rp::RedPitaya, channel, value)
   Base.depwarn("enableRampDown! is deprecated and will potentially be removed in a future relase. Please switch to using startRampDown!", :enableRampDown!)
   return query(rp, scpiCommand(enableRampDown!, channel, value), scpiReturn(enableRampDown!))
@@ -464,6 +516,11 @@ scpiCommand(::typeof(enableRampDown!), channel, val::Bool) = scpiCommand(enableR
 scpiCommand(::typeof(enableRampDown!), channel, val::String) = string("RP:DAC:CH", channelIndex(channel), ":RAMPing:DoWN ", val)
 scpiReturn(::typeof(enableRampDown!)) = Bool
 
+"""
+    enableRampDown(rp::RedPitaya, channel)
+
+Deprecated, use [`rampingStatus`](@ref).
+"""
 function enableRampDown(rp::RedPitaya, channel) 
   Base.depwarn("enableRampDown is deprecated and will potentially be removed in a future release. Please check if your call to enableRampDown is intended and if yes file an issue",:enableRampDown)
   occursin("ON", query(rp, scpiCommand(enableRampDown, channel)))
@@ -472,6 +529,13 @@ scpiCommand(::typeof(enableRampDown), channel) = string("RP:DAC:CH", channelInde
 scpiReturn(::typeof(enableRampDown)) = String
 parseReturn(::typeof(enableRampDown), ret) = occursin("ON", ret)
 
+"""
+    startRampDown!(rp::RedPitaya, channel)
+
+Start the ramp down of `channel` while the trigger is on; the other outputs and the recording go on. Needs
+[`enableRamping!`](@ref) for the channel. Not in `CONFIGURATION` mode. [`rampDownDone`](@ref) tells when the
+ramp has ended.
+"""
 function startRampDown!(rp::RedPitaya, channel)
   return query(rp, scpiCommand(startRampDown!, channel), scpiReturn(startRampDown!))
 end
@@ -479,6 +543,11 @@ scpiCommand(::typeof(startRampDown!), channel) = string("RP:DAC:CH", channelInde
 scpiReturn(::typeof(startRampDown!)) = Bool
 
 
+"""
+    rampingStatus(rp::RedPitaya)
+
+Return the state of the ramps of both outputs as [`RampingStatus`](@ref).
+"""
 function rampingStatus(rp::RedPitaya)
   status = query(rp, scpiCommand(rampingStatus), scpiReturn(rampingStatus))
   result = RampingStatus(status & 1, (status >> 4) & 1,
@@ -494,12 +563,22 @@ function parseReturn(::typeof(rampingStatus), ret)
   return result
 end
 
+"""
+    rampDownDone(rp::RedPitaya)
+
+Return whether all outputs with ramping enabled have ramped down; `true` if there are none.
+"""
 function rampDownDone(rp::RedPitaya)
   done = false
   status = rampingStatus(rp)
   done = (!status.enableCh1 || status.stateCh1 == DONE) && (!status.enableCh2 || status.stateCh2 == DONE)
 end
 
+"""
+    rampUpDone(rp::RedPitaya)
+
+Return whether no output with ramping enabled is ramping up; `true` if there are none.
+"""
 function rampUpDone(rp::RedPitaya)
   done = false
   status = rampingStatus(rp)
@@ -521,7 +600,7 @@ scpiReturn(::typeof(enableInstantReset!)) = Bool
 """
     enableInstantReset(rp::RedPitaya)
 
-Query if the instant reset is enabled
+Return whether the instant reset is enabled. See [`enableInstantReset!`](@ref).
 """
 enableInstantReset(rp::RedPitaya) = occursin("ON", query(rp, scpiCommand(enableInstantReset)))
 scpiCommand(::typeof(enableInstantReset)) = "RP:InstantReset:MODe?"
@@ -543,7 +622,7 @@ scpiReturn(::typeof(instantResetPinStatus)) = Bool
 Stop the outputs of `rp` like the instant reset at `DIO3_P`, also when the instant reset is not
 enabled: channels with ramping enabled ramp down, the others and the slow outputs stop at once. The
 outputs stay off until the master trigger goes off; the recording goes on. Returns at once, see
-`rampDownDone` to wait for the ramp and [`rampDownAndStop!`](@ref) to also end the recording.
+[`rampDownDone`](@ref) to wait for the ramp and [`rampDownAndStop!`](@ref) to also end the recording.
 With [`instantResetForwarding!`](@ref), the boards behind `rp` in the SATA chain stop as well. Needs
 FPGA image 12; works in every server mode.
 """

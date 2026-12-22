@@ -2,6 +2,13 @@ export RedPitayaClusterView, master, numChan, readFrames, readPeriods, startPipe
 
 import Base: length, iterate, getindex, firstindex, lastindex
 
+"""
+    RedPitayaClusterView(rpc::RedPitayaCluster, selection)
+
+Some boards of a cluster, to read only their samples: [`readSamples`](@ref), [`readFrames`](@ref) and
+[`readPeriods`](@ref) take it in place of the cluster. `selection` is a vector with the indices of the boards
+or with a `Bool` for every board.
+"""
 struct RedPitayaClusterView
     rpc::RedPitayaCluster
     view::Vector{Integer}
@@ -33,7 +40,11 @@ next_(rpcv::RedPitayaClusterView, state) = (rpcv[state], state + 1)
 done_(rpcv::RedPitayaClusterView, state) = state > length(rpcv)
 iterate(rpcv::RedPitayaClusterView, s=start_(rpcv)) = done_(rpcv, s) ? nothing : next_(rpcv, s)
 
-# Returns the channel number in the cluster for a given channel number in the view
+"""
+    viewToCluster(rpcv::RedPitayaClusterView, chan::Integer)
+
+Return the number in the cluster of the channel `chan` of the view.
+"""
 function viewToCluster(rpcv::RedPitayaClusterView, chan::Integer)
     view = rpcv.view 
     idxInView = div(chan -1, 2) + 1
@@ -41,6 +52,11 @@ function viewToCluster(rpcv::RedPitayaClusterView, chan::Integer)
     return 2*(view[idxInView] - 1) + chanRP
 end
 
+"""
+    clusterToView(rpcv::RedPitayaClusterView, chan::Integer)
+
+Return the number in the view of the channel `chan` of the cluster, or `nothing` if the view does not have it.
+"""
 function clusterToView(rpcv::RedPitayaClusterView, chan::Integer)
     for (i, v) in enumerate(rpcv.view)
         if 2*v-1 == chan

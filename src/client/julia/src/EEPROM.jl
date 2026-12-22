@@ -129,6 +129,13 @@ See also [`convertSamplesToPeriods!`](@ref),[`convertSamplesToFrames`](@ref).
 """
 calibADCScale(rp::RedPitaya, channel::Integer) = query(rp, string("RP:CALib:ADC:CH", channelIndex(channel), ":SCA?"), Float64)
 
+"""
+    calibFlags(rp::RedPitaya)
+
+Return which calibration values were stored by the user, as a string of 12 bits. From the right: ADC scale
+and offset of channel 1, the same of channel 2, DAC scale and offset of channel 1, the same of channel 2,
+lower and upper DAC limit of channel 1, the same of channel 2.
+"""
 calibFlags(rp::RedPitaya) = bitstring(query(rp, "RP:CALib:FLAGs", Int64))[end-11:end]
 
 """

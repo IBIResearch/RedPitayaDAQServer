@@ -23,6 +23,12 @@ RedPitayaDAQServer.clear!(::ScpiBatch)
 RedPitayaDAQServer.RedPitayaCluster
 RedPitayaDAQServer.RedPitayaCluster(::Vector{String}, ::Int64, ::Int64)
 RedPitayaDAQServer.length(::RedPitayaCluster)
+RedPitayaDAQServer.numChan
+RedPitayaDAQServer.disconnect
+RedPitayaDAQServer.ClusterTriggerSetup
+RedPitayaDAQServer.RedPitayaClusterView
+RedPitayaDAQServer.viewToCluster
+RedPitayaDAQServer.clusterToView
 RedPitayaDAQServer.master
 RedPitayaDAQServer.setTimeout
 RedPitayaDAQServer.getTimeout
@@ -33,6 +39,8 @@ RedPitayaDAQServer.getLog
 RedPitayaDAQServer.TriggerMode
 RedPitayaDAQServer.triggerMode
 RedPitayaDAQServer.triggerMode!
+RedPitayaDAQServer.triggerPropagation
+RedPitayaDAQServer.triggerPropagation!
 RedPitayaDAQServer.keepAliveReset
 RedPitayaDAQServer.keepAliveReset!
 RedPitayaDAQServer.triggerWait
@@ -41,6 +49,8 @@ RedPitayaDAQServer.leadIn
 RedPitayaDAQServer.leadIn!
 RedPitayaDAQServer.decimation
 RedPitayaDAQServer.decimation!
+RedPitayaDAQServer.firEnabled
+RedPitayaDAQServer.firEnabled!
 RedPitayaDAQServer.samplesPerPeriod
 RedPitayaDAQServer.samplesPerPeriod!
 RedPitayaDAQServer.periodsPerFrame
@@ -69,20 +79,43 @@ RedPitayaDAQServer.SignalType
 RedPitayaDAQServer.ArbitraryWaveform
 RedPitayaDAQServer.waveformDAC
 RedPitayaDAQServer.waveformDAC!
-RedPitayaDAQServer.seqChan
-RedPitayaDAQServer.seqChan!
-RedPitayaDAQServer.samplesPerStep
-RedPitayaDAQServer.samplesPerStep!
-RedPitayaDAQServer.stepsPerFrame!
-RedPitayaDAQServer.clearSequence!
+RedPitayaDAQServer.normalize
 RedPitayaDAQServer.clearTx!
-RedPitayaDAQServer.sequence!
 RedPitayaDAQServer.calibDACOffset
 RedPitayaDAQServer.calibDACOffset!
 RedPitayaDAQServer.calibDACScale
 RedPitayaDAQServer.calibDACScale!
 RedPitayaDAQServer.calibDACUpperLimit!
 RedPitayaDAQServer.calibDACLowerLimit!
+```
+## Ramping
+```@docs
+RedPitayaDAQServer.rampingDAC
+RedPitayaDAQServer.rampingDAC!
+RedPitayaDAQServer.enableRamping
+RedPitayaDAQServer.enableRamping!
+RedPitayaDAQServer.startRampDown!
+RedPitayaDAQServer.rampingStatus
+RedPitayaDAQServer.RampingStatus
+RedPitayaDAQServer.RampingState
+RedPitayaDAQServer.rampUpDone
+RedPitayaDAQServer.rampDownDone
+```
+## Sequences
+```@docs
+RedPitayaDAQServer.AbstractSequence
+RedPitayaDAQServer.SimpleSequence
+RedPitayaDAQServer.HoldBorderRampingSequence
+RedPitayaDAQServer.StartUpSequence
+RedPitayaDAQServer.SequenceLUT
+RedPitayaDAQServer.sequence!
+RedPitayaDAQServer.clearSequence!
+RedPitayaDAQServer.seqTiming
+RedPitayaDAQServer.samplesPerStep
+RedPitayaDAQServer.samplesPerStep!
+RedPitayaDAQServer.stepsPerFrame!
+RedPitayaDAQServer.seqChan
+RedPitayaDAQServer.seqChan!
 ```
 ## Measurement and Transmission
 ```@docs
@@ -96,24 +129,43 @@ RedPitayaDAQServer.currentWP
 RedPitayaDAQServer.currentFrame
 RedPitayaDAQServer.currentPeriod
 RedPitayaDAQServer.SampleChunk
-RedPitayaDAQServer.PerformanceData
+RedPitayaDAQServer.startPipelinedData
 RedPitayaDAQServer.readSamples
 RedPitayaDAQServer.readFrames
 RedPitayaDAQServer.readPeriods
-RedPitayaDAQServer.convertSamplesToFrames(::Union{RedPitaya, RedPitayaCluster, RedPitayaClusterView}, ::Any, ::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
-RedPitayaDAQServer.convertSamplesToPeriods!(::Union{RedPitaya, RedPitayaCluster, RedPitayaClusterView}, ::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
+RedPitayaDAQServer.convertSamplesToFrames
+RedPitayaDAQServer.convertSamplesToFrames!
+RedPitayaDAQServer.convertSamplesToPeriods!
+```
+## Status and Performance
+```@docs
+RedPitayaDAQServer.serverStatus
+RedPitayaDAQServer.RPStatus
+RedPitayaDAQServer.overwritten
+RedPitayaDAQServer.corrupted
+RedPitayaDAQServer.performanceData
+RedPitayaDAQServer.PerformanceData
+RedPitayaDAQServer.ADCPerformanceData
+RedPitayaDAQServer.DACPerformanceData
+RedPitayaDAQServer.RPPerformance
+RedPitayaDAQServer.RPInfo
 ```
 ## FPGA Image 12 Functions
 ```@docs
 RedPitayaDAQServer.sampleDelay
 RedPitayaDAQServer.InputFilterCoefficients
+RedPitayaDAQServer.INPUT_FILTER_LV
+RedPitayaDAQServer.INPUT_FILTER_HV
+RedPitayaDAQServer.INPUT_FILTER_UNIVERSAL
 RedPitayaDAQServer.inputFilter!
 RedPitayaDAQServer.inputFilter
 RedPitayaDAQServer.inputFilterEnabled!
 RedPitayaDAQServer.inputFilterEnabled
 RedPitayaDAQServer.saturated
 RedPitayaDAQServer.clearStatusFlags!
+RedPitayaDAQServer.saturationCheck
 RedPitayaDAQServer.saturationCheck!
+RedPitayaDAQServer.chirpDAC
 RedPitayaDAQServer.chirpDAC!
 RedPitayaDAQServer.chirpEndDAC
 RedPitayaDAQServer.checkChirp
@@ -122,9 +174,11 @@ RedPitayaDAQServer.complexAmplitudeMode
 RedPitayaDAQServer.ComplexAmplitudeMode
 RedPitayaDAQServer.complexAmplitudeDAC!
 RedPitayaDAQServer.complexAmplitudeDAC
+RedPitayaDAQServer.watchdogMode
 RedPitayaDAQServer.watchdogMode!
 RedPitayaDAQServer.watchdogTimeout!
 RedPitayaDAQServer.watchdogTimeout
+RedPitayaDAQServer.watchdogAlive
 RedPitayaDAQServer.watchdogAlive!
 RedPitayaDAQServer.watchdogStatus
 RedPitayaDAQServer.ClockStatus
@@ -137,6 +191,7 @@ RedPitayaDAQServer.boardRole
 RedPitayaDAQServer.boardRole!
 RedPitayaDAQServer.enableInstantReset!
 RedPitayaDAQServer.enableInstantReset
+RedPitayaDAQServer.instantResetPinStatus
 RedPitayaDAQServer.instantResetForwarding
 RedPitayaDAQServer.instantResetForwarding!
 RedPitayaDAQServer.stopTransmission
@@ -151,8 +206,36 @@ Pages   = ["SlowIO.jl"]
 Modules = [RedPitayaDAQServer]
 Pages   = ["EEPROM.jl"]
 ```
+## Counter
+```@docs
+RedPitayaDAQServer.counterSamplesPerStep
+RedPitayaDAQServer.counterSamplesPerStep!
+```
 ## Counter Trigger
-```@autodocs
-Modules = [RedPitayaDAQServer]
-Pages   = ["CounterTrigger.jl"]
+```@docs
+RedPitayaDAQServer.counterTrigger_enabled
+RedPitayaDAQServer.counterTrigger_enabled!
+RedPitayaDAQServer.counterTrigger_sourceType
+RedPitayaDAQServer.counterTrigger_sourceType!
+RedPitayaDAQServer.counterTrigger_sourceChannel
+RedPitayaDAQServer.counterTrigger_sourceChannel!
+RedPitayaDAQServer.counterTrigger_lastCounter
+RedPitayaDAQServer.counterTrigger_referenceCounter
+RedPitayaDAQServer.counterTrigger_referenceCounter!
+RedPitayaDAQServer.counterTrigger_presamples
+RedPitayaDAQServer.counterTrigger_presamples!
+RedPitayaDAQServer.counterTrigger_isArmed
+RedPitayaDAQServer.counterTrigger_arm!
+RedPitayaDAQServer.counterTrigger_reset
+RedPitayaDAQServer.counterTrigger_reset!
+RedPitayaDAQServer.CounterTriggerSourceType
+```
+## Deprecated Functions
+```@docs
+RedPitayaDAQServer.signalTypeDAC
+RedPitayaDAQServer.signalTypeDAC!
+RedPitayaDAQServer.scaleWaveformDAC!
+RedPitayaDAQServer.enableRampDown
+RedPitayaDAQServer.enableRampDown!
+RedPitayaDAQServer.instantResetTriggered
 ```

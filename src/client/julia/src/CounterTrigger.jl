@@ -20,9 +20,10 @@ parseReturn(::typeof(counterTrigger_enabled), ret) = occursin("ON", ret)
 
 export counterTrigger_enabled!
 """
-counterTrigger_enabled!(rp::RedPitaya, val)
+    counterTrigger_enabled!(rp::RedPitaya, val)
 
-Set whether the counter trigger is enabled or not. Return `true` if the command was successful.
+Set whether the counter trigger is enabled or not. While it is enabled, a board in the trigger mode
+`INTERNAL` starts when the counter trigger has fired and its trigger is on. `EXTERNAL` ignores it. Return `true` if the command was successful.
 
 # Examples
 ```julia
@@ -43,7 +44,7 @@ export counterTrigger_presamples
 """
     counterTrigger_presamples(rp::RedPitaya)
 
-Return the number of samples that the counter trigger should trigger prior to reaching the reference counter.
+Return how many clock cycles of 8 ns before the reference counter the counter trigger fires.
 
 # Examples
 ```julia
@@ -62,7 +63,7 @@ export counterTrigger_presamples!
 """
     counterTrigger_presamples!(rp::RedPitaya, presamples)
 
-Set the number of samples that the counter trigger should trigger prior to reaching the reference counter.
+Set how many clock cycles of 8 ns before the reference counter the counter trigger fires.
 
 # Examples
 ```julia
@@ -102,7 +103,8 @@ export counterTrigger_arm!
 """
     counterTrigger_arm!(rp::RedPitaya, val::Bool)
 
-Set whether the counter trigger is armed or not. Return `true` if the command was successful.
+With `true`, arm the counter trigger; it fires when the count reaches the reference counter minus the
+presamples. With `false`, withdraw a request that has not taken effect yet; [`counterTrigger_reset!`](@ref) disarms it. Return `true` if the command was successful.
 
 # Examples
 ```julia
@@ -142,7 +144,8 @@ export counterTrigger_reset!
 """
     counterTrigger_reset!(rp::RedPitaya, val::Bool)
 
-Set the reset of the counter trigger to `val`. Return `true` if the command was successful.
+Set the reset of the counter trigger to `val`: `true` disarms it and holds the count at zero until `false`.
+Without `val`, reset it and release the reset. Return `true` if the command was successful.
 
 # Example
 ```julia
@@ -165,9 +168,10 @@ scpiReturn(::typeof(counterTrigger_reset!)) = Bool
 
 export counterTrigger_lastCounter
 """
-counterTrigger_lastCounter(rp::RedPitaya)
+    counterTrigger_lastCounter(rp::RedPitaya)
 
-Return the number of samples that the counter trigger should trigger prior to reaching the reference counter.
+Return the clock cycles of 8 ns between the last two rising edges at the source pin, or the running count while
+the counter trigger is armed.
 
 # Examples
 ```julia
@@ -183,7 +187,7 @@ export counterTrigger_referenceCounter
 """
     counterTrigger_referenceCounter(rp::RedPitaya)
 
-Return the counter value that the counter trigger should trigger on.
+Return the reference counter in clock cycles of 8 ns. See [`counterTrigger_referenceCounter!`](@ref).
 
 # Examples
 ```julia
@@ -200,16 +204,17 @@ scpiReturn(::typeof(counterTrigger_referenceCounter)) = Int64
 
 export counterTrigger_referenceCounter!
 """
-counterTrigger_referenceCounter!(rp::RedPitaya, presamples)
+    counterTrigger_referenceCounter!(rp::RedPitaya, reference)
 
-Set the number of samples that the counter trigger should trigger on.
+Set the reference counter: the clock cycles of 8 ns after a rising edge at the source pin at which the counter
+trigger fires, less those of [`counterTrigger_presamples!`](@ref).
 
 # Examples
 ```julia
-julia> counterTrigger_referenceCounter(rp, 250)
+julia> counterTrigger_referenceCounter!(rp, 250)
 true
 
-julia> counterTrigger_referenceCounter!(rp)
+julia> counterTrigger_referenceCounter(rp)
 250
 ```
 """

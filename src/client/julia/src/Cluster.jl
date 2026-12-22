@@ -3,6 +3,12 @@ export RedPitayaCluster, master, numChan
 import Base: length, iterate, getindex, firstindex, lastindex
 
 export ClusterTriggerSetup, ALL_INTERNAL, ALL_EXTERNAL, MASTER_EXTERNAL
+"""
+    ClusterTriggerSetup
+
+Trigger modes of the boards of a cluster: `ALL_INTERNAL`, `ALL_EXTERNAL` or `MASTER_EXTERNAL`. See
+[`RedPitayaCluster`](@ref).
+"""
 @enum ClusterTriggerSetup ALL_INTERNAL ALL_EXTERNAL MASTER_EXTERNAL
 
 """
