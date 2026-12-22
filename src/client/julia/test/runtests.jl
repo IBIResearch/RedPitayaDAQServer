@@ -1,6 +1,7 @@
 using RedPitayaDAQServer
 using Test
 using Aqua
+using Random
 
 @testset "RedPitayaDAQServer" begin
   @testset "Aqua" begin
@@ -39,5 +40,45 @@ using Aqua
     @test isnothing(check(SimpleSequence(lut, 1, nothing, flags)))
     flags[3, 1] = true
     @test_throws "Only the fast outputs" check(SimpleSequence(lut, 1, nothing, flags))
+  end
+
+  @testset "Input filter from a square wave" begin
+    RP = RedPitayaDAQServer
+    fs = 125e6 / 16
+    # Gain of the filter at the frequency f, relative to 1 kHz
+    H(c, f) = abs((1 - (1 - c.bb / 2^28) * cispi(-2f / 125e6)) / (1 - (1 - c.aa / 2^25) * cispi(-2f / 125e6)))
+    # Square wave of an input whose response the filter `c` makes flat
+    function squareWave(c, f; amplitude = 2000, duty = 0.5, harmonics = 1:400, periods = 50)
+      u = 2.0 .* randn(round(Int, periods * fs / 1e3))
+      for h in harmonics
+        g = 4amplitude / (π * h) * sinpi(h * duty) / H(c, h * f) * cispi(-h * duty + 0.3h)
+        step = cispi(2h * f / fs)
+        for i in eachindex(u)
+          u[i] += real(g)
+          g *= step
+        end
+      end
+      return u
+    end
+    measure(args...; kwargs...) = RP.fitInputFilter(RP.squareWaveResponse(squareWave(args...; kwargs...), fs)..., 0x2666)
+    Random.seed!(1)
+
+    @test RP.squareWaveFrequency(squareWave(INPUT_FILTER_LV, 1003.7; duty = 0.505), fs) ≈ 1003.7 atol = 1e-4
+    gen2 = InputFilterCoefficients(25475, 202396, 0, 0)
+    for (c, f, duty, amplitude) in ((INPUT_FILTER_LV, 1000.0, 0.5, 4000), (INPUT_FILTER_HV, 1000.0, 0.5, 400),
+        (gen2, 1000.0, 0.5, 4000), (INPUT_FILTER_LV, 1003.7, 0.505, 4000), (INPUT_FILTER_HV, 985.3, 0.492, 4000))
+      r = measure(c, f; duty, amplitude)
+      deviation = [H(r, x) / H(r, 1e3) * H(c, 1e3) / H(c, x) - 1 for x in (3e3, 10e3, 20e3, 50e3, 100e3, 1e6)]
+      @test maximum(abs, deviation) < 0.001
+      @test r.pp == 0x2666
+      @test 0.98 < max(r.kk / 2^24, r.kk / 2^24 * r.bb / 8r.aa) / (1 - r.pp / 2^16) <= 1
+    end
+
+    @test_throws "no square wave" measure(gen2, 1000.0; harmonics = 1:0)
+    @test_throws "no square wave" measure(gen2, 1000.0; harmonics = 1:1)
+    @test_throws "no square wave" measure(gen2, 1050.0)
+    @test_throws "exceeds the input range" RP.squareWaveResponse(clamp.(squareWave(gen2, 1000.0; amplitude = 10_000), -8191, 8191), fs)
+    @test_throws "duty cycle" measure(gen2, 1000.0; duty = 0.48)
+    @test_throws "cannot correct" RP.fitInputFilter(1e3:2e3:99e3, [f < 5e3 ? 1.0 : 2.5 for f in 1e3:2e3:99e3], 0)
   end
 end

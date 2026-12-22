@@ -163,6 +163,7 @@ RedPitayaDAQServer.inputFilter!
 RedPitayaDAQServer.inputFilter
 RedPitayaDAQServer.inputFilterEnabled!
 RedPitayaDAQServer.inputFilterEnabled
+RedPitayaDAQServer.measureInputFilter
 RedPitayaDAQServer.saturated
 RedPitayaDAQServer.clearStatusFlags!
 RedPitayaDAQServer.saturationCheck

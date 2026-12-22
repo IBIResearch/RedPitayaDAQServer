@@ -77,6 +77,7 @@ The deprecated functions still work; start Julia with `--depwarn=yes` to see whe
 #### Measuring
 - Saturation is detected per receive channel: ADC, input filter or output at the limit since the trigger (`saturated`, `clearStatusFlags!`). `readSamples` warns about it; `saturationCheck!` selects warning, error or nothing. The status of every chunk (`RPStatus`) has the new field `saturated`.
 - `inputRangeADC!` selects the LV or HV input range of a channel, with its own calibration and filter coefficients (`calibInputFilter!`). `calibSource` tells where the calibration comes from; connecting warns if it is damaged or missing.
+- `measureInputFilter` determines the coefficients of the input filter for a board, with a square wave from its own output or from an external generator.
 - `readSamples` throws if the write pointer stops before the requested start is reached, and accepts a `cancel` flag that ends the wait.
 
 ### Other changes

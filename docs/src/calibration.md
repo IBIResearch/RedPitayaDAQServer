@@ -95,37 +95,68 @@ The [input filter](acquisition.md#Input-Filter) can be on or off during these st
 
 ## Calibrate the input filter
 
-This is usually not necessary. With the stored coefficients, the gain on the board we measured was the same within about 1 % between 300 Hz and 1 MHz; with this calibration, within about 0.1 %. A calibration is useful if you need a higher accuracy at different frequencies and do not already correct the frequency response, for example with a measured transfer function of the whole setup.
+This is usually not necessary in the LV range, but recommended for the HV range of Gen 1 boards. Largest deviation of the gain from the one at 1 kHz, up to 1 MHz, on one board each:
 
-You need a sine source whose amplitude is the same at 1 kHz and at 500 kHz, checked with a precise oscilloscope or voltmeter. The output of the board can serve as the source, but its own errors then go into the result. Measure the amplitude at both frequencies with the filter on, and correct the coefficient `aa`, which sets the ratio of the gains:
+| Board and range | Stored coefficients | With this calibration |
+| :--- | :---: | :---: |
+| Gen 1, LV | 0.9 % | 0.3 % |
+| Gen 1, HV | 13 % | 0.3 % |
+| Gen 2, LV | 0.9 % | 0.2 % |
+| Gen 2, HV | 0.7 % | 0.5 % |
+
+The deviation of 13 % comes from an older default of the manufacturer for the HV range (`aa = 0x4C5F`; the current one is `0x4205`). `calibInputFilter(rp, channel)` shows the coefficients of your board.
+
+In the LV range, a calibration is useful if you need a higher accuracy at different frequencies and do not already correct the frequency response, for example with a measured transfer function of the whole setup.
+
+`measureInputFilter` records a square wave of 1 kHz with the filter off. Such a signal contains all odd multiples of 1 kHz with known amplitudes, so one recording shows the gain at many frequencies. The function uses those up to 100 kHz and returns the coefficients that make the gain equal there. Above 100 kHz, the gain of the inputs hardly changes any more.
+
+1. Connect the output to the input with the same number, for example OUT1 to IN1. On Gen 2 boards, do not add a 50 Ω termination.
+2. Measure the coefficients. This takes about a second and sets all outputs of the board to zero afterwards:
 
 ```julia
-function measureAmplitude(rp, channel, frequency)
-  serverMode!(rp, CONFIGURATION)
-  decimation!(rp, frequency < 10e3 ? 128 : 16)
-  serverMode!(rp, ACQUISITION)
-  masterTrigger!(rp, true)
-  u = readSamples(rp, 5000, 40000)[channel, :] .* rp.calib[1, channel]
-  masterTrigger!(rp, false)
-  t = (0:length(u)-1) .* decimation(rp) ./ 125e6
-  A = [sin.(2pi * frequency .* t) cos.(2pi * frequency .* t) ones(length(t))]
-  a, b, _ = A \ u
-  return hypot(a, b)
-end
-
+channel = 1
 serverMode!(rp, CONFIGURATION)
-inputFilterEnabled!(rp, channel, true)
-low = measureAmplitude(rp, channel, 1e3)     # source at 1 kHz
+coefficients = measureInputFilter(rp, channel)
 ```
+
+3. To try them out, load them with `inputFilter!(rp, channel, coefficients)`, and compare the amplitude of a sine at different frequencies. They are used until the server starts again.
+4. Store them on the board, for the input range selected with `inputRangeADC!`:
+
 ```julia
-high = measureAmplitude(rp, channel, 500e3)  # source at 500 kHz, same amplitude
-
-c = calibInputFilter(rp, channel)
-serverMode!(rp, CONFIGURATION)
-calibInputFilter!(rp, channel, InputFilterCoefficients(round(Int, c.aa * low / high), c.bb, c.kk, c.pp))
+calibInputFilter!(rp, channel, coefficients)
 ```
 
-`calibInputFilter!` stores the coefficients on the board, for the selected input range. Do not use frequencies around 190 kHz for this: the analog parts of the board we measured have a small resonance there (about 2 %), which the filter cannot correct.
+Repeat this for the other input, and for the other input range if you use both.
+
+### With an external generator
+
+The errors of the output are part of the result above. In the HV range, the output also reaches only a small part of the ±20 V. This is enough for the values in the table; for a higher accuracy, connect a function generator instead, and measure with
+
+```julia
+coefficients = measureInputFilter(rp, channel; generator = true)
+```
+
+| Setting of the generator | Value |
+| :--- | :--- |
+| Waveform | square wave, 1 kHz, duty cycle 50 % |
+| Voltage in the LV range | −0.5 V to 0.5 V |
+| Voltage in the HV range | −10 V to 10 V |
+| Rise and fall time | less than 200 ns |
+
+The generator does not have to be synchronous to the board, and needs no trigger: the function measures the actual frequency and corrects small deviations of the duty cycle. The edges and the flat parts of the square wave have to be clean, because their errors go into the result. Use the same cable and termination as in your measurements.
+
+### The four coefficients
+
+| Coefficient | Effect | Set by `measureInputFilter` |
+| :--- | :--- | :---: |
+| `aa` | how much the gain changes between low and high frequencies, together with `bb` | yes |
+| `bb` | at which frequency it changes, about 10 to 20 kHz | yes |
+| `pp` | low-pass filter far above the signals: with the value of Gen 1 boards, −0.03 % at 1 MHz and −1.5 % at 7.8 MHz | no, the stored value is kept |
+| `kk` | gain at all frequencies | only to the largest value that does not cut off signals |
+
+The gain at all frequencies does not have to be adjusted here: the conversion to volts takes the gain of the filter into account, and the [calibration of the input](#Calibrate-an-input) corrects the rest.
+
+The filter cannot correct a deviation in a narrow range of frequencies. For example, the output of the Gen 1 board we measured has a resonance at about 200 kHz (2 % with a 50 Ω load, 0.5 % without), which `measureInputFilter` leaves out.
 
 ## Calibrate an output
 
