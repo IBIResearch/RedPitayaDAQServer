@@ -33,7 +33,7 @@ referenceRP(rpu::Union{RedPitayaCluster, RedPitayaClusterView}) = master(rpu)
 # pointer stops advancing for getTimeout() seconds (for example when the trigger is
 # switched off) or when `cancel[]` becomes true.
 function readSamplesHeartbeat(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64; cancel = nothing)
-  samplingRate = 125e6 / decimation(referenceRP(rpu))
+  samplingRate = 125e6 / referenceRP(rpu).decimation
   warnInterval = 30.0
   startTime = time()
   nextWarning = warnInterval
@@ -104,7 +104,7 @@ the cables are not included.
 """
 function sampleDelay(rp::RedPitaya)
   cycles = query(rp, "RP:DELay?", Float64)
-  D = decimation(rp)
+  D = rp.decimation
   shift = round(Int, cycles / D)
   return (shift = shift, residual = (cycles - shift * D) / 125e6)
 end
@@ -134,8 +134,8 @@ function correctFilterDelay(wpStart::Int64, dec::Int64; fir_enabled::Bool = true
 end
 
 # See https://support.xilinx.com/s/question/0D52E00006hpfy6SAA/cic-filter-gain?language=en_US
-gain_cic(rp::RedPitaya) = gain_cic(round(Int, rp.decimation / 2), 1, 6) # M and N are fixed due to the FPGA image settings
-gain_cic(rpc::RedPitayaCluster) = gain_cic(round(Int, master(rpc).decimation / 2), 1, 6) # M and N are fixed due to the FPGA image settings
+gain_cic(rp::RedPitaya) = gain_cic(div(rp.decimation, 2), 1, 6) # M and N are fixed due to the FPGA image settings
+gain_cic(rpc::RedPitayaCluster) = gain_cic(master(rpc))
 gain_cic(rpcv::RedPitayaClusterView) = gain_cic(rpcv.rpc)
 gain_cic(R::Int64, M::Int64, N::Int64) = ((R * M)^N) / 2^(ceil(N * log2(R * M)))
 

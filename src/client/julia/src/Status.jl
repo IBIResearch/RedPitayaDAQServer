@@ -100,7 +100,7 @@ boards(rpcv::RedPitayaClusterView) = [rpcv[i] for i in 1:length(rpcv)]
 function checkSaturation(rpu)
   saturationCheck() == :off && return nothing
   for rp in boards(rpu), ch in 1:2
-    imgversion(rp) >= 12 || continue   # older images have no saturation flags
+    rp.imageVersion >= 12 || continue   # older images have no saturation flags
     flags = saturated(rp, ch)
     if flags.adc || flags.filter || flags.output
       msg = "RP $(rp.host), channel $ch saturated since the trigger: $flags"

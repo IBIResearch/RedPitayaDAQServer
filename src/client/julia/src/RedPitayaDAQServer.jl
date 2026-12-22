@@ -39,7 +39,10 @@ mutable struct RedPitaya
   delim::String
   socket::TCPSocket
   dataSocket::TCPSocket
+  # Copy of the setting of the server, so converting samples needs no query
   decimation::Int64
+  # Image version when the connection was opened; the server loads the image only at its start
+  imageVersion::Int64
   samplesPerPeriod::Int64
   periodsPerFrame::Int64
   isConnected::Bool
@@ -236,13 +239,14 @@ function connect(rp::RedPitaya)
       rp.dataSocket = connectTimeout(rp.host, rp.dataPort, getTimeout())
       rp.isConnected = true
       checkNotBusy(rp)
-      updateCalib!(rp)
+      rp.imageVersion = imgversion(rp)
+      updateLocalCopies!(rp)
       temp = findall([calibDACScale(rp, 1) < _scaleWarning, calibDACScale(rp, 2) < _scaleWarning])
       if length(temp) > 0
         @warn "RP $(rp.host): Channels $(string(temp)) have a small DAC scale calibration value. If this is not intended use calibDACScale!(rp, i, 1.0) to set a default scale."
       end
 
-      imageVersion = imgversion(rp)
+      imageVersion = rp.imageVersion
       serverVersion = serverversion(rp)
       packageVersion = pkgversion(@__MODULE__)
       if (packageVersion.minor != imageVersion) || (packageVersion.minor != serverVersion)
@@ -465,6 +469,17 @@ function clear!(batch::ScpiBatch)
   return batch
 end
 
+# Read the settings that `rp` keeps a copy of. Also needed after a command that applies the default
+# configuration: it sets the decimation and switches the input filter on, which changes the scale.
+function updateLocalCopies!(rp::RedPitaya)
+  rp.decimation = decimation(rp)
+  updateCalib!(rp)
+  return nothing
+end
+
+# Settings that `rp` keeps a copy of have a method; called with the result of every batched command.
+updateLocalCopy!(rp::RedPitaya, f::Function, args, result) = nothing
+
 """
     execute!(rp::RedPitaya, batch::ScpiBatch)
 
@@ -488,9 +503,10 @@ function execute!(rp::RedPitaya, batch::ScpiBatch)
       end
     end
     result = Array{Any}(nothing, length(batch.cmds))
-    for (i, (f, _)) in enumerate(batch.cmds)
+    for (i, (f, args)) in enumerate(batch.cmds)
       if !isnothing(replies[i])
         result[i] = parseReturn(f, replies[i])
+        updateLocalCopy!(rp, f, args, result[i])
       end
     end
     return result
@@ -570,7 +586,7 @@ julia> decimation(rp)
 """
 function RedPitaya(host::String, port::Int64=5025, dataPort::Int64=5026, isMaster::Bool=true)
 
-  rp = RedPitaya(host, port, dataPort, "\n", TCPSocket(), TCPSocket(), 1, 1, 1, false, isMaster, false, zeros(2, 2), false, ReentrantLock())
+  rp = RedPitaya(host, port, dataPort, "\n", TCPSocket(), TCPSocket(), 1, 0, 1, 1, false, isMaster, false, zeros(2, 2), false, ReentrantLock())
 
   connect(rp)
 

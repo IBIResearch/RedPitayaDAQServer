@@ -477,6 +477,7 @@ function execute_!(rpc::RedPitayaCluster, batch::ScpiBatch, cmds::Vector{Vector{
         if !isnothing(scpiReturn(f))
           ret = parseReturn(f, receive(rpc[idx], getTimeout()))
           Sockets.quickack(rpc[idx].socket, true)
+          updateLocalCopy!(rpc[idx], f, args, ret)
           result[idx] = ret
         end
       end
@@ -552,7 +553,7 @@ function rampDownAndStop!(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = get
     rampingChannels = [(rp, ch) for rp in rpu for ch in 1:2 if enableRamping(rp, ch)]
     try
       for rp in rpu
-        if imgversion(rp) >= 12
+        if rp.imageVersion >= 12
           stopOutputs!(rp)
         else
           foreach(ch -> enableRamping(rp, ch) && startRampDown!(rp, ch), 1:2)

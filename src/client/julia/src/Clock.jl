@@ -1,7 +1,7 @@
 # Throws if the FPGA image of `rp` is older than `version`; the server answers commands of
 # newer images with error -10, which a getter could take for a value.
 function requireImage(rp::RedPitaya, version::Integer)
-  v = imgversion(rp)
+  v = rp.imageVersion
   v >= version || error("RP $(rp.host): this function needs FPGA image $version or later, the board runs image $v")
   return nothing
 end
@@ -57,13 +57,14 @@ function boardRole!(rp::RedPitaya, role::BoardRole)
   elseif code < 0
     error("RP $(rp.host) refused the role $role: $(get(ERROR_CODES, code, "unknown error code $code"))")
   end
+  updateLocalCopies!(rp)
   return true
 end
 
 # Role of board `i` of `n` in a cluster. A single board keeps its role. Boards that run but
 # lost their configuration when the previous board restarted get the defaults again.
 function prepareClusterClock!(rp::RedPitaya, i::Integer, n::Integer)
-  (n == 1 || imgversion(rp) < 12) && return nothing
+  (n == 1 || rp.imageVersion < 12) && return nothing
   role = i == 1 ? PRIMARY : SECONDARY
   status = serverStatus(rp)
   if boardRole(rp) != role || status.plClockMissing || status.plConfigLost
@@ -129,7 +130,11 @@ end
 Reset the MMCMs of `rp` and apply the default configuration of the PL afterwards. Only in
 configuration mode. Return `true` if the PL clock came back.
 """
-resetClock!(rp::RedPitaya) = query(rp, "RP:CLOCK:RESet", Bool)
+function resetClock!(rp::RedPitaya)
+  result = query(rp, "RP:CLOCK:RESet", Bool)
+  updateLocalCopies!(rp)
+  return result
+end
 
 """
     clearClockStatus!(rp::RedPitaya)
@@ -138,7 +143,11 @@ Clear the sticky clock status of `rp`. If the PL configuration was lost, the def
 configuration is applied first. Only in configuration mode and with PL clock; return `true`
 on success.
 """
-clearClockStatus!(rp::RedPitaya) = query(rp, "RP:CLOCK:CLEar", Bool)
+function clearClockStatus!(rp::RedPitaya)
+  result = query(rp, "RP:CLOCK:CLEar", Bool)
+  updateLocalCopies!(rp)
+  return result
+end
 
 # Throws if the PL clock of `rp` is missing or its configuration was lost.
 function checkPLClock(rp::RedPitaya)

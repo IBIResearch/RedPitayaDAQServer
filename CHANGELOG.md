@@ -75,6 +75,7 @@ Three corrections of FPGA image 12 are on by default. Each can be switched off i
 - **Changed behavior:** `serverMode!(rp, CONFIGURATION)` returns only after the sequence has stopped and throws an error if it is still running after the timeout.
 - `slowADC(rp, channel)` reads the slow analog inputs AI0 to AI3 again and is exported; before, the server did not answer the query and the call ran into the timeout.
 - `sequence!` sets the number of sequence channels to the rows of the table, so `seqChan!` is not needed any more. It throws if the enable, resync or ramp tables do not fit to the value table; before, such a sequence left data behind that the next upload read. The same happened with resync flags for more than two outputs.
+- Fix voltages that were `NaN` if `decimation!` was not called after connecting, or wrong if the server refused it, it was called in a batch, or a reset of the clock or a change of the role set it back to the default.
 - Fix `clear!` for a `ScpiBatch`, which always threw an error.
 - **Breaking:** `slowDAC!`, `slowDACClockDivider`, `slowDACClockDivider!` and `SimpleRampingSequence` are removed. None of them worked: the server does not have the commands, and the sequence could not be constructed. Set the slow outputs with a sequence.
 

@@ -105,8 +105,13 @@ function decimation!(rp::RedPitaya, dec)
     error("Decimation must be an even value between 8 and 8192. Supplied value is $dec.")
   end
 
-  rp.decimation = Int64(dec)
-  return query(rp, scpiCommand(decimation!, rp.decimation), scpiReturn(decimation!))
+  result = query(rp, scpiCommand(decimation!, Int64(dec)), scpiReturn(decimation!))
+  updateLocalCopy!(rp, decimation!, (dec,), result)
+  return result
+end
+function updateLocalCopy!(rp::RedPitaya, ::typeof(decimation!), (dec,), result)
+  result && (rp.decimation = dec)
+  return nothing
 end
 scpiCommand(::typeof(decimation!), dec) = string("RP:ADC:DECimation ", dec)
 scpiReturn(::typeof(decimation!)) = Bool
