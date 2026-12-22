@@ -1,0 +1,1 @@
+img:{[bootloader] fsbl.elf [load=0x4000000,startup=0x4000000] u-boot.bin}

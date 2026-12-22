@@ -19,7 +19,7 @@ samplesPerPeriod!(rp, samples_per_period)
 periodsPerFrame!(rp, periods_per_frame)
 triggerMode!(rp, INTERNAL)
 frequencyDAC!(rp, 1, 1, base_frequency / modulus)
-signalTypeDAC!(rp, 1 , 1, SINE)
+waveformDAC!(rp, 1 , 1, SINE)
 amplitudeDAC!(rp, 1, 1, 0.5)
 offsetDAC!(rp, 1, 0)
 phaseDAC!(rp, 1, 1, 0.0)
@@ -42,7 +42,7 @@ uCurrentPeriod = readFrames(rp, currentFrame(rp), 6)
 
 # Start ramp down asynchronously
 # Note that we might not see the actual ramping in this example, see seqRamping.jl for that
-enableRampDown!(rp, 1, true)
+startRampDown!(rp, 1)
 
 uLastPeriod = readFrames(rp, currentFrame(rp), 6)
 

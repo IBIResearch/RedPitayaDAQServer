@@ -7,11 +7,9 @@ At the end of the "regular" sequence portion, the ramp down is triggered and the
 
 ![RedPitaya](../assets/simpleExample.png)
 
-It is also possible to update the signal type during the acquisition without going back to the `CONFIGURATION` mode.
-
 ## Julia Client
 
-This and all other examples are located in the ```examples``` [directory](https://github.com/tknopp/RedPitayaDAQServer/tree/master/src/examples/julia)
+This and all other examples are located in the ```examples``` [directory](https://github.com/IBIResearch/RedPitayaDAQServer/tree/master/src/examples/julia)
 
 ````@eval
 # Adapted from https://github.com/JuliaDocs/Documenter.jl/issues/499

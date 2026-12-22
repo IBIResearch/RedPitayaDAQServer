@@ -4,7 +4,8 @@ using CairoMakie
 # obtain the URL of the RedPitaya
 include("config.jl")
 
-# Establish connection to two RedPitayas. First is treated as master
+# Two RedPitayas, in the order of the SATA cable. The first is the primary: its trigger starts
+# both, and the secondary gets clock and trigger over the SATA cable.
 rpc = RedPitayaCluster([URLs[1], URLs[2]])
 # Function calls that should affect the whole cluster are distributed to all RedPitayas
 serverMode!(rpc, CONFIGURATION)
@@ -18,8 +19,6 @@ periods_per_frame = 2
 decimation!(rpc, dec)
 samplesPerPeriod!(rpc, samples_per_period)
 periodsPerFrame!(rpc, periods_per_frame)
-# In a cluster setting RedPitayas should listen to the external triggered
-triggerMode!(rpc, EXTERNAL)
 
 # A cluster of size n is treated as having 2*n channels
 # SCPI commands are distributed accordingly
@@ -27,8 +26,8 @@ frequencyDAC!(rpc, 1, 1, base_frequency / modulus)
 frequencyDAC!(rpc, 3, 1, base_frequency / modulus)
 # It is also possible to call functions directly on the RedPitayas in a cluster
 # as long as the function only affects one RedPitaya
-signalTypeDAC!(rpc[1], 1 , 1, SINE)
-signalTypeDAC!(rpc[2], 1 , 1, SINE) # Same as signalTypeDAC!(rpc, 3, SINE)
+waveformDAC!(rpc[1], 1 , 1, SINE)
+waveformDAC!(rpc[2], 1 , 1, SINE) # Same as waveformDAC!(rpc, 3, SINE)
 amplitudeDAC!(rpc, 1, 1, 0.8)
 amplitudeDAC!(rpc, 3, 1, 0.8)
 phaseDAC!(rpc, 1, 1, 0.0) 

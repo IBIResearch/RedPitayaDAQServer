@@ -36,6 +36,7 @@ source src/fpga/bd/bd.tcl
 # Create HDL wrapper for blockdesign
 make_wrapper -files [get_files build/fpga/$part_name/firmware/RedPitayaDAQServer.srcs/sources_1/bd/system/system.bd] -top
 add_files -norecurse build/fpga/$part_name/firmware/RedPitayaDAQServer.srcs/sources_1/bd/system/hdl/system_wrapper.v
+set_property top system_wrapper [current_fileset]
 update_compile_order -fileset sources_1
 
 # The clocking wizards' own constraints define primary clocks on their inputs.

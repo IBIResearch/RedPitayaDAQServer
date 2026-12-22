@@ -76,7 +76,7 @@ triggerMode!(rpc, INTERNAL) # or triggerMode!(rp, "INTERNAL")
 # DAC Configuration
 # These commands are allowed during an acquisition
 frequencyDAC!(rpc, 1, 1, base_frequency / modulus)
-signalTypeDAC!(rpc, 1 , 1, SINE) # or signalTypeDAC!(rp, 1, "SINE")
+waveformDAC!(rpc, 1 , 1, SINE) # or waveformDAC!(rp, 1, "SINE")
 amplitudeDAC!(rpc, 1, 1, 0.5)
 offsetDAC!(rpc, 1, 0)
 phaseDAC!(rpc, 1, 1, 0.0)

@@ -8,9 +8,10 @@ set_input_delay -clock adc_clk -max 3.400 [get_ports {adc_dat_b_i[*]}]
 create_clock -period 8.000 -name daisy_clk [get_ports daisy_clk_i_clk_p]
 set_input_jitter daisy_clk 0.080
 
-# clk_wiz_0 runs from adc_clk on a master and from daisy_clk on a slave
-# (clk_in_sel), so the two clock trees are never timed against each other.
-# On a slave, adc_clk returns from the ADC with a phase set by board delays.
+# clk_wiz_0 runs from adc_clk on a primary, from daisy_clk on a secondary and from
+# clk_fpga_1 (FCLK_CLK1 of the PS) on a standalone board (clk_supervisor), so the
+# clock trees are never timed against each other (clk_fpga_1: clk_wiz_impl.xdc).
+# On a secondary and on a standalone board, adc_clk returns from the ADC with a phase set by board delays.
 set_clock_groups -name master_slave_clocks -physically_exclusive \
   -group [get_clocks -include_generated_clocks adc_clk] \
   -group [get_clocks -include_generated_clocks daisy_clk]

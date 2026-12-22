@@ -11,8 +11,19 @@ This project contains software to be used with the STEMlab 125-14 device from Re
 * SCPI Server for accessing the functionality over TCP/IP
 * SCPI Client to access the server
 
-The code is contained in this [repository](https://github.com/tknopp/RedPitayaDAQServer).
+The code is contained in this [repository](https://github.com/IBIResearch/RedPitayaDAQServer).
 
+## Where to Start
+
+**You want to measure or generate signals:** the User Guide covers this, from the SD card to the calibration.
+
+1. [Installation](installation.md): prepare the SD card, the network and the Julia client
+2. [Measuring Signals](acquisition.md) and [Generating Signals](generation.md)
+3. [Cluster](cluster.md), to use several boards together
+
+The [examples](examples/simple.md) are complete programs to start from, and the [Function Reference](client.md) lists all functions of the Julia client.
+
+**You want to understand or change the project, or write a client in another language:** the Developer Guide starts with the [Architecture](architecture.md) and covers the [SCPI commands](scpi.md), the server and the FPGA image.
 
 ## License / Terms of Usage
 
@@ -23,7 +34,7 @@ by citing the project.
 ## Contact
 
 If you have problems using the software, find mistakes, or have general questions please use
-the [issue tracker](https://github.com/tknopp/RedPitayaDAQServer/issues) to contact us.
+the [issue tracker](https://github.com/IBIResearch/RedPitayaDAQServer/issues) to contact us.
 
 ## Contributors
 
@@ -31,10 +42,11 @@ the [issue tracker](https://github.com/tknopp/RedPitayaDAQServer/issues) to cont
 * [Niklas Hackelberg](https://www.tuhh.de/ibi/people/niklas-hackelberg.html)
 * [Jonas Schumacher](https://www.imt.uni-luebeck.de/institute/staff/jonas-schumacher.html)
 * [Matthias Gräser](https://www.tuhh.de/ibi/people/matthias-graeser.html)
+* Justin Ackers
 
 ## Credit
 
-This package is partly based on work of Koheron [1] and Pavel Demin [2]
+This package is partly based on work of Koheron [^1] and Pavel Demin [^2]
 
-[1] https://www.koheron.com/blog/2016/11/29/red-pitaya-cluster
-[2] https://github.com/pavel-demin/red-pitaya-notes
+[^1]: https://www.koheron.com/blog/2016/11/29/red-pitaya-cluster
+[^2]: https://github.com/pavel-demin/red-pitaya-notes

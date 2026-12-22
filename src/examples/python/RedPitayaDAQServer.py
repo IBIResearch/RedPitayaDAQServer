@@ -2,7 +2,6 @@ import socket
 import time
 import numpy as np
 import select
-import struct
 
 class RedPitaya:
     _host = None
@@ -50,32 +49,32 @@ class RedPitaya:
     
     ## Data acquisition
     
-    def readSamples(self, startSamp, numSamples):
-        chunksSize = 4096
+    def _receiveData(self, numBytes):
+        data = bytearray()
+        while len(data) < numBytes:
+            part = self._dataSocket.recv(numBytes - len(data))
+            if not part:
+                raise ConnectionError("The data connection was closed")
+            data += part
+        return bytes(data)
+    
+    def readSamples(self, startSamp, numSamples, chunkSize = 25000):
+        # Skip the lead-in and the delays inside the board (FPGA image 12), so that
+        # sample 0 belongs to the start of the outputs
+        dec = int(self.query("RP:ADC:DECimation?"))
+        startSamp += round(float(self.query("RP:DELay?")) / dec)
 
-        data = []
-        expectedBytes = 2*2*numSamples
-        receivedBytes = 0
+        reply = self.query("RP:ADC:DATa:PIPElined? %d,%d,%d" % (startSamp, numSamples, chunkSize))
+        if reply != "1":
+            raise RuntimeError("The server refused the transfer: " + reply)
 
-        if chunksSize > expectedBytes:
-          chunksSize = expectedBytes
+        data = bytearray()
+        receivedSamples = 0
+        while receivedSamples < numSamples:
+            chunk = min(chunkSize, numSamples - receivedSamples)
+            data += self._receiveData(4 * chunk) # two channels, 16 bit
+            self._receiveData(21) # status and performance data of the chunk
+            receivedSamples += chunk
 
-        self.query("RP:ADC:DATA:PIPELINED? %d,%d,%d" % (startSamp, numSamples, chunksSize) )
-
-        while receivedBytes < expectedBytes:
-            receivedData = self._dataSocket.recv(chunksSize)
-            receivedBytes += len(receivedData)
-            # read away performance data
-            self._dataSocket.recv(21)
-            data.append(receivedData)
-        
-        # Combine all packets into one array
-        data = b''.join(data)
-
-        # Restructure bytearray to int16 array with little endian
-        data = [item[0] for item in struct.iter_unpack('<h', data)]
-        
-        # Reshape to one row per ADC channel
-        data = np.reshape(data, (2, numSamples), 'F')
-        
-        return data
+        # One row per ADC channel
+        return np.frombuffer(bytes(data), dtype = "<i2").reshape((2, numSamples), order = "F")

@@ -186,11 +186,13 @@ static void checkDataConnection() {
 }
 
 // Send len bytes of buf. While the socket buffer is full, commands are handled, so the client
-// can stop the transfer. A failed send (client gone, or data unacknowledged for longer than
-// the TCP user timeout) ends the session.
-static int writeAll(int fd, const void *buf, size_t len) {
+// can stop the transfer. With transferOnly, sending ends when the transfer is stopped
+// (data of a transfer); without, the data is sent also outside a transfer (replies to
+// commands). A failed send (client gone, or data unacknowledged for longer than the TCP
+// user timeout) ends the session.
+static int writeAll(int fd, const void *buf, size_t len, bool transferOnly) {
 	size_t bytesSent = 0;
-	while (bytesSent < len && commThreadRunning && transmissionState != IDLE) {
+	while (bytesSent < len && commThreadRunning && (!transferOnly || transmissionState != IDLE)) {
 		ssize_t n = send(fd, buf + bytesSent, len - bytesSent, MSG_DONTWAIT);
 		if (n >= 0) {
 			bytesSent += n;
@@ -268,7 +270,7 @@ static bool sendBufferedSamplesToClient(uint64_t wpTotal, uint64_t numSamples) {
 		wasCorrupted |= ((daqTotal - (wpTotal + sendSamples + samplesToCopy)) > ADC_BUFF_SIZE && daqTotal > (wpTotal + sendSamples + samplesToCopy));
 
 		//Send samples to client
-		n = writeAll(newdatasockfd, userspaceBuffer, copiedBytes);
+		n = writeAll(newdatasockfd, userspaceBuffer, copiedBytes, true);
 		if (n < 0) {
 			LOG_RATE_LIMITED(LogLevel_ERROR, "Error in writeSamplesChunked.writeAll");
 		}
@@ -345,14 +347,17 @@ void sendPipelinedDataToClient(uint64_t wpTotal, uint64_t numSamples, uint64_t c
 			readWP = wpTotal + sendSamplesTotal + sendSamples;
 			writeWP = getTotalWritePointer();
 
-			// Wait for samples to be available
+			// Wait for samples to be available. Commands are handled meanwhile, so the client
+			// can query the status or end the transfer (RP:ADC:DATa:SToP?) when the write
+			// pointer stops, for example because the trigger went off.
 			samplesToSend = MIN(userspaceSizeSamples, chunk - sendSamples);
-			while (readWP + samplesToSend >= writeWP && commThreadRunning) {
+			while (readWP + samplesToSend >= writeWP && commThreadRunning && transmissionState != IDLE) {
+				handlePendingCommands();
 				checkDataConnection();
 				writeWP = getTotalWritePointer();
 				usleep(30);
 			}
-			if (!commThreadRunning) {
+			if (!commThreadRunning || transmissionState == IDLE) {
 				break;
 			}
 			samplesToSend = MIN(writeWP - readWP, chunk - sendSamples);
@@ -361,12 +366,12 @@ void sendPipelinedDataToClient(uint64_t wpTotal, uint64_t numSamples, uint64_t c
 			sendSamples += samplesToSend;
 			clearFlagsAndPerf = false; // Only the first sendData each iteration clears the flags
 		}
-		if (!commThreadRunning) {
+		if (!commThreadRunning || transmissionState == IDLE) {
 			break;
 		}
 
 		sendStatusToClient();
-		sendPerformanceDataToClient();
+		sendPerformanceDataToClient(true);
 		
 
 		sendSamples = 0;
@@ -374,7 +379,6 @@ void sendPipelinedDataToClient(uint64_t wpTotal, uint64_t numSamples, uint64_t c
 		sendSamplesTotal += chunk;
 
 		handlePendingCommands();
-
 	}
 	setServerMode(ACQUISITION); // Maybe get and reset previous mode later. Atm it has to be ACQUISITION anyways
 }
@@ -397,35 +401,41 @@ void sendFileToClient(FILE* file) {
 	}
 }
 
-void sendPerformanceDataToClient() {
-	sendADCPerformanceDataToClient();
-	sendDACPerformanceDataToClient();
+void sendWaveformToClient(const float *samples) {
+	if (writeAll(newdatasockfd, samples, AWG_BUFF_SIZE * sizeof(float), false) < 0) {
+		LOG_WARN("Error while sending the waveform");
+	}
 }
 
-void sendADCPerformanceDataToClient() {
+// transferOnly: part of a transfer (ends with it), otherwise a reply to RP:PERF?
+void sendPerformanceDataToClient(bool transferOnly) {
+	sendADCPerformanceDataToClient(transferOnly);
+	sendDACPerformanceDataToClient(transferOnly);
+}
+
+void sendADCPerformanceDataToClient(bool transferOnly) {
 	uint64_t deltas[2] = {perf.deltaRead, perf.deltaSend};
 	int n = 0;
-	n = writeAll(newdatasockfd, deltas, sizeof(uint64_t) *2);
+	n = writeAll(newdatasockfd, deltas, sizeof(uint64_t) *2, transferOnly);
 	if (n < 0) {
 		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending ADC performance data");
 	}
 }
 
-void sendDACPerformanceDataToClient() {
+void sendDACPerformanceDataToClient(bool transferOnly) {
 	// TODO update performance values to larger bit size
-	uint8_t perfValues[4] = {avgDeltaControl, avgDeltaSet, minDeltaControl, maxDeltaSet};
+	// Reading the extremes starts the next interval; the control thread can update them at any time
+	uint8_t perfValues[4] = {avgDeltaControl, avgDeltaSet, atomic_exchange(&minDeltaControl, 0xFF), atomic_exchange(&maxDeltaSet, 0x00)};
 	int n = 0;
-	n = writeAll(newdatasockfd, perfValues, sizeof(uint8_t) * 4);
+	n = writeAll(newdatasockfd, perfValues, sizeof(uint8_t) * 4, transferOnly);
 	if (n < 0) {
 		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending DAC performance data");
 	}
-	minDeltaControl = 0xFF; //Race condition
-	maxDeltaSet = 0x00; 
 }
 
 void sendStatusToClient() {
 	uint8_t status = getStatus();
-	int n = writeAll(newdatasockfd, &status, sizeof(uint8_t) * 1);
+	int n = writeAll(newdatasockfd, &status, sizeof(uint8_t) * 1, true);
 	if (n < 0) {
 		LOG_RATE_LIMITED(LogLevel_WARN, "Error while sending status");
 	}
@@ -443,6 +453,9 @@ void* communicationThread(void* p) {
 		// Loop exit; the main thread joins this thread and the control thread
 		if(!commThreadRunning) {
 			stopTx();
+			// The trigger can still be on; an offset would stay at the outputs
+			setOffset(0, 0);
+			setOffset(0, 1);
 			//setMasterTrigger(OFF);
 			controlThreadRunning = false;
 			break;

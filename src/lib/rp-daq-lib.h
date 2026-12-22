@@ -12,6 +12,7 @@
 #include <sys/mman.h>
 #include <sys/types.h>
 #include <sys/ioctl.h>
+#include "calib_eeprom.h"
 
 #define MASK_LOWER_48 0x0000ffffffffffff
 #define MASK_LOWER_14 0x3fff
@@ -31,16 +32,28 @@
 #define ADC_BUFF_MEM_ADDRESS 0x18000000 // 0x1E000000  
 
 #define PDM_BUFF_SIZE 8192
+// Values per step in the sequence memory: 0 and 1 fast outputs, 2 to 5 slow outputs (PDM)
+#define SEQ_CHANNELS 6
 #define AWG_BUFF_SIZE 16384
 
 #define DAC_MODE_AWG  1
 #define	DAC_MODE_STANDARD   0
 #define DAC_BASESCALE 32767.0
 
+// Load at a fast DAC output
+#define LOAD_HIGH_Z 0
+#define LOAD_50_OHM 1
+
 #define SIGNAL_TYPE_SINE 0
 #define SIGNAL_TYPE_SQUARE 1
 #define SIGNAL_TYPE_TRIANGLE 2
 #define SIGNAL_TYPE_SAWTOOTH 3
+#define SIGNAL_TYPE_ARBITRARY 4 // uploaded samples, component 3 only
+
+// Complex amplitude of a sine component: off, or the reference of its angle
+#define COMPLEX_AMPLITUDE_OFF 0
+#define COMPLEX_AMPLITUDE_SINE 1
+#define COMPLEX_AMPLITUDE_COSINE 2
 
 #define ADC_MODE_CONTINUOUS 0
 #define ADC_MODE_TRIGGERED 1
@@ -49,15 +62,12 @@
 #define	TRIGGER_MODE_EXTERNAL 1
 
 #define COUNTER_TRIGGER_DIO 0
-#define	COUNTER_TRIGGER_ADC 1
 
 #define OFF 0
 #define ON 1
 
 #define DIO_IN 1
 #define DIO_OUT 0
-
-#define CALIB_VERSION 3
 
 #define SUCCESS 1
 #define INVALID_VALUE -2
@@ -66,6 +76,45 @@
 #define INVALID_MODE -5
 #define INVALID_SCPI -6
 #define INVALID_SEQUENCESTATE -7
+#define KEEPALIVE_TRIGGER_ON -8
+#define KEEPALIVE_TIMEOUT -9
+#define INVALID_IMAGE -10
+#define ROLE_FORCED_BY_PIN -11
+#define NO_CLOCK -12
+#define CALIB_NOT_STORED -13
+#define NO_FACTORY_CALIB -14
+#define LOAD_NOT_SUPPORTED -15
+#define COMPLEX_AMPLITUDE_WITH_HBRIDGE -16
+#define COMPLEX_AMPLITUDE_NEEDS_SINE -17
+#define WRONG_COMPLEX_AMPLITUDE_MODE -18
+
+// init(): image loaded and PS configured, but the PL clock is missing; the PL
+// defaults are not applied (initDefaults() once the clock is there)
+#define PL_CLOCK_MISSING 2
+
+#define DEFAULT_WATCHDOG_TIMEOUT 0.1 // s
+#define MAX_TRIGGER_WAIT 127 // clock cycles, image 12
+#define LEAD_IN_SAMPLES 32
+#define DAC_DIGITAL_DELAY 80.0 // clock cycles, image 12
+
+#define IMAGE_FEATURE_CLOCK_GUARD (1u << 24)
+#define FIRST_IMAGE_WITH_CLOCK_GUARD 12
+#define CLOCK_GUARD_POISON 0xDEADC10Cu
+#define CLOCK_STATUS_LINK_OK (1u << 3)
+#define CLOCK_STATUS_OWN_CLOCK (1u << 4)
+#define CLOCK_STATUS_DIO0_N (1u << 5)
+#define CLOCK_STATUS_STANDALONE (1u << 7)
+#define CLOCK_STATUS_CONFIG_LOST (1u << 13)
+#define CLOCK_CTRL_AUTO_RELOCK (1u << 1)
+#define CLOCK_CTRL_RELATCH (1u << 2)
+#define CLOCK_CTRL_CLEAR (1u << 4)
+#define CLOCK_CTRL_ROLE_SHIFT 5
+
+// Role of the board in a cluster; values of the role bits in the clock supervisor
+#define ROLE_PRIMARY 1
+#define ROLE_SECONDARY 2
+#define ROLE_STANDALONE 3
+#define ROLE_UNCHANGED 1 // returned by setBoardRole()
 
 extern bool verbose;
 
@@ -78,6 +127,7 @@ extern uint16_t *pdm_cfg;
 extern uint64_t *adc_sts, *dac_cfg; 
 extern uint32_t *awg_0_cfg, *awg_1_cfg;
 extern uint32_t *version_sts;
+extern volatile uint32_t *ctrl_cfg, *clk_guard;
 
 // init routines
 extern uint32_t getFPGAId();
@@ -87,6 +137,41 @@ extern bool isZynq7020();
 extern bool isZynq7030();
 extern bool isZynq7045();
 extern int init();
+extern void initDefaults();
+extern int enableFCLK0();
+extern bool hasClockGuard();
+extern uint32_t getClockStatus();
+extern uint32_t getClockCounters();
+extern bool isPLClockOK();
+extern bool waitForPLClock(int);
+extern bool isPLConfigLost();
+extern void clearClockStatus();
+extern int resetPLClock();
+extern int getBoardRole();
+extern int setBoardRole(int);
+extern void feedWatchdog();
+extern int setWatchdogTimeout(double);
+extern double getWatchdogTimeout();
+extern int setWatchdogAlive(int);
+extern int getWatchdogAlive();
+extern int getWatchdogState();
+extern int getSaturation(int);
+extern void clearStatusFlags();
+extern void stopOutputs();
+extern int setInputFilterCoefficients(int, uint32_t, uint32_t, uint32_t, uint32_t);
+extern int getInputFilterCoefficients(int, uint32_t *);
+extern int setInputFilterEnabled(int, int);
+extern int getInputFilterEnabled(int);
+extern int setChirpRate(double, int, int);
+extern double getChirpRate(int, int);
+extern int setChirpEnd(double, int, int);
+extern double getChirpEnd(int, int);
+extern int getComplexAmplitudeMode(int, int);
+extern int setComplexAmplitudeMode(int, int, int);
+extern int setComplexAmplitudeVolt(double, double, int, int);
+extern int getComplexAmplitudeVolt(double *, int, int);
+extern double getDelayDAC();
+extern double getDelayADC();
 extern int loadBitstream();
 extern uint32_t getFPGAImageVersion();
 extern uint32_t getServerVersion();
@@ -94,6 +179,7 @@ extern uint32_t getServerVersion();
 // fast DAC
 extern uint16_t getAmplitude(int, int);
 extern int setAmplitudeVolt(double, int, int);
+extern double getAmplitudeVolt(int, int);
 extern int setAmplitude(uint16_t, int, int);
 extern int16_t getOffset(int);
 extern int setOffsetVolt(double, int);
@@ -110,9 +196,14 @@ extern int setCalibDACScale(float, int);
 extern double getCalibDACOffset(int);
 extern int setCalibDACOffset(float, int);
 extern double getCalibDACScale(int, bool);
+extern double getDACScale(int);
+extern int getOutputLoad(int);
+extern int setOutputLoad(int, int);
+extern void resetOutputLoad();
 extern int setCalibDACLowerLimit(float, int);
 extern int setCalibDACUpperLimit(float, int);
-extern int setArbitraryWaveform(float*, int);
+extern int setArbitraryWaveform(const float*, int);
+extern const float *getArbitraryWaveform(int);
 //extern int getRampingPeriod(int);
 
 // Ramping
@@ -140,17 +231,17 @@ extern int enableRamWriter();
 // Sequence
 extern int getSamplesPerStep();
 extern int setSamplesPerStep(int);
-//extern int setPDMRegisterValue(uint64_t, int);
-//extern int setPDMRegisterAllValues(uint64_t);
-extern int setPDMValue(int16_t, int, int);
-extern int setPDMAllValues(int16_t, int);
-extern int setPDMValueVolt(float, int, int);
-extern int setPDMAllValuesVolt(float, int);
+//extern int setSequenceRegisterValue(uint64_t, int);
+//extern int setSequenceRegisterAllValues(uint64_t);
+extern int setSequenceValue(int16_t, int, int);
+extern int setSequenceAllValues(int16_t, int);
+extern int setSequenceValueVolt(float, int, int);
+extern int setSequenceAllValuesVolt(float, int);
 extern uint64_t getPDMRegisterValue();
 extern uint32_t getPDMWritePointer();
 extern uint32_t getPDMTotalWritePointer();
 extern int* getPDMNextValues();
-extern int getPDMNextValue();
+extern int getPDMNextValue(int);
 extern uint32_t getXADCValue(int);
 extern float getXADCValueVolt(int);
 extern int setEnableDACAll(int8_t, int);
@@ -173,10 +264,8 @@ extern bool counter_trigger_isArmed();
 extern int counter_trigger_setReset(bool reset);
 extern bool counter_trigger_getReset();
 extern uint32_t counter_trigger_getLastCounter();
-extern int counter_trigger_setReferenceCounter();
+extern int counter_trigger_setReferenceCounter(uint32_t reference_counter);
 extern uint32_t counter_trigger_getReferenceCounter();
-extern uint32_t counter_trigger_getSelectedChannelType();
-extern bool counter_trigger_setSelectedChannelType(uint32_t channelType);
 extern char* counter_trigger_getSelectedChannel();
 extern uint32_t counter_trigger_setSelectedChannel(const char* channel);
 
@@ -209,6 +298,14 @@ extern int getMasterTrigger();
 extern int setMasterTrigger(int);
 extern int getInstantResetMode();
 extern int setInstantResetMode(int);
+extern int getInstantResetForwarding();
+extern int setInstantResetForwarding(int);
+extern int getTriggerWait();
+extern int setTriggerWait(int);
+extern int getLeadIn();
+extern int setLeadIn(int);
+extern int getDACInterval();
+extern int setDACInterval(int);
 extern int getPeripheralAResetN();
 extern int getFourierSynthAResetN();
 extern int getPDMAResetN();
@@ -217,51 +314,24 @@ extern int getXADCAResetN();
 extern int getTriggerStatus();
 extern int getWatchdogStatus();
 extern int getInstantResetStatus();
+extern bool isRampDownDone();
 extern void stopTx();
+extern void stopTxImmediately();
 
-// Calibration
+// Calibration, see calib_eeprom.h. The ADC values are those of the input range selected
+// for the channel.
+enum {CALIB_ADC_SCALE, CALIB_ADC_OFFSET, CALIB_DAC_SCALE, CALIB_DAC_OFFSET, CALIB_DAC_LOWER, CALIB_DAC_UPPER};
 
-/**
- * Calibration parameters, stored in the EEPROM device
- */
-typedef struct {
-    char id[3+1];
-    int version;
-    uint16_t set_flags;
-    float adc_ch1_fs;
-    float adc_ch1_offs;
-    float adc_ch2_fs;
-    float adc_ch2_offs;
-    float dac_ch1_fs;
-    float dac_ch1_offs;
-    float dac_ch2_fs;
-    float dac_ch2_offs;
-    float dac_ch1_lower;
-    float dac_ch1_upper;
-    float dac_ch2_lower;
-    float dac_ch2_upper;
-} rp_calib_params_t;
-
-extern int calib_Init();
-extern int calib_Release();
-extern int calib_validate(rp_calib_params_t * calib_params);
-extern int calib_apply();
-
-extern int calib_setADCOffset(rp_calib_params_t * calib_params, float value, int channel);
-extern int calib_setADCScale(rp_calib_params_t * calib_params, float value, int channel);
-extern int calib_setDACOffset(rp_calib_params_t * calib_params, float value, int channel);
-extern int calib_setDACScale(rp_calib_params_t * calib_params, float value, int channel);
-extern int calib_setDACLowerLimit(rp_calib_params_t * calib_params, float value, int channel);
-extern int calib_setDACUpperLimit(rp_calib_params_t * calib_params, float value, int channel);
-
-extern rp_calib_params_t calib_GetParams();
-extern rp_calib_params_t calib_GetDefaultCalib();
-extern double getCalibDACScale(int channel, bool isPDM);
-extern int calib_WriteParams(rp_calib_params_t calib_params,bool use_factory_zone);
-extern int calib_SetParams(rp_calib_params_t calib_params);
-extern void calib_SetToZero();
-extern int calib_LoadFromFactoryZone();
-
-uint32_t cmn_CalibFullScaleFromVoltage(float voltageScale);
+extern void calib_Init();
+extern void calib_apply();
+extern int calib_get(int field, int channel, double *value);
+extern int calib_set(int field, int channel, double value);
+extern int calib_getFlags();
+extern const char *calib_getSource();
+extern int calib_restoreFactory();
+extern int calib_getRange(int channel);
+extern int calib_setRange(int channel, bool hv);
+extern int calib_getFilter(int channel, calib_filter_t *filter);
+extern int calib_setFilter(int channel, const calib_filter_t *filter);
 
 #endif /* RP_DAQ_LIB_H */

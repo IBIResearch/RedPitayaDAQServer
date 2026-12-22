@@ -27,6 +27,9 @@
 #include "../server/daq_server_scpi.h"
 #include "logger.h"
 
+// Longest wait for the control thread to stop a sequence after the trigger went off.
+#define SEQUENCE_STOP_TIMEOUT_MS 1000
+
 scpi_choice_def_t onoff_modes[] = {
 	{"OFF", OFF},
 	{"ON", ON},
@@ -61,6 +64,25 @@ static bool readAll(int fd, void *buf,  size_t len) {
 	return true;
 }
 
+// A refused binary upload: the client has sent its data already. If its length is
+// known, the data is read and discarded; otherwise the bytes that follow cannot be
+// matched to a command, and the session ends.
+static void discardUpload(size_t len, bool lengthKnown) {
+	if (!lengthKnown) {
+		LOG_WARN("Refused upload of unknown length: session ended");
+		commThreadRunning = false;
+		return;
+	}
+	char scratch[4096];
+	while (len > 0) {
+		size_t n = len < sizeof(scratch) ? len : sizeof(scratch);
+		if (!readAll(newdatasockfd, scratch, n)) {
+			return;
+		}
+		len -= n;
+	}
+}
+
 static sequenceData_t * configSeq = NULL; 
 
 static scpi_result_t returnSCPIBool(scpi_t* context, bool val) {
@@ -93,9 +115,97 @@ scpi_choice_def_t server_modes[] = {
 	SCPI_CHOICE_LIST_END
 };
 
+// Commands for functions of a newer FPGA image fail on older images, whose
+// registers do not exist.
+#define REQUIRE_IMAGE(version) \
+	if (getFPGAImageVersion() < (version)) { \
+		return returnSCPIStatus(context, INVALID_IMAGE); \
+	}
+
 static scpi_result_t RP_GetImageVersion(scpi_t * context) {
 	SCPI_ResultUInt32(context, getFPGAImageVersion());
 	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_GetClockStatus(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultUInt32(context, getClockStatus());
+	return SCPI_RES_OK;
+}
+
+scpi_choice_def_t board_roles[] = {
+	{"PRIMARY", ROLE_PRIMARY},
+	{"SECONDARY", ROLE_SECONDARY},
+	{"STANDALONE", ROLE_STANDALONE},
+	SCPI_CHOICE_LIST_END
+};
+
+static scpi_result_t RP_GetBoardRole(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	const char * name;
+	SCPI_ChoiceToName(board_roles, getBoardRole(), &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+// A change of the role switches the PL clock and resets the PL registers, so the PL
+// defaults are applied afterwards. Only in configuration mode.
+static scpi_result_t RP_SetBoardRole(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t role;
+	if (!SCPI_ParamChoice(context, board_roles, &role, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int result = setBoardRole(role);
+	if (result == 0 || result == NO_CLOCK) {
+		plDefaultsPending = true;
+		applyPLDefaultsIfClockOK();
+	}
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
+static scpi_result_t RP_GetClockCounters(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultUInt32(context, getClockCounters());
+	return SCPI_RES_OK;
+}
+
+// Resets both MMCMs; the PL registers are reset with them, so the PL defaults are
+// applied afterwards. Only in configuration mode.
+static scpi_result_t RP_ResetClock(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int result = resetPLClock();
+	if (result != 0) {
+		return returnSCPIStatus(context, result < 0 ? result : INVALID_VALUE);
+	}
+	plDefaultsPending = true;
+	applyPLDefaultsIfClockOK();
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+// Clears the sticky clock status (lock losses, configuration lost). If the PL
+// configuration was lost or never applied, the PL defaults are applied first.
+// Only in configuration mode; fails while the PL clock is missing.
+static scpi_result_t RP_ClearClockStatus(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	if (!isPLClockOK()) {
+		return returnSCPIStatus(context, INVALID_VALUE);
+	}
+	if (isPLConfigLost()) {
+		plDefaultsPending = true;
+	}
+	applyPLDefaultsIfClockOK();
+	clearClockStatus();
+	return returnSCPIStatus(context, SUCCESS);
 }
 
 static scpi_result_t RP_GetServerVersion(scpi_t * context) {
@@ -119,6 +229,17 @@ static scpi_result_t RP_SetServerMode(scpi_t * context) {
 
 	serverMode_t current = getServerMode();
 	if (current != TRANSMISSION && (tmpMode == CONFIGURATION || tmpMode == ACQUISITION)) {
+		// Configuration mode needs the master trigger off (issue #97): RP:TRIGger is
+		// refused in configuration mode, so a trigger left on could not be switched off.
+		// On secondary boards the trigger comes over SATA and this bit is off.
+		if (tmpMode == CONFIGURATION && current != CONFIGURATION && getMasterTrigger() == ON) {
+			return returnSCPIStatus(context, INVALID_MODE);
+		}
+		// Configuration mode implies a stopped sequence. With an external trigger the
+		// sequence stops on the control thread's next pass after the trigger goes off.
+		if (tmpMode == CONFIGURATION && !waitSequenceStopped(SEQUENCE_STOP_TIMEOUT_MS)) {
+			return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
+		}
 		setServerMode((serverMode_t) tmpMode);
 		return returnSCPIStatus(context, SUCCESS);
 	}
@@ -132,7 +253,7 @@ static scpi_result_t RP_DAC_GetAmplitude(scpi_t * context) {
 	int channel = numbers[0];
 	int component = numbers[1];
 
-	SCPI_ResultDouble(context, getAmplitude(channel, component) / DAC_BASESCALE / getCalibDACScale(channel,false) / 2.0);
+	SCPI_ResultDouble(context, getAmplitudeVolt(channel, component));
 
 	return SCPI_RES_OK;
 }
@@ -163,10 +284,43 @@ static scpi_result_t RP_DAC_GetOffset(scpi_t * context) {
 	SCPI_CommandNumbers(context, numbers, 1, 1);
 	int channel = numbers[0];
 
-	double offset = getOffset(channel)/DAC_BASESCALE/getCalibDACScale(channel,false);
+	double offset = getOffset(channel)/DAC_BASESCALE/getDACScale(channel);
 	SCPI_ResultDouble(context, offset);
 
 	return SCPI_RES_OK;
+}
+
+static const scpi_choice_def_t output_loads[] = {
+	{"HIGHZ", LOAD_HIGH_Z},
+	{"OHM50", LOAD_50_OHM},
+	SCPI_CHOICE_LIST_END
+};
+
+static scpi_result_t RP_DAC_GetLoad(scpi_t * context) {
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	int result = getOutputLoad(numbers[0]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	const char * name;
+	SCPI_ChoiceToName(output_loads, result, &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_DAC_SetLoad(scpi_t * context) {
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	int32_t load;
+	if (!SCPI_ParamChoice(context, output_loads, &load, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setOutputLoad(numbers[0], load);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
 static scpi_result_t RP_DAC_SetOffset(scpi_t * context) {
@@ -378,10 +532,16 @@ scpi_choice_def_t signal_types[] = {
 	{"SQUARE", SIGNAL_TYPE_SQUARE},
 	{"TRIANGLE", SIGNAL_TYPE_TRIANGLE},
 	{"SAWTOOTH", SIGNAL_TYPE_SAWTOOTH},
+	{"ARBITRARY", SIGNAL_TYPE_ARBITRARY}, // only as a reply
 	SCPI_CHOICE_LIST_END /* termination of option list */
 };
 
+// Waveforms change only in configuration mode: a new table of component 3 would be written while the
+// output plays it.
 static scpi_result_t RP_DAC_SetSignalType(scpi_t * context) {
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
 	int32_t numbers[2];
 	SCPI_CommandNumbers(context, numbers, 2, 1);
 	int channel = numbers[0];
@@ -415,6 +575,7 @@ static scpi_result_t RP_DAC_GetSignalType(scpi_t * context) {
 	return SCPI_RES_OK;
 }
 
+// Without component: samples in volts (at most 1 V), the amplitude of component 3 is set to 1
 static scpi_result_t RP_DAC_SetArbitraryWaveform(scpi_t * context) {
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
@@ -424,7 +585,46 @@ static scpi_result_t RP_DAC_SetArbitraryWaveform(scpi_t * context) {
 	if (!readAll(newdatasockfd, temp, AWG_BUFF_SIZE * sizeof(float))) {
 		return returnSCPIBool(context, false);
 	}
-	return returnSCPIBool(context, !setArbitraryWaveform(temp, channel));
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	return returnSCPIBool(context, !setArbitraryWaveform(temp, channel) && !setAmplitudeVolt(1.0, channel, 3));
+}
+
+// Samples with a peak of 1; the amplitude of the component stays, like at a change of the signal type
+static scpi_result_t RP_DAC_SetComponentWaveform(scpi_t * context) {
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	int channel = numbers[0];
+	int component = numbers[1];
+
+	float temp[AWG_BUFF_SIZE];
+	if (!readAll(newdatasockfd, temp, AWG_BUFF_SIZE * sizeof(float))) {
+		return returnSCPIBool(context, false);
+	}
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	if (component != 3) {
+		return returnSCPIStatus(context, INVALID_COMPONENT);
+	}
+	int result = setArbitraryWaveform(temp, channel);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
+// Sends the samples over the data connection, then the reply. An error is replied without samples.
+static scpi_result_t RP_DAC_GetComponentWaveform(scpi_t * context) {
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	const float *samples = getArbitraryWaveform(numbers[0]);
+	if (samples == NULL) {
+		return returnSCPIStatus(context, INVALID_CHANNEL);
+	}
+	if (numbers[1] != 3) {
+		return returnSCPIStatus(context, INVALID_COMPONENT);
+	}
+	sendWaveformToClient(samples);
+	return returnSCPIStatus(context, SUCCESS);
 }
 
 static scpi_result_t RP_ADC_SetDecimation(scpi_t * context) {
@@ -437,12 +637,21 @@ static scpi_result_t RP_ADC_SetDecimation(scpi_t * context) {
 		return returnSCPIStatus(context, INVALID_SCPI); 
 	}
 
+	// The registers hold the steps in clock cycles; their length in samples stays the same
+	int samplesPerStep = getSamplesPerStep();
+	int counterSamplesPerStep = getCounterSamplesPerStep();
+	if ((int64_t) MAX(samplesPerStep, counterSamplesPerStep) * decimation > INT32_MAX) {
+		return returnSCPIStatus(context, INVALID_VALUE);
+	}
+
 	printf("set dec = %d \n", decimation);
 	int result = setDecimation((uint16_t)decimation);
 	if (result < 0) {
 		printf("Could not set decimation!");
 		return returnSCPIStatus(context, result);
 	}
+	setSamplesPerStep(samplesPerStep);
+	setCounterSamplesPerStep(counterSamplesPerStep);
 
 	return returnSCPIStatus(context, SUCCESS);
 }
@@ -504,9 +713,14 @@ static scpi_result_t RP_DAC_SetNumSlowDACChan(scpi_t * context) {
 
 	readyConfigSequence();
 
-	if (!SCPI_ParamInt32(context, &numSlowDACChan, TRUE)) {
-		return returnSCPIStatus(context, INVALID_SCPI); 
+	int32_t numChan;
+	if (!SCPI_ParamInt32(context, &numChan, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
 	}
+	if (numChan < 1 || numChan > SEQ_CHANNELS) {
+		return returnSCPIStatus(context, INVALID_VALUE);
+	}
+	numSlowDACChan = numChan;
 
 	seqState = CONFIG;
 	return returnSCPIStatus(context, SUCCESS);
@@ -639,6 +853,9 @@ static scpi_result_t RP_XADC_GetXADCValueVolt(scpi_t * context) {
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
 	int channel = numbers[0];
+	if (channel < 0 || channel > 3) {
+		return returnSCPIStatus(context, INVALID_CHANNEL);
+	}
 
 	double val = getXADCValueVolt(channel);
 
@@ -851,6 +1068,271 @@ static scpi_result_t RP_SetWatchdogMode(scpi_t * context) {
 	return returnSCPIStatus(context, SUCCESS);
 }
 
+static scpi_result_t RP_GetWatchdogTimeout(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultDouble(context, getWatchdogTimeout());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_SetWatchdogTimeout(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	double timeout;
+	if (!SCPI_ParamDouble(context, &timeout, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setWatchdogTimeout(timeout);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+static scpi_result_t RP_GetWatchdogAlive(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	const char * name;
+	SCPI_ChoiceToName(onoff_modes, getWatchdogAlive(), &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_SetWatchdogAlive(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t mode;
+	if (!SCPI_ParamChoice(context, onoff_modes, &mode, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setWatchdogAlive(mode);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+static scpi_result_t RP_GetWatchdogState(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultInt32(context, getWatchdogState());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_ADC_GetSaturation(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	SCPI_ResultInt32(context, getSaturation(numbers[0]));
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_ADC_GetInputFilterCoefficients(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	uint32_t coeffs[4];
+	int result = getInputFilterCoefficients(numbers[0], coeffs);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	SCPI_ResultArrayUInt32(context, coeffs, 4, SCPI_FORMAT_ASCII);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_ADC_SetInputFilterCoefficients(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	uint32_t coeffs[4];
+	for (int i = 0; i < 4; i++) {
+		if (!SCPI_ParamUInt32(context, &coeffs[i], TRUE)) {
+			return returnSCPIStatus(context, INVALID_SCPI);
+		}
+	}
+	int result = setInputFilterCoefficients(numbers[0], coeffs[0], coeffs[1], coeffs[2], coeffs[3]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+static scpi_result_t RP_ADC_GetInputFilter(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	int result = getInputFilterEnabled(numbers[0]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	const char * name;
+	SCPI_ChoiceToName(onoff_modes, result, &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_ADC_SetInputFilter(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int32_t numbers[1];
+	SCPI_CommandNumbers(context, numbers, 1, 1);
+	int32_t mode;
+	if (!SCPI_ParamChoice(context, onoff_modes, &mode, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setInputFilterEnabled(numbers[0], mode);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+static scpi_result_t RP_DAC_GetChirp(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	SCPI_ResultDouble(context, getChirpRate(numbers[0], numbers[1]));
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_DAC_GetChirpEnd(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	SCPI_ResultDouble(context, getChirpEnd(numbers[0], numbers[1]));
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_DAC_SetChirpEnd(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	double frequency;
+	if (!SCPI_ParamDouble(context, &frequency, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setChirpEnd(frequency, numbers[0], numbers[1]);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
+static scpi_result_t RP_DAC_SetChirp(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	double rate;
+	if (!SCPI_ParamDouble(context, &rate, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setChirpRate(rate, numbers[0], numbers[1]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+scpi_choice_def_t complex_amplitude_modes[] = {
+	{"OFF", COMPLEX_AMPLITUDE_OFF},
+	{"SINE", COMPLEX_AMPLITUDE_SINE},
+	{"COSINE", COMPLEX_AMPLITUDE_COSINE},
+	SCPI_CHOICE_LIST_END /* termination of option list */
+};
+
+static scpi_result_t RP_DAC_GetComplexAmplitudeMode(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	int result = getComplexAmplitudeMode(numbers[0], numbers[1]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	const char * name;
+	SCPI_ChoiceToName(complex_amplitude_modes, result, &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_DAC_SetComplexAmplitudeMode(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	int32_t mode;
+	if (!SCPI_ParamChoice(context, complex_amplitude_modes, &mode, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setComplexAmplitudeMode(mode, numbers[0], numbers[1]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+static scpi_result_t RP_DAC_GetComplexAmplitude(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	double c[2];
+	int result = getComplexAmplitudeVolt(c, numbers[0], numbers[1]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	SCPI_ResultArrayDouble(context, c, 2, SCPI_FORMAT_ASCII);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_DAC_SetComplexAmplitude(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t numbers[2];
+	SCPI_CommandNumbers(context, numbers, 2, 1);
+	double re, im;
+	if (!SCPI_ParamDouble(context, &re, TRUE) || !SCPI_ParamDouble(context, &im, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setComplexAmplitudeVolt(re, im, numbers[0], numbers[1]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
+	}
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+// Delays in clock cycles (8 ns) for the current decimation and FIR setting; the
+// total is DAC + ADC (the analog delay of the board is not part of it).
+static scpi_result_t RP_GetDelayDAC(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultDouble(context, getDelayDAC());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_GetDelayADC(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultDouble(context, getDelayADC());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_GetDelay(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultDouble(context, getDelayDAC() + getDelayADC());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_ClearStatusFlags(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	clearStatusFlags();
+	return returnSCPIStatus(context, SUCCESS);
+}
+
+// In every mode: stopping the output must also be possible during a data transfer.
+static scpi_result_t RP_DAC_StopOutputs(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	stopOutputs();
+	return returnSCPIStatus(context, SUCCESS);
+}
 
 static scpi_result_t RP_ADC_GetFIREnabled(scpi_t * context) {
 	const char * name;
@@ -864,10 +1346,14 @@ static scpi_result_t RP_ADC_GetFIREnabled(scpi_t * context) {
 }
 
 static scpi_result_t RP_ADC_SetFIREnabled(scpi_t * context) {
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+
 	int32_t fir_enabled_selection;
 
 	if (!SCPI_ParamChoice(context, onoff_modes, &fir_enabled_selection, TRUE)) {
-		return returnSCPIBool(context, false);
+		return returnSCPIStatus(context, INVALID_SCPI);
 	}
 
 	printf("set fir enabled: %d\n", fir_enabled_selection);
@@ -890,14 +1376,15 @@ static scpi_result_t RP_GetMasterTrigger(scpi_t * context) {
 }
 
 static scpi_result_t RP_SetMasterTrigger(scpi_t * context) {
-	if (getServerMode() != ACQUISITION) {
-		return returnSCPIStatus(context, INVALID_MODE);
-	}
-
 	int32_t master_trigger_selection;
 
 	if (!SCPI_ParamChoice(context, onoff_modes, &master_trigger_selection, TRUE)) {
-		return returnSCPIStatus(context, INVALID_SCPI); 
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+
+	// Stopping must be possible in every mode, also during a data transfer.
+	if (master_trigger_selection == ON && getServerMode() != ACQUISITION) {
+		return returnSCPIStatus(context, INVALID_MODE);
 	}
 
 	int result = setMasterTrigger(master_trigger_selection);
@@ -907,6 +1394,11 @@ static scpi_result_t RP_SetMasterTrigger(scpi_t * context) {
 	}
 	if (result < 0) {
 		return returnSCPIStatus(context, result);
+	}
+	// Reply only after the control thread has stopped the sequence, so the client can
+	// configure the next sequence right away.
+	if (master_trigger_selection == OFF && !waitSequenceStopped(SEQUENCE_STOP_TIMEOUT_MS)) {
+		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
 	}
 
 	return returnSCPIStatus(context, SUCCESS);
@@ -930,6 +1422,10 @@ static scpi_result_t RP_DAC_SetEnableRamping(scpi_t *context) {
 	int result = setEnableRamping(ramping_selection, channel);
 	if (result < 0) {
 		return returnSCPIStatus(context, result);
+	}
+	// The steps after the end of a sequence depend on it, and they can be in the sequence memory already.
+	if (seqState == PREPARED) {
+		prepareSequence();
 	}
 
 	return returnSCPIStatus(context, SUCCESS);
@@ -1001,11 +1497,8 @@ static scpi_result_t RP_GetKeepAliveReset(scpi_t * context) {
 	return SCPI_RES_OK;
 }
 
+// In every mode: a client needs it to switch the trigger of a cluster off.
 static scpi_result_t RP_SetKeepAliveReset(scpi_t * context) {
-	if (getServerMode() != ACQUISITION) {
-		return returnSCPIStatus(context, INVALID_MODE);
-	}
-
 	int32_t param;
 
 	if (!SCPI_ParamChoice(context, onoff_modes, &param, TRUE)) {
@@ -1048,6 +1541,83 @@ static scpi_result_t RP_SetInstantResetMode(scpi_t * context) {
 	}
 
 	return returnSCPIStatus(context, SUCCESS);
+}
+
+static scpi_result_t RP_GetInstantResetForwarding(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	const char * name;
+	SCPI_ChoiceToName(onoff_modes, getInstantResetForwarding(), &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_SetInstantResetForwarding(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	int32_t mode;
+	if (!SCPI_ParamChoice(context, onoff_modes, &mode, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setInstantResetForwarding(mode);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
+static scpi_result_t RP_GetTriggerWait(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultInt32(context, getTriggerWait());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_SetTriggerWait(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int32_t cycles;
+	if (!SCPI_ParamInt32(context, &cycles, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setTriggerWait(cycles);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
+static scpi_result_t RP_GetLeadIn(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	const char * name;
+	SCPI_ChoiceToName(onoff_modes, getLeadIn(), &name);
+	SCPI_ResultText(context, name);
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_SetLeadIn(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int32_t mode;
+	if (!SCPI_ParamChoice(context, onoff_modes, &mode, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setLeadIn(mode);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
+}
+
+static scpi_result_t RP_DAC_GetInterval(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	SCPI_ResultInt32(context, getDACInterval());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_DAC_SetInterval(scpi_t * context) {
+	REQUIRE_IMAGE(12);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int32_t cycles;
+	if (!SCPI_ParamInt32(context, &cycles, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
+	}
+	int result = setDACInterval(cycles);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
 static scpi_result_t RP_PeripheralAResetN(scpi_t * context) {
@@ -1138,6 +1708,7 @@ static scpi_result_t RP_DAC_SetValueLUT(scpi_t * context) {
 		return returnSCPIStatus(context, SUCCESS);
 	}
 	else {
+		discardUpload((size_t) numSlowDACChan * stepsPerRepetition * sizeof(float), numSlowDACChan > 0 && stepsPerRepetition >= 0);
 		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
 	}
 }
@@ -1163,6 +1734,9 @@ static scpi_result_t RP_DAC_SetEnableLUT(scpi_t * context) {
 		return returnSCPIStatus(context, SUCCESS);
 	}
 	else {
+		// the client sends one value per channel and step of its value LUT
+		discardUpload((size_t) numSlowDACChan * (configSeq->LUT != NULL ? configSeq->numStepsPerRepetition : 0) * sizeof(bool),
+			configSeq->LUT != NULL && numSlowDACChan > 0);
 		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
 	}
 }
@@ -1190,6 +1764,9 @@ static scpi_result_t RP_DAC_SetResyncLUT(scpi_t * context) {
 		return returnSCPIStatus(context, SUCCESS);
 	}
 	else {
+		int numChan = numSlowDACChan > 2 ? 2 : numSlowDACChan;
+		discardUpload((size_t) numChan * (configSeq->LUT != NULL ? configSeq->numStepsPerRepetition : 0) * sizeof(bool),
+			configSeq->LUT != NULL && numSlowDACChan > 0);
 		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
 	}
 
@@ -1232,6 +1809,7 @@ static scpi_result_t RP_DAC_SetUpLUT(scpi_t * context) {
 		return returnSCPIStatus(context, SUCCESS);
 	}
 	else {
+		discardUpload((size_t) numSlowDACChan * stepsPerRepetition * sizeof(float), numSlowDACChan > 0 && stepsPerRepetition >= 0);
 		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
 	}
 }
@@ -1272,6 +1850,7 @@ static scpi_result_t RP_DAC_SetDownLUT(scpi_t * context) {
 		return returnSCPIStatus(context, SUCCESS);
 	}
 	else {
+		discardUpload((size_t) numSlowDACChan * stepsPerRepetition * sizeof(float), numSlowDACChan > 0 && stepsPerRepetition >= 0);
 		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
 	}
 }
@@ -1301,6 +1880,22 @@ static scpi_result_t RP_DAC_ClearSequence(scpi_t * context) {
 	return returnSCPIStatus(context, SUCCESS);
 }
 
+
+// Removes the sequence and sets amplitudes, offsets and slow outputs to zero. Everything else
+// (frequencies, phases, waveforms, ramping) stays.
+static scpi_result_t RP_DAC_ClearOutputs(scpi_t * context) {
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	if (!isSequenceConfigurable()) {
+		return returnSCPIStatus(context, INVALID_SEQUENCESTATE);
+	}
+	clearSequence();
+	stopTxImmediately();
+	setOffset(0, 0);
+	setOffset(0, 1);
+	return returnSCPIStatus(context, SUCCESS);
+}
 
 static scpi_result_t RP_DAC_PrepareSequence(scpi_t * context) {
 	bool result = false;
@@ -1346,7 +1941,7 @@ static scpi_result_t RP_GetLog(scpi_t * context) {
 }
 
 static scpi_result_t RP_GetPerformance(scpi_t * context) {
-	sendPerformanceDataToClient();
+	sendPerformanceDataToClient(false);
 	return SCPI_RES_OK;
 }
 
@@ -1489,7 +2084,6 @@ static scpi_result_t RP_CounterTrigger_GetReferenceCounter(scpi_t * context) {
 
 scpi_choice_def_t source_types[] = {
 	{"DIO", COUNTER_TRIGGER_DIO},
-	{"ADC", COUNTER_TRIGGER_ADC},
 	SCPI_CHOICE_LIST_END /* termination of option list */
 };
 
@@ -1498,16 +2092,9 @@ static scpi_result_t RP_CounterTrigger_SetSourceType(scpi_t * context) {
 		return returnSCPIStatus(context, INVALID_MODE);
 	}
 
-	uint32_t source_type; // 0: DIO; 1: ADC
+	int32_t source_type; // DIO is the only type
 	if (!SCPI_ParamChoice(context, source_types, &source_type, TRUE)) {
 		return returnSCPIStatus(context, INVALID_SCPI); 
-	}
-
-	printf("set source_type = %d \n", source_type);
-	int result = counter_trigger_setSelectedChannelType(source_type);
-	if (result < 0) {
-		printf("Could not set source_type!\n");
-		return returnSCPIStatus(context, result);
 	}
 
 	return returnSCPIStatus(context, SUCCESS);
@@ -1516,7 +2103,7 @@ static scpi_result_t RP_CounterTrigger_SetSourceType(scpi_t * context) {
 static scpi_result_t RP_CounterTrigger_GetSourceType(scpi_t * context) {
 	const char * name;
 
-	SCPI_ChoiceToName(source_types, counter_trigger_getSelectedChannelType(), &name);
+	SCPI_ChoiceToName(source_types, COUNTER_TRIGGER_DIO, &name);
 	SCPI_ResultText(context, name);
 	
 	return SCPI_RES_OK;
@@ -1528,7 +2115,7 @@ static scpi_result_t RP_CounterTrigger_SetSourceChannel(scpi_t * context) {
 	}
 
 	const char * source_channel;
-	uint32_t len;
+	size_t len;
 	if (!SCPI_ParamCharacters(context, &source_channel, &len, TRUE)) {
 		return returnSCPIStatus(context, INVALID_SCPI); 
 	}
@@ -1550,298 +2137,110 @@ static scpi_result_t RP_CounterTrigger_GetSourceChannel(scpi_t * context) {
 	return SCPI_RES_OK;
 }
 
-// Calibration
-static scpi_result_t RP_Calib_DAC_GetOffset(scpi_t* context) {
+// Calibration. The command tag selects the value (CALIB_ADC_SCALE ...).
+static scpi_result_t RP_Calib_Get(scpi_t* context) {
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-
-	if (channel == 0) {
-		SCPI_ResultFloat(context, calib_params.dac_ch1_offs);
-	} 
-	else if (channel == 1) {
-		SCPI_ResultFloat(context, calib_params.dac_ch2_offs);
-	}
-	else {
-		SCPI_ResultFloat(context, NAN);
- 		return SCPI_RES_ERR;
-	}
-
-	return SCPI_RES_OK;
+	double value = NAN;
+	int result = calib_get(SCPI_CmdTag(context), numbers[0], &value);
+	SCPI_ResultDouble(context, value);
+	return result < 0 ? SCPI_RES_ERR : SCPI_RES_OK;
 }
 
-static scpi_result_t RP_Calib_DAC_SetOffset(scpi_t* context) {
+static scpi_result_t RP_Calib_Set(scpi_t* context) {
 	if (getServerMode() != CONFIGURATION) {
 		return returnSCPIStatus(context, INVALID_MODE);
 	}
-
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	float calibOffset;
-
-	if(!SCPI_ParamFloat(context, &calibOffset, true)){
-		return returnSCPIStatus(context, INVALID_SCPI); 
+	double value;
+	if (!SCPI_ParamDouble(context, &value, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
 	}
-
-	int result = calib_setDACOffset(&calib_params, calibOffset, channel);
-	if (result) {
- 		return returnSCPIStatus(context, result);
-	}
-
-	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-	return returnSCPIStatus(context, SUCCESS);
+	int result = calib_set(SCPI_CmdTag(context), numbers[0], value);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
-static scpi_result_t RP_Calib_DAC_GetScale(scpi_t* context) {
+static const scpi_choice_def_t input_ranges[] = {
+	{"LV", 0},
+	{"HV", 1},
+	SCPI_CHOICE_LIST_END
+};
+
+static scpi_result_t RP_Calib_ADC_GetRange(scpi_t* context) {
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	if (channel == 0) {
-		SCPI_ResultFloat(context, calib_params.dac_ch1_fs);
+	int result = calib_getRange(numbers[0]);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
 	}
-	else if (channel == 1) {
-		SCPI_ResultFloat(context, calib_params.dac_ch2_fs);
-	}
-	else {
-		SCPI_ResultFloat(context, NAN);
- 		return SCPI_RES_ERR;
-	}
+	const char * name;
+	SCPI_ChoiceToName(input_ranges, result, &name);
+	SCPI_ResultText(context, name);
 	return SCPI_RES_OK;
 }
 
-static scpi_result_t RP_Calib_DAC_SetScale(scpi_t* context) {
+static scpi_result_t RP_Calib_ADC_SetRange(scpi_t* context) {
 	if (getServerMode() != CONFIGURATION) {
 		return returnSCPIStatus(context, INVALID_MODE);
 	}
-
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	float scale;
-
-	if(!SCPI_ParamFloat(context, &scale, true)){
-		return returnSCPIStatus(context, INVALID_SCPI); 
+	int32_t range;
+	if (!SCPI_ParamChoice(context, input_ranges, &range, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
 	}
-
-	int result = calib_setDACScale(&calib_params, scale, channel);
-	if (result) {
- 		return returnSCPIStatus(context, result);
-	}
-
-	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-	return returnSCPIStatus(context, SUCCESS);
+	int result = calib_setRange(numbers[0], range == 1);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
-static scpi_result_t RP_Calib_DAC_GetLowerLimit(scpi_t* context) {
+// Coefficients in the order of RP:ADC:CH#:FILTer:COEFficients: AA, BB, KK, PP
+static scpi_result_t RP_Calib_ADC_GetFilter(scpi_t* context) {
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	if (channel == 0) {
-		SCPI_ResultFloat(context, calib_params.dac_ch1_lower);
+	calib_filter_t f;
+	int result = calib_getFilter(numbers[0], &f);
+	if (result < 0) {
+		return returnSCPIStatus(context, result);
 	}
-	else if (channel == 1) {
-		SCPI_ResultFloat(context, calib_params.dac_ch2_lower);
-	}
-	else {
-		SCPI_ResultFloat(context, NAN);
- 		return SCPI_RES_ERR;
-	}
+	uint32_t coeffs[4] = {f.aa, f.bb, f.kk, f.pp};
+	SCPI_ResultArrayUInt32(context, coeffs, 4, SCPI_FORMAT_ASCII);
 	return SCPI_RES_OK;
 }
 
-static scpi_result_t RP_Calib_DAC_SetLowerLimit(scpi_t* context) {
+static scpi_result_t RP_Calib_ADC_SetFilter(scpi_t* context) {
 	if (getServerMode() != CONFIGURATION) {
 		return returnSCPIStatus(context, INVALID_MODE);
 	}
-
 	int32_t numbers[1];
 	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	float limit;
-
-	if(!SCPI_ParamFloat(context, &limit, true)){
-		return returnSCPIStatus(context, INVALID_SCPI); 
+	uint32_t coeffs[4];
+	for (int i = 0; i < 4; i++) {
+		if (!SCPI_ParamUInt32(context, &coeffs[i], TRUE)) {
+			return returnSCPIStatus(context, INVALID_SCPI);
+		}
 	}
-
-	int result = calib_setDACLowerLimit(&calib_params, limit, channel);
-	if (result) {
- 		return returnSCPIStatus(context, result);
-	}
-
-	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-	return returnSCPIStatus(context, SUCCESS);
-}
-
-static scpi_result_t RP_Calib_DAC_GetUpperLimit(scpi_t* context) {
-	int32_t numbers[1];
-	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	if (channel == 0) {
-		SCPI_ResultFloat(context, calib_params.dac_ch1_upper);
-	}
-	else if (channel == 1) {
-		SCPI_ResultFloat(context, calib_params.dac_ch2_upper);
-	}
-	else {
-		SCPI_ResultFloat(context, NAN);
- 		return SCPI_RES_ERR;
-	}
-	return SCPI_RES_OK;
-}
-
-static scpi_result_t RP_Calib_DAC_SetUpperLimit(scpi_t* context) {
-	if (getServerMode() != CONFIGURATION) {
-		return returnSCPIStatus(context, INVALID_MODE);
-	}
-
-	int32_t numbers[1];
-	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	float limit;
-
-	if(!SCPI_ParamFloat(context, &limit, true)){
-		return returnSCPIStatus(context, INVALID_SCPI); 
-	}
-
-	int result = calib_setDACUpperLimit(&calib_params, limit, channel);
-	if (result) {
- 		return returnSCPIStatus(context, result);
-	}
-
-	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-	return returnSCPIStatus(context, SUCCESS);
-}
-
-static scpi_result_t RP_Calib_ADC_GetOffset(scpi_t* context) {
-	int32_t numbers[1];
-	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	if (channel == 0) {
-		SCPI_ResultFloat(context, calib_params.adc_ch1_offs);
-	} 
-	else if (channel == 1) {
-		SCPI_ResultFloat(context, calib_params.adc_ch2_offs);
-	}
-	else {
-		SCPI_ResultFloat(context, NAN);
- 		return SCPI_RES_ERR;
-	}
-
-	return SCPI_RES_OK;
-}
-
-static scpi_result_t RP_Calib_ADC_SetOffset(scpi_t* context) {
-	if (getServerMode() != CONFIGURATION) {
-		return returnSCPIStatus(context, INVALID_MODE);
-	}
-
-	int32_t numbers[1];
-	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	float offset;
-
-	if(!SCPI_ParamFloat(context, &offset, true)){
-		return returnSCPIStatus(context, INVALID_SCPI); 
-	}
-
-	int result = calib_setADCOffset(&calib_params, offset, channel);
-	if (result) {
- 		return returnSCPIStatus(context, result);
-	}
-
-	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-	return returnSCPIStatus(context, SUCCESS);
-}
-
-static scpi_result_t RP_Calib_ADC_GetScale(scpi_t* context) {
-	int32_t numbers[1];
-	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	if (channel == 0) {
-		SCPI_ResultFloat(context, calib_params.adc_ch1_fs);
-	}
-	else if (channel == 1) {
-		SCPI_ResultFloat(context, calib_params.adc_ch2_fs);
-	}
-	else {
-		SCPI_ResultFloat(context, NAN);
- 		return SCPI_RES_ERR;
-	}
-	return SCPI_RES_OK;
-}
-
-static scpi_result_t RP_Calib_ADC_SetScale(scpi_t* context) {
-	if (getServerMode() != CONFIGURATION) {
-		return returnSCPIStatus(context, INVALID_MODE);
-	}
-
-	int32_t numbers[1];
-	SCPI_CommandNumbers(context, numbers, 1, 1);
-	int channel = numbers[0];
-
-	rp_calib_params_t calib_params = calib_GetParams();
-	float scale;
-
-	if(!SCPI_ParamFloat(context, &scale, true)){
-		return returnSCPIStatus(context, INVALID_SCPI); 
-	}
-
-	int result = calib_setADCScale(&calib_params, scale, channel);
-	if (result) {
- 		return returnSCPIStatus(context, result);
-	}
-
-	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-	return returnSCPIStatus(context, SUCCESS);
+	calib_filter_t f = {.aa = coeffs[0], .bb = coeffs[1], .kk = coeffs[2], .pp = coeffs[3]};
+	int result = calib_setFilter(numbers[0], &f);
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
 static scpi_result_t RP_Calib_GetFlags(scpi_t* context) {
-	rp_calib_params_t calib = calib_GetParams();
-	SCPI_ResultInt32(context, (int) calib.set_flags);
+	SCPI_ResultInt32(context, calib_getFlags());
+	return SCPI_RES_OK;
+}
+
+static scpi_result_t RP_Calib_GetSource(scpi_t* context) {
+	SCPI_ResultText(context, calib_getSource());
 	return SCPI_RES_OK;
 }
 
 static scpi_result_t RP_ResetCalibration(scpi_t * context) {
-	rp_calib_params_t calib_params = calib_GetDefaultCalib();
-  	calib_WriteParams(calib_params, false);	
-	calib_Init(); // Reload from cache from EEPROM
-	calib_apply();
-  	return returnSCPIStatus(context, SUCCESS);
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+	int result = calib_restoreFactory();
+	return returnSCPIStatus(context, result < 0 ? result : SUCCESS);
 }
 
 const scpi_command_t scpi_commands[] = {
@@ -1880,6 +2279,12 @@ const scpi_command_t scpi_commands[] = {
 
 	/* RP-DAQ */
 	{.pattern = "RP:VERsion:IMAGe?", .callback = RP_GetImageVersion,},
+	{.pattern = "RP:CLOCK:STATus?", .callback = RP_GetClockStatus,},
+	{.pattern = "RP:CLOCK:COUNTers?", .callback = RP_GetClockCounters,},
+	{.pattern = "RP:CLOCK:ROLE?", .callback = RP_GetBoardRole,},
+	{.pattern = "RP:CLOCK:ROLE", .callback = RP_SetBoardRole,},
+	{.pattern = "RP:CLOCK:RESet", .callback = RP_ResetClock,},
+	{.pattern = "RP:CLOCK:CLEar", .callback = RP_ClearClockStatus,},
 	{.pattern = "RP:VERsion:SERVer?", .callback = RP_GetServerVersion,},
 	{.pattern = "RP:MODe?", .callback = RP_GetServerMode,},
 	{.pattern = "RP:MODe", .callback = RP_SetServerMode,},
@@ -1888,16 +2293,31 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:AMPlitude", .callback = RP_DAC_SetAmplitude,},
 	{.pattern = "RP:DAC:CHannel#:OFFset?", .callback = RP_DAC_GetOffset,},
 	{.pattern = "RP:DAC:CHannel#:OFFset", .callback = RP_DAC_SetOffset,},
+	{.pattern = "RP:DAC:CLEar", .callback = RP_DAC_ClearOutputs,},
+	{.pattern = "RP:DAC:STOP", .callback = RP_DAC_StopOutputs,},
+	{.pattern = "RP:DAC:INTerval?", .callback = RP_DAC_GetInterval,},
+	{.pattern = "RP:DAC:INTerval", .callback = RP_DAC_SetInterval,},
+	{.pattern = "RP:DAC:CHannel#:LOAD?", .callback = RP_DAC_GetLoad,},
+	{.pattern = "RP:DAC:CHannel#:LOAD", .callback = RP_DAC_SetLoad,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:FREQuency?", .callback = RP_DAC_GetFrequency,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:FREQuency", .callback = RP_DAC_SetFrequency,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:PHAse?", .callback = RP_DAC_GetPhase,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP", .callback = RP_DAC_SetChirp,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP?", .callback = RP_DAC_GetChirp,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP:END", .callback = RP_DAC_SetChirpEnd,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CHIRP:END?", .callback = RP_DAC_GetChirpEnd,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CAMPlitude:MODe", .callback = RP_DAC_SetComplexAmplitudeMode,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CAMPlitude:MODe?", .callback = RP_DAC_GetComplexAmplitudeMode,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CAMPlitude", .callback = RP_DAC_SetComplexAmplitude,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:CAMPlitude?", .callback = RP_DAC_GetComplexAmplitude,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:PHAse", .callback = RP_DAC_SetPhase,},
 	//{.pattern = "RP:DAC:MODe", .callback = RP_DAC_SetDACMode,},
 	//{.pattern = "RP:DAC:MODe?", .callback = RP_DAC_GetDACMode,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:SIGnaltype", .callback = RP_DAC_SetSignalType,},
 	{.pattern = "RP:DAC:CHannel#:COMPonent#:SIGnaltype?", .callback = RP_DAC_GetSignalType,},
 	{.pattern = "RP:DAC:CHannel#:AWG", .callback = RP_DAC_SetArbitraryWaveform,},
-	// {.pattern = "RP:DAC:CHannel#:AWG?", .callback = RP_DAC_GetArbitraryWaveform,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:AWG", .callback = RP_DAC_SetComponentWaveform,},
+	{.pattern = "RP:DAC:CHannel#:COMPonent#:AWG?", .callback = RP_DAC_GetComponentWaveform,},
 	// Ramping
 	{.pattern = "RP:DAC:CHannel#:RAMPing", .callback = RP_DAC_SetRampingFast,},
 	{.pattern = "RP:DAC:CHannel#:RAMPing?", .callback = RP_DAC_GetRampingFast,},
@@ -1937,7 +2357,7 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:ADC:DATa:SToP?", .callback = RP_ADC_StopData,},
 	{.pattern = "RP:ADC:BUFfer:Size?", .callback = RP_ADC_GetBufferSize,},
 	//{.pattern = "RP:ADC:Slow:FRAmes:DATa", .callback = RP_ADC_Slow_GetFrames,},
-	//{.pattern = "RP:XADC:CHannel#?", .callback = RP_XADC_GetXADCValueVolt,},
+	{.pattern = "RP:XADC:CHannel#?", .callback = RP_XADC_GetXADCValueVolt,},
 	{.pattern = "RP:DIO:Pin#:SideN:Dir", .callback = RP_DIO_SetDIODirectionN,},
 	{.pattern = "RP:DIO:Pin#:SideP:Dir", .callback = RP_DIO_SetDIODirectionP,},
 	{.pattern = "RP:DIO:Pin#:SideN:Dir?", .callback = RP_DIO_GetDIODirectionN,},
@@ -1952,16 +2372,36 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:DIO:Pin#:SideP:HBridge?", .callback = RP_DIO_GetDIOHBridgeP,},
 	{.pattern = "RP:WatchDogMode", .callback = RP_SetWatchdogMode,},
 	{.pattern = "RP:WatchDogMode?", .callback = RP_GetWatchdogMode,},
+	{.pattern = "RP:WatchDog:TIMEout", .callback = RP_SetWatchdogTimeout,},
+	{.pattern = "RP:WatchDog:TIMEout?", .callback = RP_GetWatchdogTimeout,},
+	{.pattern = "RP:WatchDog:ALIVE", .callback = RP_SetWatchdogAlive,},
+	{.pattern = "RP:WatchDog:ALIVE?", .callback = RP_GetWatchdogAlive,},
+	{.pattern = "RP:WatchDog:STATus?", .callback = RP_GetWatchdogState,},
+	{.pattern = "RP:ADC:CHannel#:SATurated?", .callback = RP_ADC_GetSaturation,},
+	{.pattern = "RP:ADC:CHannel#:FILTer:COEFficients", .callback = RP_ADC_SetInputFilterCoefficients,},
+	{.pattern = "RP:ADC:CHannel#:FILTer:COEFficients?", .callback = RP_ADC_GetInputFilterCoefficients,},
+	{.pattern = "RP:ADC:CHannel#:FILTer", .callback = RP_ADC_SetInputFilter,},
+	{.pattern = "RP:ADC:CHannel#:FILTer?", .callback = RP_ADC_GetInputFilter,},
+	{.pattern = "RP:STATus:FLAGs:CLEar", .callback = RP_ClearStatusFlags,},
+	{.pattern = "RP:DELay:DAC?", .callback = RP_GetDelayDAC,},
+	{.pattern = "RP:DELay:ADC?", .callback = RP_GetDelayADC,},
+	{.pattern = "RP:DELay?", .callback = RP_GetDelay,},
 	{.pattern = "RP:TRIGger:ALiVe", .callback = RP_SetKeepAliveReset,},
 	{.pattern = "RP:TRIGger:ALiVe?", .callback = RP_GetKeepAliveReset,},
 	{.pattern = "RP:TRIGger:MODe", .callback = RP_DAC_SetTriggerMode,},
 	{.pattern = "RP:TRIGger:MODe?", .callback = RP_DAC_GetTriggerMode,},
 	{.pattern = "RP:TRIGger:PROP", .callback = RP_DAC_SetTriggerPropagation,},
 	{.pattern = "RP:TRIGger:PROP?", .callback = RP_DAC_GetTriggerPropagation,},
+	{.pattern = "RP:TRIGger:WAIT", .callback = RP_SetTriggerWait,},
+	{.pattern = "RP:TRIGger:WAIT?", .callback = RP_GetTriggerWait,},
+	{.pattern = "RP:TRIGger:LEADin", .callback = RP_SetLeadIn,},
+	{.pattern = "RP:TRIGger:LEADin?", .callback = RP_GetLeadIn,},
 	{.pattern = "RP:TRIGger", .callback = RP_SetMasterTrigger,},
 	{.pattern = "RP:TRIGger?", .callback = RP_GetMasterTrigger,},
 	{.pattern = "RP:InstantReset:MODe", .callback = RP_SetInstantResetMode,},
 	{.pattern = "RP:InstantReset:MODe?", .callback = RP_GetInstantResetMode,},
+	{.pattern = "RP:InstantReset:FORward", .callback = RP_SetInstantResetForwarding,},
+	{.pattern = "RP:InstantReset:FORward?", .callback = RP_GetInstantResetForwarding,},
 	{.pattern = "RP:InstantReset:STATus?", .callback = RP_InstantResetStatus,},
 	{.pattern = "RP:InstantReset:TRIGgered?", .callback = RP_InstantResetTriggered,},
 	//{.pattern = "RP:PeripheralAResetN?", .callback = RP_PeripheralAResetN,},
@@ -1996,18 +2436,23 @@ const scpi_command_t scpi_commands[] = {
 	{.pattern = "RP:CounterTrigger:SouRCe:CHANnel", .callback = RP_CounterTrigger_SetSourceChannel,},
 	
 	/* Calibration */
-	{.pattern = "RP:CALib:DAC:CHannel#:OFFset?", .callback = RP_Calib_DAC_GetOffset,},
-	{.pattern = "RP:CALib:DAC:CHannel#:OFFset", .callback = RP_Calib_DAC_SetOffset,},
-	{.pattern = "RP:CALib:DAC:CHannel#:SCAle?", .callback = RP_Calib_DAC_GetScale,},
-	{.pattern = "RP:CALib:DAC:CHannel#:SCAle", .callback = RP_Calib_DAC_SetScale,},
-	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:LOWer?", .callback = RP_Calib_DAC_GetLowerLimit,},
-	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:LOWer", .callback = RP_Calib_DAC_SetLowerLimit,},
-	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:UPper?", .callback = RP_Calib_DAC_GetUpperLimit,},
-	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:UPper", .callback = RP_Calib_DAC_SetUpperLimit,},
-	{.pattern = "RP:CALib:ADC:CHannel#:OFFset?", .callback = RP_Calib_ADC_GetOffset,},
-	{.pattern = "RP:CALib:ADC:CHannel#:OFFset", .callback = RP_Calib_ADC_SetOffset,},
-	{.pattern = "RP:CALib:ADC:CHannel#:SCAle?", .callback = RP_Calib_ADC_GetScale,},
-	{.pattern = "RP:CALib:ADC:CHannel#:SCAle", .callback = RP_Calib_ADC_SetScale,},
+	{.pattern = "RP:CALib:DAC:CHannel#:OFFset?", .callback = RP_Calib_Get, .tag = CALIB_DAC_OFFSET,},
+	{.pattern = "RP:CALib:DAC:CHannel#:OFFset", .callback = RP_Calib_Set, .tag = CALIB_DAC_OFFSET,},
+	{.pattern = "RP:CALib:DAC:CHannel#:SCAle?", .callback = RP_Calib_Get, .tag = CALIB_DAC_SCALE,},
+	{.pattern = "RP:CALib:DAC:CHannel#:SCAle", .callback = RP_Calib_Set, .tag = CALIB_DAC_SCALE,},
+	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:LOWer?", .callback = RP_Calib_Get, .tag = CALIB_DAC_LOWER,},
+	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:LOWer", .callback = RP_Calib_Set, .tag = CALIB_DAC_LOWER,},
+	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:UPper?", .callback = RP_Calib_Get, .tag = CALIB_DAC_UPPER,},
+	{.pattern = "RP:CALib:DAC:CHannel#:LIMit:UPper", .callback = RP_Calib_Set, .tag = CALIB_DAC_UPPER,},
+	{.pattern = "RP:CALib:ADC:CHannel#:OFFset?", .callback = RP_Calib_Get, .tag = CALIB_ADC_OFFSET,},
+	{.pattern = "RP:CALib:ADC:CHannel#:OFFset", .callback = RP_Calib_Set, .tag = CALIB_ADC_OFFSET,},
+	{.pattern = "RP:CALib:ADC:CHannel#:SCAle?", .callback = RP_Calib_Get, .tag = CALIB_ADC_SCALE,},
+	{.pattern = "RP:CALib:ADC:CHannel#:SCAle", .callback = RP_Calib_Set, .tag = CALIB_ADC_SCALE,},
+	{.pattern = "RP:CALib:ADC:CHannel#:RANGe?", .callback = RP_Calib_ADC_GetRange,},
+	{.pattern = "RP:CALib:ADC:CHannel#:RANGe", .callback = RP_Calib_ADC_SetRange,},
+	{.pattern = "RP:CALib:ADC:CHannel#:FILTer?", .callback = RP_Calib_ADC_GetFilter,},
+	{.pattern = "RP:CALib:ADC:CHannel#:FILTer", .callback = RP_Calib_ADC_SetFilter,},
+	{.pattern = "RP:CALib:SOURce?", .callback = RP_Calib_GetSource,},
 	{.pattern = "RP:CALib:FLAGs", .callback = RP_Calib_GetFlags,},
 	{.pattern = "RP:CALib:RESet", .callback = RP_ResetCalibration,},
 

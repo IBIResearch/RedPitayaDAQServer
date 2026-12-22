@@ -110,7 +110,10 @@ set_property IOSTANDARD LVCMOS33 [get_ports dac_rst_o]
 set_property IOSTANDARD LVCMOS33 [get_ports dac_sel_o]
 set_property IOSTANDARD LVCMOS33 [get_ports dac_wrt_o]
 set_property SLEW FAST [get_ports dac_*_o]
-set_property DRIVE 8 [get_ports dac_clk_o]
+# The DAC needs the edge of its clock before or together with the write edge (dac_wrt_o), else
+# it takes a mixture of the old and the new code. Both leave the FPGA at the same time; the
+# stronger driver makes the clock edge the earlier one.
+set_property DRIVE 16 [get_ports dac_clk_o]
 set_property DRIVE 8 [get_ports dac_rst_o]
 set_property DRIVE 8 [get_ports dac_sel_o]
 set_property DRIVE 8 [get_ports dac_wrt_o]

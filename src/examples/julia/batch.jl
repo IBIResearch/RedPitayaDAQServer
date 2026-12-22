@@ -34,7 +34,7 @@ replies = execute!(rp) do batch
   @add_batch batch decimation!(rp, dec)
   @add_batch batch triggerMode!(rp, INTERNAL)
   @add_batch batch frequencyDAC!(rp, 1, 1, base_frequency / modulus)
-  @add_batch batch signalTypeDAC!(rp, 1, 1, SINE)
+  @add_batch batch waveformDAC!(rp, 1, 1, SINE)
   @add_batch batch amplitudeDAC!(rp, 1, 1, 0.5)
   @add_batch batch offsetDAC!(rp, 1, 0)
   @add_batch batch phaseDAC!(rp, 1, 1, 0.0)

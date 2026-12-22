@@ -20,9 +20,10 @@ parseReturn(::typeof(counterTrigger_enabled), ret) = occursin("ON", ret)
 
 export counterTrigger_enabled!
 """
-counterTrigger_enabled!(rp::RedPitaya, val)
+    counterTrigger_enabled!(rp::RedPitaya, val)
 
-Set whether the counter trigger is enabled or not. Return `true` if the command was successful.
+Set whether the counter trigger is enabled or not. While it is enabled, a board in the trigger mode
+`INTERNAL` starts when the counter trigger has fired and its trigger is on. `EXTERNAL` ignores it. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Examples
 ```julia
@@ -43,7 +44,7 @@ export counterTrigger_presamples
 """
     counterTrigger_presamples(rp::RedPitaya)
 
-Return the number of samples that the counter trigger should trigger prior to reaching the reference counter.
+Return how many clock cycles of 8 ns before the reference counter the counter trigger fires.
 
 # Examples
 ```julia
@@ -62,7 +63,9 @@ export counterTrigger_presamples!
 """
     counterTrigger_presamples!(rp::RedPitaya, presamples)
 
-Set the number of samples that the counter trigger should trigger prior to reaching the reference counter.
+Set how many clock cycles of 8 ns before the reference counter the counter trigger fires.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Examples
 ```julia
@@ -102,7 +105,8 @@ export counterTrigger_arm!
 """
     counterTrigger_arm!(rp::RedPitaya, val::Bool)
 
-Set whether the counter trigger is armed or not. Return `true` if the command was successful.
+With `true`, arm the counter trigger; it fires when the count reaches the reference counter minus the
+presamples. With `false`, withdraw a request that has not taken effect yet; [`counterTrigger_reset!`](@ref) disarms it. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Examples
 ```julia
@@ -142,7 +146,8 @@ export counterTrigger_reset!
 """
     counterTrigger_reset!(rp::RedPitaya, val::Bool)
 
-Set the reset of the counter trigger to `val`. Return `true` if the command was successful.
+Set the reset of the counter trigger to `val`: `true` disarms it and holds the count at zero until `false`.
+Without `val`, reset it and release the reset. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Example
 ```julia
@@ -165,9 +170,10 @@ scpiReturn(::typeof(counterTrigger_reset!)) = Bool
 
 export counterTrigger_lastCounter
 """
-counterTrigger_lastCounter(rp::RedPitaya)
+    counterTrigger_lastCounter(rp::RedPitaya)
 
-Return the number of samples that the counter trigger should trigger prior to reaching the reference counter.
+Return the clock cycles of 8 ns between the last two rising edges at the source pin, or the running count while
+the counter trigger is armed.
 
 # Examples
 ```julia
@@ -183,7 +189,7 @@ export counterTrigger_referenceCounter
 """
     counterTrigger_referenceCounter(rp::RedPitaya)
 
-Return the counter value that the counter trigger should trigger on.
+Return the reference counter in clock cycles of 8 ns. See [`counterTrigger_referenceCounter!`](@ref).
 
 # Examples
 ```julia
@@ -200,16 +206,19 @@ scpiReturn(::typeof(counterTrigger_referenceCounter)) = Int64
 
 export counterTrigger_referenceCounter!
 """
-counterTrigger_referenceCounter!(rp::RedPitaya, presamples)
+    counterTrigger_referenceCounter!(rp::RedPitaya, reference)
 
-Set the number of samples that the counter trigger should trigger on.
+Set the reference counter: the clock cycles of 8 ns after a rising edge at the source pin at which the counter
+trigger fires, less those of [`counterTrigger_presamples!`](@ref).
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Examples
 ```julia
-julia> counterTrigger_referenceCounter(rp, 250)
+julia> counterTrigger_referenceCounter!(rp, 250)
 true
 
-julia> counterTrigger_referenceCounter!(rp)
+julia> counterTrigger_referenceCounter(rp)
 250
 ```
 """
@@ -217,15 +226,16 @@ counterTrigger_referenceCounter!(rp::RedPitaya, reference::T) where T <: Integer
 scpiCommand(::typeof(counterTrigger_referenceCounter!), reference) = string("RP:CounterTrigger:COUNTer:REFerence ", reference)
 scpiReturn(::typeof(counterTrigger_referenceCounter!)) = Bool
 
-export CounterTriggerSourceType, COUNTER_TRIGGER_DIO, COUNTER_TRIGGER_ADC
+export CounterTriggerSourceType, COUNTER_TRIGGER_DIO
 """
     CounterTriggerSourceType
 
-Represent the different counter trigger source types. Valid values are `COUNTER_TRIGGER_DIO` and `COUNTER_TRIGGER_ADC`.
+Represent the source type of the counter trigger. The only valid value is `COUNTER_TRIGGER_DIO`: the source is
+a digital pin, see [`counterTrigger_sourceChannel!`](@ref).
 
 See [`counterTrigger_sourceType`](@ref), [`counterTrigger_sourceType!`](@ref).
 """
-@enum CounterTriggerSourceType COUNTER_TRIGGER_DIO COUNTER_TRIGGER_ADC
+@enum CounterTriggerSourceType COUNTER_TRIGGER_DIO
 
 export counterTrigger_sourceType!
 """
@@ -233,16 +243,19 @@ export counterTrigger_sourceType!
 
 Set the source type of the counter trigger to `sourceType`.
 
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
+
 # Example
 ```julia
-julia> counterTrigger_sourceType!(rp, COUNTER_TRIGGER_ADC)
+julia> counterTrigger_sourceType!(rp, COUNTER_TRIGGER_DIO)
+true
 
-julia>counterTrigger_sourceType(rp)
-COUNTER_TRIGGER_ADC::CounterTriggerSourceType = 1
+julia> counterTrigger_sourceType(rp)
+COUNTER_TRIGGER_DIO::CounterTriggerSourceType = 0
 ```
 """
 counterTrigger_sourceType!(rp::RedPitaya, sourceType) = query(rp, scpiCommand(counterTrigger_sourceType!, sourceType), scpiReturn(counterTrigger_sourceType!))
-scpiCommand(::typeof(counterTrigger_sourceType!), sourceType::CounterTriggerSourceType) = string("RP:CounterTrigger:SouRCe:TYPe ", (sourceType == COUNTER_TRIGGER_DIO ? "DIO" : "ADC"))
+scpiCommand(::typeof(counterTrigger_sourceType!), sourceType::CounterTriggerSourceType) = "RP:CounterTrigger:SouRCe:TYPe DIO"
 scpiReturn(::typeof(counterTrigger_sourceType!)) = Bool
 
 export counterTrigger_sourceType
@@ -253,10 +266,11 @@ Get the source type of the counter trigger.
 
 # Example
 ```julia
-julia> counterTrigger_sourceType!(rp, COUNTER_TRIGGER_ADC)
+julia> counterTrigger_sourceType!(rp, COUNTER_TRIGGER_DIO)
+true
 
-julia>counterTrigger_sourceType(rp)
-COUNTER_TRIGGER_ADC::CounterTriggerSourceType = 1
+julia> counterTrigger_sourceType(rp)
+COUNTER_TRIGGER_DIO::CounterTriggerSourceType = 0
 ```
 """
 counterTrigger_sourceType(rp::RedPitaya) = parseReturn(counterTrigger_sourceType, query(rp, scpiCommand(counterTrigger_sourceType), scpiReturn(counterTrigger_sourceType)))
@@ -264,50 +278,34 @@ scpiCommand(::typeof(counterTrigger_sourceType)) = string("RP:CounterTrigger:Sou
 scpiReturn(::typeof(counterTrigger_sourceType)) = String
 parseReturn(::typeof(counterTrigger_sourceType), ret) = stringToEnum(CounterTriggerSourceType, "COUNTER_TRIGGER_"*ret)
 
-export CounterTriggerSourceADCChannel, COUNTER_TRIGGER_IN1, COUNTER_TRIGGER_IN2
-"""
-    CounterTriggerSourceADCChannel
-
-Represent the different counter trigger ADC sources. Valid values are `COUNTER_TRIGGER_IN1` and `COUNTER_TRIGGER_IN2`.
-
-See [`counterTrigger_sourceChannel`](@ref), [`counterTrigger_sourceChannel!`](@ref).
-"""
-@enum CounterTriggerSourceADCChannel COUNTER_TRIGGER_IN1 COUNTER_TRIGGER_IN2
-
 export counterTrigger_sourceChannel!
 """
-counterTrigger_sourceChannel!(rp::RedPitaya, sourceChannel::) //TODO
+    counterTrigger_sourceChannel!(rp::RedPitaya, sourceChannel::DIOPins)
 
-Set the source channel of the counter trigger to `sourceChannel`.
+Set the pin that is the source of the counter trigger.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Example
 ```julia
-julia> counterTrigger_sourceChannel!(rp, COUNTER_TRIGGER_ADC)
+julia> counterTrigger_sourceChannel!(rp, DIO7_P)
+true
 
-julia>counterTrigger_sourceChannel(rp)
-COUNTER_TRIGGER_ADC::CounterTriggerSourceType = 1 //TODO
+julia> counterTrigger_sourceChannel(rp)
+DIO7_P::DIOPins = 0
 ```
 """
-counterTrigger_sourceChannel!(rp::RedPitaya, sourceChannel) = query(rp, scpiCommand(counterTrigger_sourceChannel!, sourceChannel), scpiReturn(counterTrigger_sourceChannel!))
-scpiCommand(::typeof(counterTrigger_sourceChannel!), sourceChannel::CounterTriggerSourceADCChannel) = string("RP:CounterTrigger:SouRCe:CHANnel ", (sourceChannel == COUNTER_TRIGGER_IN1 ? "IN1" : "IN2"))
+counterTrigger_sourceChannel!(rp::RedPitaya, sourceChannel::DIOPins) = query(rp, scpiCommand(counterTrigger_sourceChannel!, sourceChannel), scpiReturn(counterTrigger_sourceChannel!))
 scpiCommand(::typeof(counterTrigger_sourceChannel!), sourceChannel::DIOPins) = string("RP:CounterTrigger:SouRCe:CHANnel ", string(sourceChannel))
 scpiReturn(::typeof(counterTrigger_sourceChannel!)) = Bool
 
 export counterTrigger_sourceChannel
 """
-counterTrigger_sourceChannel(rp::RedPitaya)
+    counterTrigger_sourceChannel(rp::RedPitaya)
 
-Get the source channel of the counter trigger.
-
-# Example
-```julia
-julia> counterTrigger_sourceChannel!(rp, COUNTER_TRIGGER_IN2)
-
-julia>counterTrigger_sourceChannel(rp)
-COUNTER_TRIGGER_IN2::CounterTriggerSourceADCChannel = 2
-```
+Get the pin that is the source of the counter trigger.
 """
 counterTrigger_sourceChannel(rp::RedPitaya) = parseReturn(counterTrigger_sourceChannel, query(rp, scpiCommand(counterTrigger_sourceChannel), scpiReturn(counterTrigger_sourceChannel)))
 scpiCommand(::typeof(counterTrigger_sourceChannel)) = string("RP:CounterTrigger:SouRCe:CHANnel?")
 scpiReturn(::typeof(counterTrigger_sourceChannel)) = String
-parseReturn(::typeof(counterTrigger_sourceChannel), ret) = startswith(ret, "DIO") ? stringToEnum(DIOPins, ret) : stringToEnum(CounterTriggerSourceADCChannel, "COUNTER_TRIGGER_"*ret)
+parseReturn(::typeof(counterTrigger_sourceChannel), ret) = stringToEnum(DIOPins, ret)

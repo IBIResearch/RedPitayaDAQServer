@@ -29,11 +29,11 @@ freq = base_frequency / modulus / periods_per_frame
 @info "Tx Frequency: $freq Hz"
 
 frequencyDAC!(rp,1,1, freq)
-signalTypeDAC!(rp, 1 , 1, "SINE")
+waveformDAC!(rp, 1 , 1, "SINE")
 amplitudeDAC!(rp, 1, 1, 0.99)
 phaseDAC!(rp, 1, 1, 0.0 )
 frequencyDAC!(rp,2, 1, freq)
-signalTypeDAC!(rp, 2 , 1, "SINE")
+waveformDAC!(rp, 2 , 1, "SINE")
 amplitudeDAC!(rp, 2, 1, 0.99*0)
 phaseDAC!(rp, 2, 1, π/2*0 )
 triggerMode!(rp, INTERNAL)

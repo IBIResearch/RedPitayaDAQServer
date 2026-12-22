@@ -155,7 +155,6 @@ xilinx.com:ip:xlconcat:2.1\
 xilinx.com:ip:xlconstant:1.1\
 xilinx.com:ip:xlslice:1.0\
 xilinx.com:ip:util_reduced_logic:2.0\
-xilinx.com:ip:axi_bram_ctrl:4.1\
 xilinx.com:ip:blk_mem_gen:8.4\
 koheron:user:pdm:1.0\
 pavel-demin:user:axi_cfg_register:1.0\
@@ -193,6 +192,8 @@ set bCheckModules 1
 if { $bCheckModules == 1 } {
    set list_check_mods "\ 
 reset_manager\
+adc_input_stage\
+fir_saturate\
 rp_iobuf\
 rp_iobuf\
 rp_iobuf\
@@ -214,6 +215,9 @@ signal_cfg_slice\
 signal_composer\
 wave_awg_composer\
 wave_awg_composer\
+axi_gp_guard\
+clk_supervisor\
+gp1_bram\
 "
 
    set list_mods_missing ""
@@ -318,21 +322,16 @@ proc create_hier_cell_waveform_awg1 { parentCell nameHier } {
   current_bd_instance $hier_obj
 
   # Create interface pins
-  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 S_AXI
+  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:bram_rtl:1.0 awg_bram
 
 
   # Create pins
   create_bd_pin -dir O -from 15 -to 0 S
   create_bd_pin -dir I -type clk aclk
   create_bd_pin -dir I -type rst aresetn
-  create_bd_pin -dir I bram_aresetn
+  create_bd_pin -dir I -from 15 -to 0 amplitude
   create_bd_pin -dir I -from 47 -to 0 freq
   create_bd_pin -dir I -from 47 -to 0 phase
-
-  # Create instance: axi_bram_ctrl_0, and set properties
-  set axi_bram_ctrl_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_bram_ctrl:4.1 axi_bram_ctrl_0 ]
-  set_property CONFIG.SINGLE_PORT_BRAM {1} $axi_bram_ctrl_0
-
 
   # Create instance: axis_variable_0, and set properties
   set axis_variable_0 [ create_bd_cell -type ip -vlnv pavel-demin:user:axis_variable:1.0 axis_variable_0 ]
@@ -435,21 +434,19 @@ proc create_hier_cell_waveform_awg1 { parentCell nameHier } {
 
 
   # Create interface connections
-  connect_bd_intf_net -intf_net awg_bram_1 [get_bd_intf_pins S_AXI] [get_bd_intf_pins axi_bram_ctrl_0/S_AXI]
-  connect_bd_intf_net -intf_net axi_bram_ctrl_0_BRAM_PORTA [get_bd_intf_pins axi_bram_ctrl_0/BRAM_PORTA] [get_bd_intf_pins blk_mem_gen_0/BRAM_PORTA]
+  connect_bd_intf_net -intf_net awg_bram_1 [get_bd_intf_pins awg_bram] [get_bd_intf_pins blk_mem_gen_0/BRAM_PORTA]
   connect_bd_intf_net -intf_net axis_variable_0_M_AXIS [get_bd_intf_pins axis_variable_0/M_AXIS] [get_bd_intf_pins dds_compiler_0/S_AXIS_CONFIG]
 
   # Create port connections
+  connect_bd_net -net amplitude_1  [get_bd_pins amplitude] \
+  [get_bd_pins wave_awg_composer_0/amplitude]
   connect_bd_net -net aresetn_1  [get_bd_pins aresetn] \
   [get_bd_pins axis_variable_0/aresetn] \
   [get_bd_pins dds_compiler_0/aresetn] \
   [get_bd_pins wave_awg_composer_0/aresetn]
   connect_bd_net -net blk_mem_gen_0_doutb  [get_bd_pins blk_mem_gen_0/doutb] \
   [get_bd_pins wave_awg_composer_0/wave_in]
-  connect_bd_net -net bram_aresetn_1  [get_bd_pins bram_aresetn] \
-  [get_bd_pins axi_bram_ctrl_0/s_axi_aresetn]
   connect_bd_net -net clk_wiz_0_clk_internal  [get_bd_pins aclk] \
-  [get_bd_pins axi_bram_ctrl_0/s_axi_aclk] \
   [get_bd_pins axis_variable_0/aclk] \
   [get_bd_pins blk_mem_gen_0/clkb] \
   [get_bd_pins dds_compiler_0/aclk] \
@@ -517,21 +514,16 @@ proc create_hier_cell_waveform_awg { parentCell nameHier } {
   current_bd_instance $hier_obj
 
   # Create interface pins
-  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 S_AXI
+  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:bram_rtl:1.0 awg_bram
 
 
   # Create pins
   create_bd_pin -dir O -from 15 -to 0 S
   create_bd_pin -dir I -type clk aclk
   create_bd_pin -dir I -type rst aresetn
-  create_bd_pin -dir I bram_aresetn
+  create_bd_pin -dir I -from 15 -to 0 amplitude
   create_bd_pin -dir I -from 47 -to 0 freq
   create_bd_pin -dir I -from 47 -to 0 phase
-
-  # Create instance: axi_bram_ctrl_0, and set properties
-  set axi_bram_ctrl_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_bram_ctrl:4.1 axi_bram_ctrl_0 ]
-  set_property CONFIG.SINGLE_PORT_BRAM {1} $axi_bram_ctrl_0
-
 
   # Create instance: axis_variable_0, and set properties
   set axis_variable_0 [ create_bd_cell -type ip -vlnv pavel-demin:user:axis_variable:1.0 axis_variable_0 ]
@@ -634,13 +626,13 @@ proc create_hier_cell_waveform_awg { parentCell nameHier } {
 
 
   # Create interface connections
-  connect_bd_intf_net -intf_net S_AXI_1 [get_bd_intf_pins S_AXI] [get_bd_intf_pins axi_bram_ctrl_0/S_AXI]
-  connect_bd_intf_net -intf_net axi_bram_ctrl_0_BRAM_PORTA [get_bd_intf_pins axi_bram_ctrl_0/BRAM_PORTA] [get_bd_intf_pins blk_mem_gen_0/BRAM_PORTA]
+  connect_bd_intf_net -intf_net awg_bram_1 [get_bd_intf_pins awg_bram] [get_bd_intf_pins blk_mem_gen_0/BRAM_PORTA]
   connect_bd_intf_net -intf_net axis_variable_0_M_AXIS [get_bd_intf_pins axis_variable_0/M_AXIS] [get_bd_intf_pins dds_compiler_0/S_AXIS_CONFIG]
 
   # Create port connections
+  connect_bd_net -net amplitude_1  [get_bd_pins amplitude] \
+  [get_bd_pins wave_awg_composer_0/amplitude]
   connect_bd_net -net aclk_1  [get_bd_pins aclk] \
-  [get_bd_pins axi_bram_ctrl_0/s_axi_aclk] \
   [get_bd_pins axis_variable_0/aclk] \
   [get_bd_pins blk_mem_gen_0/clkb] \
   [get_bd_pins dds_compiler_0/aclk] \
@@ -651,8 +643,6 @@ proc create_hier_cell_waveform_awg { parentCell nameHier } {
   [get_bd_pins wave_awg_composer_0/aresetn]
   connect_bd_net -net blk_mem_gen_0_doutb  [get_bd_pins blk_mem_gen_0/doutb] \
   [get_bd_pins wave_awg_composer_0/wave_in]
-  connect_bd_net -net bram_aresetn_1  [get_bd_pins bram_aresetn] \
-  [get_bd_pins axi_bram_ctrl_0/s_axi_aresetn]
   connect_bd_net -net dds_compiler_0_m_axis_phase_tdata  [get_bd_pins dds_compiler_0/m_axis_phase_tdata] \
   [get_bd_pins element_slice/Din] \
   [get_bd_pins odd_slice/Din]
@@ -676,154 +666,6 @@ proc create_hier_cell_waveform_awg { parentCell nameHier } {
   [get_bd_pins to_32_bit_address/In2]
   connect_bd_net -net xlconstant_1_dout  [get_bd_pins xlconstant_1/dout] \
   [get_bd_pins to_32_bit_address/In0]
-
-  # Restore current instance
-  current_bd_instance $oldCurInst
-}
-
-# Hierarchical cell: sign_extend_B
-proc create_hier_cell_sign_extend_B { parentCell nameHier } {
-
-  variable script_folder
-
-  if { $parentCell eq "" || $nameHier eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2092 -severity "ERROR" "create_hier_cell_sign_extend_B() - Empty argument(s)!"}
-     return
-  }
-
-  # Get object for parentCell
-  set parentObj [get_bd_cells $parentCell]
-  if { $parentObj == "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2090 -severity "ERROR" "Unable to find parent cell <$parentCell>!"}
-     return
-  }
-
-  # Make sure parentObj is hier blk
-  set parentType [get_property TYPE $parentObj]
-  if { $parentType ne "hier" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2091 -severity "ERROR" "Parent <$parentObj> has TYPE = <$parentType>. Expected to be <hier>."}
-     return
-  }
-
-  # Save current instance; Restore later
-  set oldCurInst [current_bd_instance .]
-
-  # Set parent object as current
-  current_bd_instance $parentObj
-
-  # Create cell and set as current instance
-  set hier_obj [create_bd_cell -type hier $nameHier]
-  current_bd_instance $hier_obj
-
-  # Create interface pins
-
-  # Create pins
-  create_bd_pin -dir I -from 13 -to 0 In0
-  create_bd_pin -dir O -from 15 -to 0 dout
-
-  # Create instance: xlconcat_2, and set properties
-  set xlconcat_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 xlconcat_2 ]
-  set_property -dict [list \
-    CONFIG.IN0_WIDTH {14} \
-    CONFIG.IN1_WIDTH {1} \
-    CONFIG.IN2_WIDTH {1} \
-    CONFIG.NUM_PORTS {3} \
-  ] $xlconcat_2
-
-
-  # Create instance: xlslice_2, and set properties
-  set xlslice_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_2 ]
-  set_property -dict [list \
-    CONFIG.DIN_FROM {13} \
-    CONFIG.DIN_TO {13} \
-    CONFIG.DIN_WIDTH {14} \
-    CONFIG.DOUT_WIDTH {1} \
-  ] $xlslice_2
-
-
-  # Create port connections
-  connect_bd_net -net red_pitaya_dfilt1_A_adc_dat_o  [get_bd_pins In0] \
-  [get_bd_pins xlconcat_2/In0] \
-  [get_bd_pins xlslice_2/Din]
-  connect_bd_net -net xlconcat_2_dout  [get_bd_pins xlconcat_2/dout] \
-  [get_bd_pins dout]
-  connect_bd_net -net xlslice_2_Dout  [get_bd_pins xlslice_2/Dout] \
-  [get_bd_pins xlconcat_2/In1] \
-  [get_bd_pins xlconcat_2/In2]
-
-  # Restore current instance
-  current_bd_instance $oldCurInst
-}
-
-# Hierarchical cell: sign_extend_A
-proc create_hier_cell_sign_extend_A { parentCell nameHier } {
-
-  variable script_folder
-
-  if { $parentCell eq "" || $nameHier eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2092 -severity "ERROR" "create_hier_cell_sign_extend_A() - Empty argument(s)!"}
-     return
-  }
-
-  # Get object for parentCell
-  set parentObj [get_bd_cells $parentCell]
-  if { $parentObj == "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2090 -severity "ERROR" "Unable to find parent cell <$parentCell>!"}
-     return
-  }
-
-  # Make sure parentObj is hier blk
-  set parentType [get_property TYPE $parentObj]
-  if { $parentType ne "hier" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2091 -severity "ERROR" "Parent <$parentObj> has TYPE = <$parentType>. Expected to be <hier>."}
-     return
-  }
-
-  # Save current instance; Restore later
-  set oldCurInst [current_bd_instance .]
-
-  # Set parent object as current
-  current_bd_instance $parentObj
-
-  # Create cell and set as current instance
-  set hier_obj [create_bd_cell -type hier $nameHier]
-  current_bd_instance $hier_obj
-
-  # Create interface pins
-
-  # Create pins
-  create_bd_pin -dir I -from 13 -to 0 In0
-  create_bd_pin -dir O -from 15 -to 0 dout
-
-  # Create instance: xlconcat_2, and set properties
-  set xlconcat_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 xlconcat_2 ]
-  set_property -dict [list \
-    CONFIG.IN0_WIDTH {14} \
-    CONFIG.IN1_WIDTH {1} \
-    CONFIG.IN2_WIDTH {1} \
-    CONFIG.NUM_PORTS {3} \
-  ] $xlconcat_2
-
-
-  # Create instance: xlslice_2, and set properties
-  set xlslice_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_2 ]
-  set_property -dict [list \
-    CONFIG.DIN_FROM {13} \
-    CONFIG.DIN_TO {13} \
-    CONFIG.DIN_WIDTH {14} \
-    CONFIG.DOUT_WIDTH {1} \
-  ] $xlslice_2
-
-
-  # Create port connections
-  connect_bd_net -net red_pitaya_dfilt1_A_adc_dat_o  [get_bd_pins In0] \
-  [get_bd_pins xlconcat_2/In0] \
-  [get_bd_pins xlslice_2/Din]
-  connect_bd_net -net xlconcat_2_dout  [get_bd_pins xlconcat_2/dout] \
-  [get_bd_pins dout]
-  connect_bd_net -net xlslice_2_Dout  [get_bd_pins xlslice_2/Dout] \
-  [get_bd_pins xlconcat_2/In1] \
-  [get_bd_pins xlconcat_2/In2]
 
   # Restore current instance
   current_bd_instance $oldCurInst
@@ -864,7 +706,7 @@ proc create_hier_cell_signal_compose1 { parentCell nameHier } {
   current_bd_instance $hier_obj
 
   # Create interface pins
-  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 awg_bram
+  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:bram_rtl:1.0 awg_bram
 
 
   # Create pins
@@ -872,7 +714,7 @@ proc create_hier_cell_signal_compose1 { parentCell nameHier } {
   create_bd_pin -dir O -from 15 -to 0 -type data S
   create_bd_pin -dir I -type clk aclk
   create_bd_pin -dir I -type rst aresetn
-  create_bd_pin -dir I bram_aresetn
+  create_bd_pin -dir I -from 191 -to 0 chirp_cfgs
   create_bd_pin -dir I disable_dac
   create_bd_pin -dir I enable_ramping
   create_bd_pin -dir O -from 0 -to 0 m_axis_data_tvalid_1
@@ -979,14 +821,39 @@ proc create_hier_cell_signal_compose1 { parentCell nameHier } {
   # Create instance: xlconstant_0, and set properties
   set xlconstant_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 xlconstant_0 ]
 
+  # Create instance: chirp_cfg_0, and set properties
+  set chirp_cfg_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_cfg_0 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {63} \
+    CONFIG.DIN_TO {0} \
+    CONFIG.DIN_WIDTH {192} \
+    CONFIG.DOUT_WIDTH {64} \
+  ] $chirp_cfg_0
+
+  # Create instance: chirp_cfg_1, and set properties
+  set chirp_cfg_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_cfg_1 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {127} \
+    CONFIG.DIN_TO {64} \
+    CONFIG.DIN_WIDTH {192} \
+    CONFIG.DOUT_WIDTH {64} \
+  ] $chirp_cfg_1
+
+  # Create instance: chirp_cfg_2, and set properties
+  set chirp_cfg_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_cfg_2 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {191} \
+    CONFIG.DIN_TO {128} \
+    CONFIG.DIN_WIDTH {192} \
+    CONFIG.DOUT_WIDTH {64} \
+  ] $chirp_cfg_2
+
   # Create interface connections
-  connect_bd_intf_net -intf_net awg_bram_1 [get_bd_intf_pins awg_bram] [get_bd_intf_pins waveform_awg1/S_AXI]
+  connect_bd_intf_net -intf_net awg_bram_1 [get_bd_intf_pins awg_bram] [get_bd_intf_pins waveform_awg1/awg_bram]
 
   # Create port connections
   connect_bd_net -net Din_1  [get_bd_pins Din] \
   [get_bd_pins signal_cfg_slice_0/cfg_data]
-  connect_bd_net -net bram_aresetn_1  [get_bd_pins bram_aresetn] \
-  [get_bd_pins waveform_awg1/bram_aresetn]
   connect_bd_net -net clk_wiz_0_clk_internal  [get_bd_pins aclk] \
   [get_bd_pins signal_calib_0/aclk] \
   [get_bd_pins signal_composer_0/clk] \
@@ -1044,6 +911,8 @@ proc create_hier_cell_signal_compose1 { parentCell nameHier } {
   [get_bd_pins waveform_gen_2/freq]
   connect_bd_net -net signal_cfg_slice_0_comp_2_phase  [get_bd_pins signal_cfg_slice_0/comp_2_phase] \
   [get_bd_pins waveform_gen_2/phase]
+  connect_bd_net -net signal_cfg_slice_0_comp_3_amp  [get_bd_pins signal_cfg_slice_0/comp_3_amp] \
+  [get_bd_pins waveform_awg1/amplitude]
   connect_bd_net -net signal_cfg_slice_0_comp_3_freq  [get_bd_pins signal_cfg_slice_0/comp_3_freq] \
   [get_bd_pins waveform_awg1/freq]
   connect_bd_net -net signal_cfg_slice_0_comp_3_phase  [get_bd_pins signal_cfg_slice_0/comp_3_phase] \
@@ -1078,6 +947,17 @@ proc create_hier_cell_signal_compose1 { parentCell nameHier } {
   [get_bd_pins signal_composer_0/wave2]
   connect_bd_net -net xlconstant_0_dout  [get_bd_pins xlconstant_0/dout] \
   [get_bd_pins signal_composer_0/valid3]
+
+  connect_bd_net -net chirp_cfgs_1  [get_bd_pins chirp_cfgs] \
+  [get_bd_pins chirp_cfg_0/Din] \
+  [get_bd_pins chirp_cfg_1/Din] \
+  [get_bd_pins chirp_cfg_2/Din]
+  connect_bd_net -net chirp_cfg_0_Dout  [get_bd_pins chirp_cfg_0/Dout] \
+  [get_bd_pins waveform_gen_0/chirp_cfg]
+  connect_bd_net -net chirp_cfg_1_Dout  [get_bd_pins chirp_cfg_1/Dout] \
+  [get_bd_pins waveform_gen_1/chirp_cfg]
+  connect_bd_net -net chirp_cfg_2_Dout  [get_bd_pins chirp_cfg_2/Dout] \
+  [get_bd_pins waveform_gen_2/chirp_cfg]
 
   # Restore current instance
   current_bd_instance $oldCurInst
@@ -1118,7 +998,7 @@ proc create_hier_cell_signal_compose { parentCell nameHier } {
   current_bd_instance $hier_obj
 
   # Create interface pins
-  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 awg_bram
+  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:bram_rtl:1.0 awg_bram
 
 
   # Create pins
@@ -1126,7 +1006,7 @@ proc create_hier_cell_signal_compose { parentCell nameHier } {
   create_bd_pin -dir O -from 15 -to 0 -type data S
   create_bd_pin -dir I -type clk aclk
   create_bd_pin -dir I -type rst aresetn
-  create_bd_pin -dir I bram_aresetn
+  create_bd_pin -dir I -from 191 -to 0 chirp_cfgs
   create_bd_pin -dir I disable_dac
   create_bd_pin -dir I enable_ramping
   create_bd_pin -dir O -from 0 -to 0 m_axis_data_tvalid_1
@@ -1233,8 +1113,35 @@ proc create_hier_cell_signal_compose { parentCell nameHier } {
   # Create instance: xlconstant_0, and set properties
   set xlconstant_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 xlconstant_0 ]
 
+  # Create instance: chirp_cfg_0, and set properties
+  set chirp_cfg_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_cfg_0 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {63} \
+    CONFIG.DIN_TO {0} \
+    CONFIG.DIN_WIDTH {192} \
+    CONFIG.DOUT_WIDTH {64} \
+  ] $chirp_cfg_0
+
+  # Create instance: chirp_cfg_1, and set properties
+  set chirp_cfg_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_cfg_1 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {127} \
+    CONFIG.DIN_TO {64} \
+    CONFIG.DIN_WIDTH {192} \
+    CONFIG.DOUT_WIDTH {64} \
+  ] $chirp_cfg_1
+
+  # Create instance: chirp_cfg_2, and set properties
+  set chirp_cfg_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_cfg_2 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {191} \
+    CONFIG.DIN_TO {128} \
+    CONFIG.DIN_WIDTH {192} \
+    CONFIG.DOUT_WIDTH {64} \
+  ] $chirp_cfg_2
+
   # Create interface connections
-  connect_bd_intf_net -intf_net awg_bram_1 [get_bd_intf_pins awg_bram] [get_bd_intf_pins waveform_awg/S_AXI]
+  connect_bd_intf_net -intf_net awg_bram_1 [get_bd_intf_pins awg_bram] [get_bd_intf_pins waveform_awg/awg_bram]
 
   # Create port connections
   connect_bd_net -net Din_1  [get_bd_pins Din] \
@@ -1253,8 +1160,6 @@ proc create_hier_cell_signal_compose { parentCell nameHier } {
   [get_bd_pins waveform_gen_0/aresetn] \
   [get_bd_pins waveform_gen_1/aresetn] \
   [get_bd_pins waveform_gen_2/aresetn]
-  connect_bd_net -net bram_aresetn_1  [get_bd_pins bram_aresetn] \
-  [get_bd_pins waveform_awg/bram_aresetn]
   connect_bd_net -net disable_dac_1  [get_bd_pins disable_dac] \
   [get_bd_pins signal_composer_0/disable_dac]
   connect_bd_net -net offset_1  [get_bd_pins offset] \
@@ -1298,6 +1203,8 @@ proc create_hier_cell_signal_compose { parentCell nameHier } {
   [get_bd_pins waveform_gen_2/freq]
   connect_bd_net -net signal_cfg_slice_0_comp_2_phase  [get_bd_pins signal_cfg_slice_0/comp_2_phase] \
   [get_bd_pins waveform_gen_2/phase]
+  connect_bd_net -net signal_cfg_slice_0_comp_3_amp  [get_bd_pins signal_cfg_slice_0/comp_3_amp] \
+  [get_bd_pins waveform_awg/amplitude]
   connect_bd_net -net signal_cfg_slice_0_comp_3_freq  [get_bd_pins signal_cfg_slice_0/comp_3_freq] \
   [get_bd_pins waveform_awg/freq]
   connect_bd_net -net signal_cfg_slice_0_comp_3_phase  [get_bd_pins signal_cfg_slice_0/comp_3_phase] \
@@ -1332,6 +1239,17 @@ proc create_hier_cell_signal_compose { parentCell nameHier } {
   [get_bd_pins signal_composer_0/wave2]
   connect_bd_net -net xlconstant_0_dout  [get_bd_pins xlconstant_0/dout] \
   [get_bd_pins signal_composer_0/valid3]
+
+  connect_bd_net -net chirp_cfgs_1  [get_bd_pins chirp_cfgs] \
+  [get_bd_pins chirp_cfg_0/Din] \
+  [get_bd_pins chirp_cfg_1/Din] \
+  [get_bd_pins chirp_cfg_2/Din]
+  connect_bd_net -net chirp_cfg_0_Dout  [get_bd_pins chirp_cfg_0/Dout] \
+  [get_bd_pins waveform_gen_0/chirp_cfg]
+  connect_bd_net -net chirp_cfg_1_Dout  [get_bd_pins chirp_cfg_1/Dout] \
+  [get_bd_pins waveform_gen_1/chirp_cfg]
+  connect_bd_net -net chirp_cfg_2_Dout  [get_bd_pins chirp_cfg_2/Dout] \
+  [get_bd_pins waveform_gen_2/chirp_cfg]
 
   # Restore current instance
   current_bd_instance $oldCurInst
@@ -1385,6 +1303,7 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
   create_bd_pin -dir I enableFIR
   create_bd_pin -dir I -type rst keep_alive_aresetn
   create_bd_pin -dir I s_axis_data_tvalid
+  create_bd_pin -dir O -from 1 -to 0 fir_saturated
   create_bd_pin -dir O -from 63 -to 0 sts_data
 
   # Create instance: axis_dwidth_converter_0, and set properties
@@ -1443,7 +1362,7 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
     CONFIG.Filter_Type {Decimation} \
     CONFIG.Fixed_Or_Initial_Rate {8} \
     CONFIG.HAS_ARESETN {true} \
-    CONFIG.Input_Data_Width {14} \
+    CONFIG.Input_Data_Width {16} \
     CONFIG.Input_Sample_Frequency {125} \
     CONFIG.Maximum_Rate {8192} \
     CONFIG.Minimum_Rate {4} \
@@ -1462,7 +1381,7 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
     CONFIG.Filter_Type {Decimation} \
     CONFIG.Fixed_Or_Initial_Rate {8} \
     CONFIG.HAS_ARESETN {true} \
-    CONFIG.Input_Data_Width {14} \
+    CONFIG.Input_Data_Width {16} \
     CONFIG.Input_Sample_Frequency {125} \
     CONFIG.Maximum_Rate {8192} \
     CONFIG.Minimum_Rate {4} \
@@ -1493,7 +1412,7 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
     CONFIG.Coefficient_Fractional_Bits {24} \
     CONFIG.Coefficient_Sets {1} \
     CONFIG.Coefficient_Sign {Signed} \
-    CONFIG.Coefficient_Structure {Non_Symmetric} \
+    CONFIG.Coefficient_Structure {Symmetric} \
     CONFIG.Coefficient_Width {24} \
     CONFIG.ColumnConfig {12} \
     CONFIG.Data_Fractional_Bits {0} \
@@ -1516,12 +1435,17 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
   ] $fir_compiler_1
 
 
-  # Create instance: sign_extend_A
-  create_hier_cell_sign_extend_A $hier_obj sign_extend_A
-
-  # Create instance: sign_extend_B
-  create_hier_cell_sign_extend_B $hier_obj sign_extend_B
-
+  # Create instance: fir_saturate_0, and set properties
+  set block_name fir_saturate
+  set block_cell_name fir_saturate_0
+  if { [catch {set fir_saturate_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   } elseif { $fir_saturate_0 eq "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   }
+  
   # Create instance: util_vector_logic_0, and set properties
   set util_vector_logic_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 util_vector_logic_0 ]
   set_property -dict [list \
@@ -1538,9 +1462,6 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
   # Create instance: xlconcat_1, and set properties
   set xlconcat_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 xlconcat_1 ]
 
-  # Create instance: xlconcat_3, and set properties
-  set xlconcat_3 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 xlconcat_3 ]
-
   # Create instance: xlconstant_2, and set properties
   set xlconstant_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 xlconstant_2 ]
   set_property -dict [list \
@@ -1549,39 +1470,20 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
   ] $xlconstant_2
 
 
-  # Create instance: xlslice_0, and set properties
-  set xlslice_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_0 ]
-  set_property -dict [list \
-    CONFIG.DIN_FROM {15} \
-    CONFIG.DIN_WIDTH {48} \
-    CONFIG.DOUT_WIDTH {16} \
-  ] $xlslice_0
-
-
-  # Create instance: xlslice_1, and set properties
-  set xlslice_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_1 ]
-  set_property -dict [list \
-    CONFIG.DIN_FROM {39} \
-    CONFIG.DIN_TO {24} \
-    CONFIG.DIN_WIDTH {48} \
-    CONFIG.DOUT_WIDTH {16} \
-  ] $xlslice_1
-
-
   # Create instance: xlslice_A, and set properties
   set xlslice_A [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_A ]
   set_property -dict [list \
-    CONFIG.DIN_FROM {13} \
-    CONFIG.DOUT_WIDTH {14} \
+    CONFIG.DIN_FROM {15} \
+    CONFIG.DOUT_WIDTH {16} \
   ] $xlslice_A
 
 
   # Create instance: xlslice_B, and set properties
   set xlslice_B [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_B ]
   set_property -dict [list \
-    CONFIG.DIN_FROM {29} \
+    CONFIG.DIN_FROM {31} \
     CONFIG.DIN_TO {16} \
-    CONFIG.DOUT_WIDTH {14} \
+    CONFIG.DOUT_WIDTH {16} \
   ] $xlslice_B
 
 
@@ -1609,8 +1511,8 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
   connect_bd_intf_net -intf_net axis_variable_decimation_B_M_AXIS [get_bd_intf_pins axis_variable_decimation_B/M_AXIS] [get_bd_intf_pins cic_compiler_B/S_AXIS_CONFIG]
 
   # Create port connections
-  connect_bd_net -net In0_1  [get_bd_pins xlslice_A/Dout] \
-  [get_bd_pins sign_extend_A/In0]
+  connect_bd_net -net xlslice_A_Dout  [get_bd_pins xlslice_A/Dout] \
+  [get_bd_pins cic_compiler_A/s_axis_data_tdata]
   connect_bd_net -net aresetn3_1  [get_bd_pins keep_alive_aresetn] \
   [get_bd_pins util_vector_logic_1/Op2]
   connect_bd_net -net axis_ram_writer_1_sts_total_data  [get_bd_pins axis_ram_writer_1/sts_total_data] \
@@ -1646,12 +1548,15 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
   [get_bd_pins axis_variable_decimation_B/cfg_data]
   connect_bd_net -net enableFIR_1  [get_bd_pins enableFIR] \
   [get_bd_pins bypass_multiplexer_0/idx] \
-  [get_bd_pins bypass_multiplexer_1/idx]
+  [get_bd_pins bypass_multiplexer_1/idx] \
+  [get_bd_pins fir_saturate_0/enable]
   connect_bd_net -net fir_compiler_1_m_axis_data_tdata  [get_bd_pins fir_compiler_1/m_axis_data_tdata] \
-  [get_bd_pins xlslice_0/Din] \
-  [get_bd_pins xlslice_1/Din]
+  [get_bd_pins fir_saturate_0/din]
   connect_bd_net -net fir_compiler_1_m_axis_data_tvalid  [get_bd_pins fir_compiler_1/m_axis_data_tvalid] \
-  [get_bd_pins bypass_multiplexer_1/insignal0]
+  [get_bd_pins bypass_multiplexer_1/insignal0] \
+  [get_bd_pins fir_saturate_0/din_valid]
+  connect_bd_net -net fir_saturate_0_saturated  [get_bd_pins fir_saturate_0/saturated] \
+  [get_bd_pins fir_saturated]
   connect_bd_net -net rst_ps7_0_125M_peripheral_aresetn  [get_bd_pins aresetn] \
   [get_bd_pins axis_dwidth_converter_0/aresetn] \
   [get_bd_pins axis_variable_decimation_A/aresetn] \
@@ -1662,10 +1567,6 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
   [get_bd_pins cic_compiler_B/aresetn] \
   [get_bd_pins fir_compiler_1/aresetn] \
   [get_bd_pins util_vector_logic_1/Op1]
-  connect_bd_net -net sign_extend_A_dout  [get_bd_pins sign_extend_A/dout] \
-  [get_bd_pins cic_compiler_A/s_axis_data_tdata]
-  connect_bd_net -net sign_extend_B_dout  [get_bd_pins sign_extend_B/dout] \
-  [get_bd_pins cic_compiler_B/s_axis_data_tdata]
   connect_bd_net -net util_vector_logic_0_Res  [get_bd_pins util_vector_logic_0/Res] \
   [get_bd_pins bypass_multiplexer_1/insignal1] \
   [get_bd_pins fir_compiler_1/s_axis_data_tvalid]
@@ -1678,16 +1579,12 @@ proc create_hier_cell_write_to_ram { parentCell nameHier } {
   [get_bd_pins axis_dwidth_converter_0/s_axis_tdata] \
   [get_bd_pins xlslice_out_A/Din] \
   [get_bd_pins xlslice_out_B/Din]
-  connect_bd_net -net xlconcat_3_dout1  [get_bd_pins xlconcat_3/dout] \
+  connect_bd_net -net fir_saturate_0_dout  [get_bd_pins fir_saturate_0/dout] \
   [get_bd_pins bypass_multiplexer_0/insignal0]
   connect_bd_net -net xlconstant_2_dout  [get_bd_pins xlconstant_2/dout] \
   [get_bd_pins axis_ram_writer_1/cfg_data]
-  connect_bd_net -net xlslice_0_Dout  [get_bd_pins xlslice_0/Dout] \
-  [get_bd_pins xlconcat_3/In0]
-  connect_bd_net -net xlslice_1_Dout  [get_bd_pins xlslice_1/Dout] \
-  [get_bd_pins xlconcat_3/In1]
   connect_bd_net -net xlslice_B_Dout  [get_bd_pins xlslice_B/Dout] \
-  [get_bd_pins sign_extend_B/In0]
+  [get_bd_pins cic_compiler_B/s_axis_data_tdata]
   connect_bd_net -net xlslice_out_A_Dout  [get_bd_pins xlslice_out_A/Dout] \
   [get_bd_pins adc_out_A]
   connect_bd_net -net xlslice_out_B_Dout  [get_bd_pins xlslice_out_B/Dout] \
@@ -1740,26 +1637,36 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
 
   create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 S_AXI_HP0
 
-  create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 awg_0_bram
+  create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:bram_rtl:1.0 awg_0_bram
 
-  create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 awg_1_bram
+  create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:bram_rtl:1.0 awg_1_bram
 
-  create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 seq_bram
+  create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:bram_rtl:1.0 seq_bram
 
 
   # Create pins
   create_bd_pin -dir O -type clk FCLK_CLK0
+  create_bd_pin -dir O -type clk FCLK_CLK1
   create_bd_pin -dir O -type rst FCLK_RESET0_N
   create_bd_pin -dir I -type clk S_AXI_HP0_ACLK
   create_bd_pin -dir I -from 63 -to 0 adc_sts
   create_bd_pin -dir O -from 127 -to 0 cfg_data
+  create_bd_pin -dir O clk_in_sel
+  create_bd_pin -dir O clk_ok
   create_bd_pin -dir O -from 95 -to 0 counter_trigger_cfg
+  create_bd_pin -dir O -from 735 -to 0 ctrl_cfg
   create_bd_pin -dir I -from 63 -to 0 counter_trigger_sts
   create_bd_pin -dir I -from 31 -to 0 curr_pdm_values
   create_bd_pin -dir O -from 1663 -to 0 dac_cfg
   create_bd_pin -dir I dcm_locked
+  create_bd_pin -dir I dio0_n
+  create_bd_pin -dir O is_primary
+  create_bd_pin -dir I locked1
+  create_bd_pin -dir O -type rst mmcm0_reset
+  create_bd_pin -dir O -type rst mmcm1_reset
   create_bd_pin -dir O -from 0 -to 0 -type rst peripheral_aresetn
   create_bd_pin -dir I -from 31 -to 0 reset_sts
+  create_bd_pin -dir O sata_clk_sel
   create_bd_pin -dir I -from 31 -to 0 sts_data
 
   # Create instance: axi_cfg_register_cfg, and set properties
@@ -1778,6 +1685,14 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   ] $axi_cfg_register_counter_trigger
 
 
+  # Create instance: axi_cfg_register_ctrl, and set properties
+  set axi_cfg_register_ctrl [ create_bd_cell -type ip -vlnv pavel-demin:user:axi_cfg_register:1.0 axi_cfg_register_ctrl ]
+  set_property -dict [list \
+    CONFIG.AXI_ADDR_WIDTH {32} \
+    CONFIG.CFG_DATA_WIDTH {736} \
+  ] $axi_cfg_register_ctrl
+
+
   # Create instance: axi_cfg_register_dac, and set properties
   set axi_cfg_register_dac [ create_bd_cell -type ip -vlnv pavel-demin:user:axi_cfg_register:1.0 axi_cfg_register_dac ]
   set_property -dict [list \
@@ -1786,17 +1701,25 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   ] $axi_cfg_register_dac
 
 
+  # Create instance: axi_gp_guard_0, and set properties
+  set block_name axi_gp_guard
+  set block_cell_name axi_gp_guard_0
+  if { [catch {set axi_gp_guard_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   } elseif { $axi_gp_guard_0 eq "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   }
+    set_property CONFIG.HAS_REGS {1} $axi_gp_guard_0
+
+
   # Create instance: axi_interconnect_0, and set properties
   set axi_interconnect_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_interconnect:2.1 axi_interconnect_0 ]
-  set_property CONFIG.NUM_MI {10} $axi_interconnect_0
-
-
-  # Create instance: axi_interconnect_1, and set properties
-  set axi_interconnect_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_interconnect:2.1 axi_interconnect_1 ]
   set_property -dict [list \
-    CONFIG.NUM_MI {3} \
-    CONFIG.STRATEGY {1} \
-  ] $axi_interconnect_1
+    CONFIG.M00_HAS_REGSLICE {1} \
+    CONFIG.NUM_MI {11} \
+  ] $axi_interconnect_0
 
 
   # Create instance: axi_sts_register_DIOIn, and set properties
@@ -1847,10 +1770,34 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   ] $axi_sts_register_reset
 
 
+  # Create instance: clk_supervisor_0, and set properties
+  set block_name clk_supervisor
+  set block_cell_name clk_supervisor_0
+  if { [catch {set clk_supervisor_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   } elseif { $clk_supervisor_0 eq "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   }
+
+  # Create instance: gp1_bram_0, and set properties
+  set block_name gp1_bram
+  set block_cell_name gp1_bram_0
+  if { [catch {set gp1_bram_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   } elseif { $gp1_bram_0 eq "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   }
+
   # Create instance: image_version, and set properties
+  # Bits [15:0]: image version. Bit 24: clock supervisor and AXI guard present
+  # (status and control at 0x4000A000).
   set image_version [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 image_version ]
   set_property -dict [list \
-    CONFIG.CONST_VAL {11} \
+    CONFIG.CONST_VAL {16777228} \
     CONFIG.CONST_WIDTH {32} \
   ] $image_version
 
@@ -1864,7 +1811,7 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
     CONFIG.PCW_ACT_ENET0_PERIPHERAL_FREQMHZ {10.000000} \
     CONFIG.PCW_ACT_ENET1_PERIPHERAL_FREQMHZ {10.000000} \
     CONFIG.PCW_ACT_FPGA0_PERIPHERAL_FREQMHZ {50.000000} \
-    CONFIG.PCW_ACT_FPGA1_PERIPHERAL_FREQMHZ {10.000000} \
+    CONFIG.PCW_ACT_FPGA1_PERIPHERAL_FREQMHZ {125.000000} \
     CONFIG.PCW_ACT_FPGA2_PERIPHERAL_FREQMHZ {10.000000} \
     CONFIG.PCW_ACT_FPGA3_PERIPHERAL_FREQMHZ {10.000000} \
     CONFIG.PCW_ACT_PCAP_PERIPHERAL_FREQMHZ {200.000000} \
@@ -1893,7 +1840,7 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
     CONFIG.PCW_CAN_PERIPHERAL_CLKSRC {IO PLL} \
     CONFIG.PCW_CAN_PERIPHERAL_VALID {0} \
     CONFIG.PCW_CLK0_FREQ {50000000} \
-    CONFIG.PCW_CLK1_FREQ {10000000} \
+    CONFIG.PCW_CLK1_FREQ {125000000} \
     CONFIG.PCW_CLK2_FREQ {10000000} \
     CONFIG.PCW_CLK3_FREQ {10000000} \
     CONFIG.PCW_CPU_CPU_6X4X_MAX_RANGE {667} \
@@ -1912,7 +1859,7 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
     CONFIG.PCW_EN_CAN0 {0} \
     CONFIG.PCW_EN_CAN1 {0} \
     CONFIG.PCW_EN_CLK0_PORT {1} \
-    CONFIG.PCW_EN_CLK1_PORT {0} \
+    CONFIG.PCW_EN_CLK1_PORT {1} \
     CONFIG.PCW_EN_CLK2_PORT {0} \
     CONFIG.PCW_EN_CLK3_PORT {0} \
     CONFIG.PCW_EN_DDR {1} \
@@ -1968,11 +1915,13 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
     CONFIG.PCW_FCLK2_PERIPHERAL_CLKSRC {IO PLL} \
     CONFIG.PCW_FCLK3_PERIPHERAL_CLKSRC {IO PLL} \
     CONFIG.PCW_FCLK_CLK0_BUF {TRUE} \
+    CONFIG.PCW_FCLK_CLK1_BUF {FALSE} \
     CONFIG.PCW_FPGA0_PERIPHERAL_FREQMHZ {50} \
-    CONFIG.PCW_FPGA1_PERIPHERAL_FREQMHZ {50} \
+    CONFIG.PCW_FPGA1_PERIPHERAL_FREQMHZ {125} \
     CONFIG.PCW_FPGA2_PERIPHERAL_FREQMHZ {50} \
     CONFIG.PCW_FPGA3_PERIPHERAL_FREQMHZ {50} \
     CONFIG.PCW_FPGA_FCLK0_ENABLE {1} \
+    CONFIG.PCW_FPGA_FCLK1_ENABLE {1} \
     CONFIG.PCW_GPIO_EMIO_GPIO_ENABLE {0} \
     CONFIG.PCW_GPIO_MIO_GPIO_ENABLE {0} \
     CONFIG.PCW_GPIO_PERIPHERAL_ENABLE {0} \
@@ -2151,11 +2100,9 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   # Create instance: rst_ps7_0_125M, and set properties
   set rst_ps7_0_125M [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_ps7_0_125M ]
 
-  # Create instance: xlconstant_6, and set properties
-  set xlconstant_6 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 xlconstant_6 ]
-
   # Create interface connections
   connect_bd_intf_net -intf_net Conn1 [get_bd_intf_pins M02_AXI] [get_bd_intf_pins axi_interconnect_0/M02_AXI]
+  connect_bd_intf_net -intf_net axi_gp_guard_0_m_axi [get_bd_intf_pins axi_gp_guard_0/m_axi] [get_bd_intf_pins axi_interconnect_0/S00_AXI]
   connect_bd_intf_net -intf_net axi_interconnect_0_M00_AXI [get_bd_intf_pins axi_cfg_register_dac/S_AXI] [get_bd_intf_pins axi_interconnect_0/M00_AXI]
   connect_bd_intf_net -intf_net axi_interconnect_0_M01_AXI [get_bd_intf_pins axi_interconnect_0/M01_AXI] [get_bd_intf_pins axi_sts_register_adc/S_AXI]
   connect_bd_intf_net -intf_net axi_interconnect_0_M03_AXI [get_bd_intf_pins axi_interconnect_0/M03_AXI] [get_bd_intf_pins axi_sts_register_DIOIn/S_AXI]
@@ -2164,25 +2111,29 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   connect_bd_intf_net -intf_net axi_interconnect_0_M06_AXI [get_bd_intf_pins axi_interconnect_0/M06_AXI] [get_bd_intf_pins axi_sts_register_reset/S_AXI]
   connect_bd_intf_net -intf_net axi_interconnect_0_M07_AXI [get_bd_intf_pins axi_interconnect_0/M07_AXI] [get_bd_intf_pins axi_sts_register_counter_trigger/S_AXI]
   connect_bd_intf_net -intf_net axi_interconnect_0_M08_AXI [get_bd_intf_pins axi_cfg_register_counter_trigger/S_AXI] [get_bd_intf_pins axi_interconnect_0/M08_AXI]
+  connect_bd_intf_net -intf_net axi_interconnect_0_M10_AXI [get_bd_intf_pins axi_interconnect_0/M10_AXI] [get_bd_intf_pins axi_cfg_register_ctrl/S_AXI]
   connect_bd_intf_net -intf_net axi_interconnect_0_M09_AXI [get_bd_intf_pins axi_interconnect_0/M09_AXI] [get_bd_intf_pins axi_sts_register_image_version/S_AXI]
-  connect_bd_intf_net -intf_net axi_interconnect_1_M00_AXI [get_bd_intf_pins seq_bram] [get_bd_intf_pins axi_interconnect_1/M00_AXI]
-  connect_bd_intf_net -intf_net axi_interconnect_1_M01_AXI [get_bd_intf_pins awg_0_bram] [get_bd_intf_pins axi_interconnect_1/M01_AXI]
-  connect_bd_intf_net -intf_net axi_interconnect_1_M02_AXI [get_bd_intf_pins awg_1_bram] [get_bd_intf_pins axi_interconnect_1/M02_AXI]
+  connect_bd_intf_net -intf_net gp1_bram_0_awg0_bram [get_bd_intf_pins awg_0_bram] [get_bd_intf_pins gp1_bram_0/awg0_bram]
+  connect_bd_intf_net -intf_net gp1_bram_0_awg1_bram [get_bd_intf_pins awg_1_bram] [get_bd_intf_pins gp1_bram_0/awg1_bram]
+  connect_bd_intf_net -intf_net gp1_bram_0_seq_bram [get_bd_intf_pins seq_bram] [get_bd_intf_pins gp1_bram_0/seq_bram]
   connect_bd_intf_net -intf_net axis_ram_writer_0_m_axi [get_bd_intf_pins S_AXI_HP0] [get_bd_intf_pins processing_system7_0/S_AXI_HP0]
   connect_bd_intf_net -intf_net processing_system7_0_DDR [get_bd_intf_pins DDR] [get_bd_intf_pins processing_system7_0/DDR]
   connect_bd_intf_net -intf_net processing_system7_0_FIXED_IO [get_bd_intf_pins FIXED_IO] [get_bd_intf_pins processing_system7_0/FIXED_IO]
-  connect_bd_intf_net -intf_net processing_system7_0_M_AXI_GP0 [get_bd_intf_pins axi_interconnect_0/S00_AXI] [get_bd_intf_pins processing_system7_0/M_AXI_GP0]
-  connect_bd_intf_net -intf_net processing_system7_0_M_AXI_GP1 [get_bd_intf_pins axi_interconnect_1/S00_AXI] [get_bd_intf_pins processing_system7_0/M_AXI_GP1]
+  connect_bd_intf_net -intf_net processing_system7_0_M_AXI_GP0 [get_bd_intf_pins axi_gp_guard_0/s_axi] [get_bd_intf_pins processing_system7_0/M_AXI_GP0]
+  connect_bd_intf_net -intf_net processing_system7_0_M_AXI_GP1 [get_bd_intf_pins gp1_bram_0/s_axi] [get_bd_intf_pins processing_system7_0/M_AXI_GP1]
 
   # Create port connections
   connect_bd_net -net axi_cfg_register_1_cfg_data1  [get_bd_pins axi_cfg_register_dac/cfg_data] \
   [get_bd_pins dac_cfg]
   connect_bd_net -net axi_cfg_register_1_cfg_data2  [get_bd_pins axi_cfg_register_cfg/cfg_data] \
   [get_bd_pins cfg_data]
+  connect_bd_net -net axi_cfg_register_ctrl_cfg_data  [get_bd_pins axi_cfg_register_ctrl/cfg_data] \
+  [get_bd_pins ctrl_cfg]
   connect_bd_net -net axi_cfg_register_axi_sts_register_counter_trigger_cfg_data  [get_bd_pins axi_cfg_register_counter_trigger/cfg_data] \
   [get_bd_pins counter_trigger_cfg]
   connect_bd_net -net clk_wiz_0_clk_internal  [get_bd_pins S_AXI_HP0_ACLK] \
   [get_bd_pins axi_cfg_register_cfg/aclk] \
+  [get_bd_pins axi_cfg_register_ctrl/aclk] \
   [get_bd_pins axi_cfg_register_counter_trigger/aclk] \
   [get_bd_pins axi_cfg_register_dac/aclk] \
   [get_bd_pins axi_interconnect_0/ACLK] \
@@ -2196,36 +2147,81 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   [get_bd_pins axi_interconnect_0/M07_ACLK] \
   [get_bd_pins axi_interconnect_0/M08_ACLK] \
   [get_bd_pins axi_interconnect_0/M09_ACLK] \
-  [get_bd_pins axi_interconnect_0/S00_ACLK] \
-  [get_bd_pins axi_interconnect_1/ACLK] \
-  [get_bd_pins axi_interconnect_1/M00_ACLK] \
-  [get_bd_pins axi_interconnect_1/M01_ACLK] \
-  [get_bd_pins axi_interconnect_1/M02_ACLK] \
-  [get_bd_pins axi_interconnect_1/S00_ACLK] \
+  [get_bd_pins axi_interconnect_0/M10_ACLK] \
   [get_bd_pins axi_sts_register_DIOIn/aclk] \
   [get_bd_pins axi_sts_register_adc/aclk] \
   [get_bd_pins axi_sts_register_counter_trigger/aclk] \
   [get_bd_pins axi_sts_register_image_version/aclk] \
   [get_bd_pins axi_sts_register_pdm/aclk] \
   [get_bd_pins axi_sts_register_reset/aclk] \
-  [get_bd_pins processing_system7_0/M_AXI_GP0_ACLK] \
-  [get_bd_pins processing_system7_0/M_AXI_GP1_ACLK] \
+  [get_bd_pins clk_supervisor_0/clk_mon] \
   [get_bd_pins processing_system7_0/S_AXI_HP0_ACLK] \
   [get_bd_pins rst_ps7_0_125M/slowest_sync_clk]
   connect_bd_net -net clk_wiz_0_locked  [get_bd_pins dcm_locked] \
+  [get_bd_pins clk_supervisor_0/locked0]
+  connect_bd_net -net axi_gp_guard_0_blocked_evt  [get_bd_pins axi_gp_guard_0/blocked_evt] \
+  [get_bd_pins clk_supervisor_0/blocked0]
+  connect_bd_net -net axi_gp_guard_0_dead  [get_bd_pins axi_gp_guard_0/dead] \
+  [get_bd_pins clk_supervisor_0/dead0]
+  connect_bd_net -net axi_gp_guard_0_reg_clr  [get_bd_pins axi_gp_guard_0/reg_clr] \
+  [get_bd_pins clk_supervisor_0/clr]
+  connect_bd_net -net axi_gp_guard_0_reg_ctrl  [get_bd_pins axi_gp_guard_0/reg_ctrl] \
+  [get_bd_pins clk_supervisor_0/ctrl]
+  connect_bd_net -net axi_gp_guard_0_timeout_evt  [get_bd_pins axi_gp_guard_0/timeout_evt] \
+  [get_bd_pins clk_supervisor_0/timeout0]
+  connect_bd_net -net clk_supervisor_0_clk_in_sel  [get_bd_pins clk_supervisor_0/clk_in_sel] \
+  [get_bd_pins clk_in_sel]
+  connect_bd_net -net clk_supervisor_0_clk_ok  [get_bd_pins clk_supervisor_0/clk_ok] \
+  [get_bd_pins clk_ok] \
   [get_bd_pins rst_ps7_0_125M/dcm_locked]
+  connect_bd_net -net clk_supervisor_0_is_primary  [get_bd_pins clk_supervisor_0/is_primary] \
+  [get_bd_pins is_primary]
+  connect_bd_net -net clk_supervisor_0_sata_clk_sel  [get_bd_pins clk_supervisor_0/sata_clk_sel] \
+  [get_bd_pins sata_clk_sel]
+  connect_bd_net -net clk_supervisor_0_counters  [get_bd_pins clk_supervisor_0/counters] \
+  [get_bd_pins axi_gp_guard_0/reg_counters]
+  connect_bd_net -net clk_supervisor_0_ds_aresetn  [get_bd_pins clk_supervisor_0/ds_aresetn] \
+  [get_bd_pins axi_gp_guard_0/ds_aresetn] \
+  [get_bd_pins axi_interconnect_0/S00_ARESETN]
+  connect_bd_net -net clk_supervisor_0_fclk_aresetn  [get_bd_pins clk_supervisor_0/fclk_aresetn] \
+  [get_bd_pins axi_gp_guard_0/aresetn] \
+  [get_bd_pins gp1_bram_0/aresetn]
+  connect_bd_net -net clk_supervisor_0_ic_ext_resetn  [get_bd_pins clk_supervisor_0/ic_ext_resetn] \
+  [get_bd_pins rst_ps7_0_125M/ext_reset_in]
+  connect_bd_net -net clk_supervisor_0_link_ok  [get_bd_pins clk_supervisor_0/link_ok] \
+  [get_bd_pins axi_gp_guard_0/link_ok]
+  connect_bd_net -net clk_supervisor_0_mmcm0_reset  [get_bd_pins clk_supervisor_0/mmcm0_reset] \
+  [get_bd_pins mmcm0_reset]
+  connect_bd_net -net clk_supervisor_0_mmcm1_reset  [get_bd_pins clk_supervisor_0/mmcm1_reset] \
+  [get_bd_pins mmcm1_reset]
+  connect_bd_net -net clk_supervisor_0_status  [get_bd_pins clk_supervisor_0/status] \
+  [get_bd_pins axi_gp_guard_0/reg_status]
+  connect_bd_net -net dio0_n_1  [get_bd_pins dio0_n] \
+  [get_bd_pins clk_supervisor_0/dio0_n]
   connect_bd_net -net image_version_dout  [get_bd_pins image_version/dout] \
   [get_bd_pins axi_sts_register_image_version/sts_data]
+  connect_bd_net -net locked1_1  [get_bd_pins locked1] \
+  [get_bd_pins clk_supervisor_0/locked1]
   connect_bd_net -net processing_system7_0_FCLK_CLK0  [get_bd_pins processing_system7_0/FCLK_CLK0] \
-  [get_bd_pins FCLK_CLK0]
+  [get_bd_pins FCLK_CLK0] \
+  [get_bd_pins axi_gp_guard_0/aclk] \
+  [get_bd_pins axi_interconnect_0/S00_ACLK] \
+  [get_bd_pins clk_supervisor_0/fclk] \
+  [get_bd_pins gp1_bram_0/aclk] \
+  [get_bd_pins processing_system7_0/M_AXI_GP0_ACLK] \
+  [get_bd_pins processing_system7_0/M_AXI_GP1_ACLK]
+  connect_bd_net -net processing_system7_0_FCLK_CLK1  [get_bd_pins processing_system7_0/FCLK_CLK1] \
+  [get_bd_pins FCLK_CLK1]
   connect_bd_net -net processing_system7_0_FCLK_RESET0_N  [get_bd_pins processing_system7_0/FCLK_RESET0_N] \
-  [get_bd_pins FCLK_RESET0_N]
+  [get_bd_pins FCLK_RESET0_N] \
+  [get_bd_pins clk_supervisor_0/fclk_resetn]
   connect_bd_net -net rst_ps7_0_125M_interconnect_aresetn  [get_bd_pins rst_ps7_0_125M/interconnect_aresetn] \
   [get_bd_pins axi_interconnect_0/ARESETN] \
-  [get_bd_pins axi_interconnect_1/ARESETN]
+  [get_bd_pins clk_supervisor_0/ic_aresetn]
   connect_bd_net -net rst_ps7_0_125M_peripheral_aresetn  [get_bd_pins rst_ps7_0_125M/peripheral_aresetn] \
   [get_bd_pins peripheral_aresetn] \
   [get_bd_pins axi_cfg_register_cfg/aresetn] \
+  [get_bd_pins axi_cfg_register_ctrl/aresetn] \
   [get_bd_pins axi_cfg_register_counter_trigger/aresetn] \
   [get_bd_pins axi_cfg_register_dac/aresetn] \
   [get_bd_pins axi_interconnect_0/M00_ARESETN] \
@@ -2238,11 +2234,7 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   [get_bd_pins axi_interconnect_0/M07_ARESETN] \
   [get_bd_pins axi_interconnect_0/M08_ARESETN] \
   [get_bd_pins axi_interconnect_0/M09_ARESETN] \
-  [get_bd_pins axi_interconnect_0/S00_ARESETN] \
-  [get_bd_pins axi_interconnect_1/M00_ARESETN] \
-  [get_bd_pins axi_interconnect_1/M01_ARESETN] \
-  [get_bd_pins axi_interconnect_1/M02_ARESETN] \
-  [get_bd_pins axi_interconnect_1/S00_ARESETN] \
+  [get_bd_pins axi_interconnect_0/M10_ARESETN] \
   [get_bd_pins axi_sts_register_DIOIn/aresetn] \
   [get_bd_pins axi_sts_register_adc/aresetn] \
   [get_bd_pins axi_sts_register_counter_trigger/aresetn] \
@@ -2259,8 +2251,6 @@ proc create_hier_cell_system_1 { parentCell nameHier } {
   [get_bd_pins axi_sts_register_counter_trigger/sts_data]
   connect_bd_net -net xlconcat_0_dout  [get_bd_pins adc_sts] \
   [get_bd_pins axi_sts_register_adc/sts_data]
-  connect_bd_net -net xlconstant_6_dout  [get_bd_pins xlconstant_6/dout] \
-  [get_bd_pins rst_ps7_0_125M/ext_reset_in]
 
   # Restore current instance
   current_bd_instance $oldCurInst
@@ -2301,13 +2291,12 @@ proc create_hier_cell_sequencer { parentCell nameHier } {
   current_bd_instance $hier_obj
 
   # Create interface pins
-  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 seq_bram
+  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:bram_rtl:1.0 seq_bram
 
 
   # Create pins
   create_bd_pin -dir I -type clk aclk
   create_bd_pin -dir I -type rst aresetn
-  create_bd_pin -dir I bram_aresetn
   create_bd_pin -dir I -from 31 -to 0 cfg_data
   create_bd_pin -dir I -type clk ddr_clk
   create_bd_pin -dir O -from 3 -to 0 dout
@@ -2318,15 +2307,6 @@ proc create_hier_cell_sequencer { parentCell nameHier } {
   create_bd_pin -dir O -from 31 -to 0 pdm_sts
   create_bd_pin -dir O -from 1 -to 0 resync_dac
   create_bd_pin -dir O -from 1 -to 0 seq_ramp_down
-
-  # Create instance: axi_bram_ctrl_0, and set properties
-  set axi_bram_ctrl_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_bram_ctrl:4.1 axi_bram_ctrl_0 ]
-  set_property -dict [list \
-    CONFIG.DATA_WIDTH {128} \
-    CONFIG.PROTOCOL {AXI4} \
-    CONFIG.SINGLE_PORT_BRAM {1} \
-  ] $axi_bram_ctrl_0
-
 
   # Create instance: blk_mem_gen_0, and set properties
   set blk_mem_gen_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:blk_mem_gen:8.4 blk_mem_gen_0 ]
@@ -2445,12 +2425,10 @@ proc create_hier_cell_sequencer { parentCell nameHier } {
 
 
   # Create interface connections
-  connect_bd_intf_net -intf_net axi_bram_ctrl_0_BRAM_PORTA [get_bd_intf_pins axi_bram_ctrl_0/BRAM_PORTA] [get_bd_intf_pins blk_mem_gen_0/BRAM_PORTA]
-  connect_bd_intf_net -intf_net seq_bram_1 [get_bd_intf_pins seq_bram] [get_bd_intf_pins axi_bram_ctrl_0/S_AXI]
+  connect_bd_intf_net -intf_net seq_bram_1 [get_bd_intf_pins seq_bram] [get_bd_intf_pins blk_mem_gen_0/BRAM_PORTA]
 
   # Create port connections
   connect_bd_net -net aclk_1  [get_bd_pins aclk] \
-  [get_bd_pins axi_bram_ctrl_0/s_axi_aclk] \
   [get_bd_pins blk_mem_gen_0/clkb] \
   [get_bd_pins pdm_1/aclk] \
   [get_bd_pins pdm_2/aclk] \
@@ -2462,8 +2440,6 @@ proc create_hier_cell_sequencer { parentCell nameHier } {
   [get_bd_pins util_vector_logic_0/Op2]
   connect_bd_net -net blk_mem_gen_0_doutb  [get_bd_pins blk_mem_gen_0/doutb] \
   [get_bd_pins sequence_slice_0/seq_data]
-  connect_bd_net -net bram_aresetn_1  [get_bd_pins bram_aresetn] \
-  [get_bd_pins axi_bram_ctrl_0/s_axi_aresetn]
   connect_bd_net -net bram_element_slice_Dout  [get_bd_pins bram_element_slice/Dout] \
   [get_bd_pins concat_element_addr/In1]
   connect_bd_net -net cfg_data_1  [get_bd_pins cfg_data] \
@@ -2570,16 +2546,16 @@ proc create_hier_cell_fourier_synth_standard { parentCell nameHier } {
   current_bd_instance $hier_obj
 
   # Create interface pins
-  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 awg_0_bram
+  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:bram_rtl:1.0 awg_0_bram
 
-  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 awg_1_bram
+  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:bram_rtl:1.0 awg_1_bram
 
 
   # Create pins
   create_bd_pin -dir I -type clk aclk
   create_bd_pin -dir I -from 1 -to 0 aresetn
-  create_bd_pin -dir I bram_aresetn
   create_bd_pin -dir I -from 1663 -to 0 cfg_data
+  create_bd_pin -dir I -from 383 -to 0 chirp_cfgs
   create_bd_pin -dir I -from 1 -to 0 enable_dac
   create_bd_pin -dir I -from 1 -to 0 enable_ramping
   create_bd_pin -dir I -from 31 -to 0 oa_dac
@@ -2722,6 +2698,24 @@ proc create_hier_cell_fourier_synth_standard { parentCell nameHier } {
   ] $xlslice_9
 
 
+  # Create instance: chirp_cfgs_A, and set properties
+  set chirp_cfgs_A [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_cfgs_A ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {191} \
+    CONFIG.DIN_TO {0} \
+    CONFIG.DIN_WIDTH {384} \
+    CONFIG.DOUT_WIDTH {192} \
+  ] $chirp_cfgs_A
+
+  # Create instance: chirp_cfgs_B, and set properties
+  set chirp_cfgs_B [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_cfgs_B ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {383} \
+    CONFIG.DIN_TO {192} \
+    CONFIG.DIN_WIDTH {384} \
+    CONFIG.DOUT_WIDTH {192} \
+  ] $chirp_cfgs_B
+
   # Create interface connections
   connect_bd_intf_net -intf_net awg_0_bram_1 [get_bd_intf_pins awg_0_bram] [get_bd_intf_pins signal_compose/awg_bram]
   connect_bd_intf_net -intf_net awg_1_bram_1 [get_bd_intf_pins awg_1_bram] [get_bd_intf_pins signal_compose1/awg_bram]
@@ -2739,9 +2733,6 @@ proc create_hier_cell_fourier_synth_standard { parentCell nameHier } {
   [get_bd_pins xlslice_9/Din]
   connect_bd_net -net aresetn_3  [get_bd_pins xlslice_9/Dout] \
   [get_bd_pins signal_compose/aresetn]
-  connect_bd_net -net bram_aresetn_1  [get_bd_pins bram_aresetn] \
-  [get_bd_pins signal_compose/bram_aresetn] \
-  [get_bd_pins signal_compose1/bram_aresetn]
   connect_bd_net -net cfg_data_1  [get_bd_pins cfg_data] \
   [get_bd_pins xlslice_0/Din] \
   [get_bd_pins xlslice_1/Din]
@@ -2800,6 +2791,14 @@ proc create_hier_cell_fourier_synth_standard { parentCell nameHier } {
   [get_bd_pins signal_compose/resync_dac]
   connect_bd_net -net xlslice_7_Dout  [get_bd_pins xlslice_7/Dout] \
   [get_bd_pins signal_compose1/resync_dac]
+
+  connect_bd_net -net chirp_cfgs_1  [get_bd_pins chirp_cfgs] \
+  [get_bd_pins chirp_cfgs_A/Din] \
+  [get_bd_pins chirp_cfgs_B/Din]
+  connect_bd_net -net chirp_cfgs_A_Dout  [get_bd_pins chirp_cfgs_A/Dout] \
+  [get_bd_pins signal_compose/chirp_cfgs]
+  connect_bd_net -net chirp_cfgs_B_Dout  [get_bd_pins chirp_cfgs_B/Dout] \
+  [get_bd_pins signal_compose1/chirp_cfgs]
 
   # Restore current instance
   current_bd_instance $oldCurInst
@@ -4005,6 +4004,7 @@ proc create_root_design { parentCell } {
     CONFIG.CLKIN1_JITTER_PS {80.0} \
     CONFIG.CLKOUT1_JITTER {119.348} \
     CONFIG.CLKOUT1_PHASE_ERROR {96.948} \
+    CONFIG.CLKOUT1_DRIVES {No_buffer} \
     CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {125.000} \
     CONFIG.MMCM_CLKFBOUT_MULT_F {8.000} \
     CONFIG.MMCM_CLKIN1_PERIOD {8.000} \
@@ -4014,14 +4014,23 @@ proc create_root_design { parentCell } {
   ] $clk_wiz_1
 
 
+  # Create instance: clk_source_mux_0, and set properties
+  set block_name clk_source_mux
+  set block_cell_name clk_source_mux_0
+  if { [catch {set clk_source_mux_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   } elseif { $clk_source_mux_0 eq "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   }
+
+
   # Create instance: counter_trigger
   create_hier_cell_counter_trigger [current_bd_instance .] counter_trigger
 
   # Create instance: fourier_synth_standard
   create_hier_cell_fourier_synth_standard [current_bd_instance .] fourier_synth_standard
-
-  # Create instance: proc_sys_reset_bram, and set properties
-  set proc_sys_reset_bram [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 proc_sys_reset_bram ]
 
   # Create instance: proc_sys_reset_fourier_synth, and set properties
   set proc_sys_reset_fourier_synth [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 proc_sys_reset_fourier_synth ]
@@ -4038,6 +4047,17 @@ proc create_root_design { parentCell } {
   # Create instance: proc_sys_reset_xadc, and set properties
   set proc_sys_reset_xadc [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 proc_sys_reset_xadc ]
 
+  # Create instance: adc_input_stage_0, and set properties
+  set block_name adc_input_stage
+  set block_cell_name adc_input_stage_0
+  if { [catch {set adc_input_stage_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   } elseif { $adc_input_stage_0 eq "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   }
+  
   # Create instance: reset_manager_0, and set properties
   set block_name reset_manager
   set block_cell_name reset_manager_0
@@ -4049,6 +4069,24 @@ proc create_root_design { parentCell } {
      return 1
    }
   
+  # Create instance: chirp_cfgs_slice, and set properties
+  set chirp_cfgs_slice [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 chirp_cfgs_slice ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {735} \
+    CONFIG.DIN_TO {352} \
+    CONFIG.DIN_WIDTH {736} \
+    CONFIG.DOUT_WIDTH {384} \
+  ] $chirp_cfgs_slice
+
+  # Create instance: xlconcat_saturation, and set properties
+  set xlconcat_saturation [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 xlconcat_saturation ]
+  set_property -dict [list \
+    CONFIG.IN0_WIDTH {2} \
+    CONFIG.IN1_WIDTH {2} \
+    CONFIG.IN2_WIDTH {2} \
+    CONFIG.NUM_PORTS {3} \
+  ] $xlconcat_saturation
+
   # Create instance: selectio_wiz_1, and set properties
   set selectio_wiz_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:selectio_wiz:5.1 selectio_wiz_1 ]
   set_property -dict [list \
@@ -4100,22 +4138,6 @@ proc create_root_design { parentCell } {
   # Create instance: util_ds_buf_0, and set properties
   set util_ds_buf_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_ds_buf:2.2 util_ds_buf_0 ]
   set_property CONFIG.C_BUF_TYPE {OBUFDS} $util_ds_buf_0
-
-
-  # Create instance: util_vector_logic_0, and set properties
-  set util_vector_logic_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 util_vector_logic_0 ]
-  set_property -dict [list \
-    CONFIG.C_OPERATION {not} \
-    CONFIG.C_SIZE {1} \
-  ] $util_vector_logic_0
-
-
-  # Create instance: util_vector_logic_1, and set properties
-  set util_vector_logic_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 util_vector_logic_1 ]
-  set_property -dict [list \
-    CONFIG.C_OPERATION {not} \
-    CONFIG.C_SIZE {1} \
-  ] $util_vector_logic_1
 
 
   # Create instance: write_to_ram
@@ -4278,7 +4300,23 @@ proc create_root_design { parentCell } {
   connect_bd_net -net axis_red_pitaya_adc_0_adc_csn  [get_bd_pins axis_red_pitaya_adc_0/adc_csn] \
   [get_bd_ports adc_csn_o]
   connect_bd_net -net axis_red_pitaya_adc_0_m_axis_tdata  [get_bd_pins axis_red_pitaya_adc_0/m_axis_tdata] \
+  [get_bd_pins adc_input_stage_0/adc_in]
+  connect_bd_net -net adc_input_stage_0_adc_out  [get_bd_pins adc_input_stage_0/adc_out] \
   [get_bd_pins write_to_ram/Din]
+  connect_bd_net -net adc_input_stage_0_adc_overload  [get_bd_pins adc_input_stage_0/adc_overload] \
+  [get_bd_pins xlconcat_saturation/In0]
+  connect_bd_net -net adc_input_stage_0_filter_saturated  [get_bd_pins adc_input_stage_0/filter_saturated] \
+  [get_bd_pins xlconcat_saturation/In1]
+  connect_bd_net -net write_to_ram_fir_saturated  [get_bd_pins write_to_ram/fir_saturated] \
+  [get_bd_pins xlconcat_saturation/In2]
+  connect_bd_net -net xlconcat_saturation_dout  [get_bd_pins xlconcat_saturation/dout] \
+  [get_bd_pins reset_manager_0/saturation]
+  connect_bd_net -net system_ctrl_cfg  [get_bd_pins system/ctrl_cfg] \
+  [get_bd_pins adc_input_stage_0/ctrl_cfg] \
+  [get_bd_pins chirp_cfgs_slice/Din] \
+  [get_bd_pins reset_manager_0/ctrl_cfg]
+  connect_bd_net -net chirp_cfgs_slice_Dout  [get_bd_pins chirp_cfgs_slice/Dout] \
+  [get_bd_pins fourier_synth_standard/chirp_cfgs]
   connect_bd_net -net axis_red_pitaya_adc_0_m_axis_tvalid  [get_bd_pins axis_red_pitaya_adc_0/m_axis_tvalid] \
   [get_bd_pins write_to_ram/s_axis_data_tvalid]
   connect_bd_net -net axis_red_pitaya_dac_0_dac_clk  [get_bd_pins axis_red_pitaya_dac_0/dac_clk] \
@@ -4301,13 +4339,13 @@ proc create_root_design { parentCell } {
   [get_bd_pins axis_red_pitaya_dac_0/aclk] \
   [get_bd_pins counter_trigger/clk] \
   [get_bd_pins fourier_synth_standard/aclk] \
-  [get_bd_pins proc_sys_reset_bram/slowest_sync_clk] \
   [get_bd_pins proc_sys_reset_fourier_synth/slowest_sync_clk] \
   [get_bd_pins proc_sys_reset_fourier_synth1/slowest_sync_clk] \
   [get_bd_pins proc_sys_reset_pdm/slowest_sync_clk] \
   [get_bd_pins proc_sys_reset_write_to_ram/slowest_sync_clk] \
   [get_bd_pins proc_sys_reset_xadc/slowest_sync_clk] \
   [get_bd_pins reset_manager_0/clk] \
+  [get_bd_pins adc_input_stage_0/clk] \
   [get_bd_pins selectio_wiz_1/clk_in] \
   [get_bd_pins sequencer/aclk] \
   [get_bd_pins system/S_AXI_HP0_ACLK] \
@@ -4315,11 +4353,18 @@ proc create_root_design { parentCell } {
   [get_bd_pins write_to_ram/aclk] \
   [get_bd_pins xadc_wiz_0/s_axi_aclk]
   connect_bd_net -net clk_wiz_0_locked  [get_bd_pins clk_wiz_0/locked] \
-  [get_bd_pins axis_red_pitaya_dac_0/locked] \
   [get_bd_pins selectio_wiz_1/clock_enable] \
   [get_bd_pins system/dcm_locked]
   connect_bd_net -net clk_wiz_1_clk_out1  [get_bd_pins clk_wiz_1/clk_out1] \
+  [get_bd_pins clk_source_mux_0/sata_clk]
+  connect_bd_net -net clk_wiz_1_clkfb_out  [get_bd_pins clk_wiz_1/clkfb_out] \
+  [get_bd_pins clk_source_mux_0/fb_in]
+  connect_bd_net -net clk_source_mux_0_fb_out  [get_bd_pins clk_source_mux_0/fb_out] \
+  [get_bd_pins clk_wiz_1/clkfb_in]
+  connect_bd_net -net clk_source_mux_0_clk_out  [get_bd_pins clk_source_mux_0/clk_out] \
   [get_bd_pins clk_wiz_0/clk_in2]
+  connect_bd_net -net clk_wiz_1_locked  [get_bd_pins clk_wiz_1/locked] \
+  [get_bd_pins system/locked1]
   connect_bd_net -net counter_trigger_LED  [get_bd_pins counter_trigger/LED] \
   [get_bd_ports led_o]
   connect_bd_net -net counter_trigger_counter_trigger  [get_bd_pins counter_trigger/counter_trigger] \
@@ -4329,7 +4374,7 @@ proc create_root_design { parentCell } {
   connect_bd_net -net daisy_p_i_1  [get_bd_ports daisy_p_i] \
   [get_bd_pins selectio_wiz_2/data_in_from_pins_p]
   connect_bd_net -net ext_DIO0_N_1  [get_bd_ports ext_DIO0_N] \
-  [get_bd_pins util_vector_logic_0/Op1]
+  [get_bd_pins system/dio0_n]
   connect_bd_net -net fourier_synth_standard_ramp_state_0  [get_bd_pins fourier_synth_standard/ramp_state_0] \
   [get_bd_pins reset_manager_0/ramp_state_0]
   connect_bd_net -net fourier_synth_standard_ramp_state_1  [get_bd_pins fourier_synth_standard/ramp_state_1] \
@@ -4346,9 +4391,6 @@ proc create_root_design { parentCell } {
   [get_bd_pins fourier_synth_standard/oa_dac]
   connect_bd_net -net pdm_pdm_sts  [get_bd_pins sequencer/pdm_sts] \
   [get_bd_pins system/curr_pdm_values]
-  connect_bd_net -net proc_sys_reset_bram_peripheral_aresetn  [get_bd_pins proc_sys_reset_bram/peripheral_aresetn] \
-  [get_bd_pins fourier_synth_standard/bram_aresetn] \
-  [get_bd_pins sequencer/bram_aresetn]
   connect_bd_net -net proc_sys_reset_fourier_synth1_peripheral_aresetn  [get_bd_pins proc_sys_reset_fourier_synth1/peripheral_aresetn] \
   [get_bd_pins xlconcat_0/In1]
   connect_bd_net -net proc_sys_reset_fourier_synth_peripheral_aresetn  [get_bd_pins proc_sys_reset_fourier_synth/peripheral_aresetn] \
@@ -4360,12 +4402,12 @@ proc create_root_design { parentCell } {
   [get_bd_pins write_to_ram/aresetn]
   connect_bd_net -net proc_sys_reset_xadc_peripheral_aresetn  [get_bd_pins proc_sys_reset_xadc/peripheral_aresetn] \
   [get_bd_pins xadc_wiz_0/s_axi_aresetn]
-  connect_bd_net -net reset_manager_0_bram_aresetn  [get_bd_pins reset_manager_0/bram_aresetn] \
-  [get_bd_pins proc_sys_reset_bram/ext_reset_in]
   connect_bd_net -net reset_manager_0_fourier_synth_aresetn  [get_bd_pins reset_manager_0/fourier_synth_aresetn_1] \
   [get_bd_pins proc_sys_reset_fourier_synth/ext_reset_in]
   connect_bd_net -net reset_manager_0_fourier_synth_aresetn_2  [get_bd_pins reset_manager_0/fourier_synth_aresetn_2] \
   [get_bd_pins proc_sys_reset_fourier_synth1/ext_reset_in]
+  connect_bd_net -net reset_manager_0_dac_interval  [get_bd_pins reset_manager_0/dac_interval] \
+  [get_bd_pins axis_red_pitaya_dac_0/cfg_interval]
   connect_bd_net -net reset_manager_0_pdm_aresetn  [get_bd_pins reset_manager_0/pdm_aresetn] \
   [get_bd_pins proc_sys_reset_pdm/ext_reset_in]
   connect_bd_net -net reset_manager_0_ramping_enable  [get_bd_pins reset_manager_0/ramping_enable] \
@@ -4397,8 +4439,6 @@ proc create_root_design { parentCell } {
   [get_bd_pins fourier_synth_standard/resync_dac]
   connect_bd_net -net sequencer_seq_ramp_down  [get_bd_pins sequencer/seq_ramp_down] \
   [get_bd_pins fourier_synth_standard/seq_ramp_down]
-  connect_bd_net -net system_FCLK_RESET0_N  [get_bd_pins system/FCLK_RESET0_N] \
-  [get_bd_pins util_vector_logic_1/Op1]
   connect_bd_net -net system_cfg_data  [get_bd_pins system/dac_cfg] \
   [get_bd_pins DIO/cfg_dac] \
   [get_bd_pins fourier_synth_standard/cfg_data]
@@ -4409,17 +4449,29 @@ proc create_root_design { parentCell } {
   [get_bd_pins xlslice_3/Din] \
   [get_bd_pins xlslice_4/Din] \
   [get_bd_pins xlslice_6/Din]
+  connect_bd_net -net system_clk_in_sel  [get_bd_pins system/clk_in_sel] \
+  [get_bd_pins clk_wiz_0/clk_in_sel]
+  connect_bd_net -net system_clk_ok  [get_bd_pins system/clk_ok] \
+  [get_bd_pins axis_red_pitaya_dac_0/locked]
+  connect_bd_net -net system_is_primary  [get_bd_pins system/is_primary] \
+  [get_bd_pins reset_manager_0/isMaster]
+  connect_bd_net -net system_sata_clk_sel  [get_bd_pins system/sata_clk_sel] \
+  [get_bd_pins clk_source_mux_0/sel_sata]
+  connect_bd_net -net system_FCLK_CLK1  [get_bd_pins system/FCLK_CLK1] \
+  [get_bd_pins clk_source_mux_0/ps_clk]
   connect_bd_net -net system_counter_trigger_cfg  [get_bd_pins system/counter_trigger_cfg] \
   [get_bd_pins counter_trigger/counter_trigger_cfg]
+  connect_bd_net -net system_mmcm0_reset  [get_bd_pins system/mmcm0_reset] \
+  [get_bd_pins clk_wiz_0/reset]
+  connect_bd_net -net system_mmcm1_reset  [get_bd_pins system/mmcm1_reset] \
+  [get_bd_pins clk_wiz_1/reset]
   connect_bd_net -net system_peripheral_aresetn  [get_bd_pins system/peripheral_aresetn] \
-  [get_bd_pins reset_manager_0/peripheral_aresetn]
+  [get_bd_pins reset_manager_0/peripheral_aresetn] \
+  [get_bd_pins adc_input_stage_0/aresetn]
   connect_bd_net -net util_ds_buf_0_OBUF_DS_N  [get_bd_pins util_ds_buf_0/OBUF_DS_N] \
   [get_bd_ports adc_enc_n_o]
   connect_bd_net -net util_ds_buf_0_OBUF_DS_P  [get_bd_pins util_ds_buf_0/OBUF_DS_P] \
   [get_bd_ports adc_enc_p_o]
-  connect_bd_net -net util_vector_logic_0_Res  [get_bd_pins util_vector_logic_0/Res] \
-  [get_bd_pins clk_wiz_0/clk_in_sel] \
-  [get_bd_pins reset_manager_0/isMaster]
   connect_bd_net -net write_to_ram_adc_out_A  [get_bd_pins write_to_ram/adc_out_A] \
   [get_bd_pins counter_trigger/adc0]
   connect_bd_net -net write_to_ram_adc_out_B  [get_bd_pins write_to_ram/adc_out_B] \
@@ -4432,9 +4484,6 @@ proc create_root_design { parentCell } {
   [get_bd_pins system/counter_trigger_sts]
   connect_bd_net -net xlconstant_0_dout  [get_bd_pins xlconstant_0/dout] \
   [get_bd_ports ext_DIO1_N]
-  connect_bd_net -net xlconstant_5_dout  [get_bd_pins util_vector_logic_1/Res] \
-  [get_bd_pins clk_wiz_0/reset] \
-  [get_bd_pins clk_wiz_1/reset]
   connect_bd_net -net xlslice_0_Dout  [get_bd_pins xlslice_0/Dout] \
   [get_bd_pins counter_trigger/dios]
   connect_bd_net -net xlslice_1_Dout  [get_bd_pins reset_manager_0/keep_alive_aresetn] \
@@ -4450,19 +4499,19 @@ proc create_root_design { parentCell } {
   [get_bd_pins reset_manager_0/ramping_cfg]
 
   # Create address segments
-  assign_bd_address -offset 0x80000000 -range 0x00020000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs sequencer/axi_bram_ctrl_0/S_AXI/Mem0] -force
-  assign_bd_address -offset 0x80028000 -range 0x00008000 -with_name SEG_axi_bram_ctrl_0_Mem0_1 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs fourier_synth_standard/signal_compose1/waveform_awg1/axi_bram_ctrl_0/S_AXI/Mem0] -force
-  assign_bd_address -offset 0x80020000 -range 0x00008000 -with_name SEG_axi_bram_ctrl_0_Mem0_2 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs fourier_synth_standard/signal_compose/waveform_awg/axi_bram_ctrl_0/S_AXI/Mem0] -force
-  assign_bd_address -offset 0x40004000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs system/axi_cfg_register_cfg/s_axi/reg0] -force
-  assign_bd_address -offset 0x40008000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs system/axi_cfg_register_counter_trigger/s_axi/reg0] -force
-  assign_bd_address -offset 0x40000000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs system/axi_cfg_register_dac/s_axi/reg0] -force
-  assign_bd_address -offset 0x40006000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs system/axi_sts_register_DIOIn/s_axi/reg0] -force
-  assign_bd_address -offset 0x40001000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs system/axi_sts_register_adc/s_axi/reg0] -force
-  assign_bd_address -offset 0x40007000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs system/axi_sts_register_counter_trigger/s_axi/reg0] -force
-  assign_bd_address -offset 0x40009000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs system/axi_sts_register_image_version/s_axi/reg0] -force
-  assign_bd_address -offset 0x40003000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs system/axi_sts_register_pdm/s_axi/reg0] -force
-  assign_bd_address -offset 0x40005000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs system/axi_sts_register_reset/s_axi/reg0] -force
-  assign_bd_address -offset 0x40010000 -range 0x00010000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs xadc_wiz_0/s_axi_lite/Reg] -force
+  assign_bd_address -offset 0x40000000 -range 0x40000000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs system/axi_gp_guard_0/s_axi/reg0] -force
+  assign_bd_address -offset 0x80000000 -range 0x40000000 -target_address_space [get_bd_addr_spaces system/processing_system7_0/Data] [get_bd_addr_segs system/gp1_bram_0/s_axi/reg0] -force
+  assign_bd_address -offset 0x40002000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/axi_gp_guard_0/m_axi] [get_bd_addr_segs system/axi_cfg_register_ctrl/s_axi/reg0] -force
+  assign_bd_address -offset 0x40004000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/axi_gp_guard_0/m_axi] [get_bd_addr_segs system/axi_cfg_register_cfg/s_axi/reg0] -force
+  assign_bd_address -offset 0x40008000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/axi_gp_guard_0/m_axi] [get_bd_addr_segs system/axi_cfg_register_counter_trigger/s_axi/reg0] -force
+  assign_bd_address -offset 0x40000000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/axi_gp_guard_0/m_axi] [get_bd_addr_segs system/axi_cfg_register_dac/s_axi/reg0] -force
+  assign_bd_address -offset 0x40006000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/axi_gp_guard_0/m_axi] [get_bd_addr_segs system/axi_sts_register_DIOIn/s_axi/reg0] -force
+  assign_bd_address -offset 0x40001000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/axi_gp_guard_0/m_axi] [get_bd_addr_segs system/axi_sts_register_adc/s_axi/reg0] -force
+  assign_bd_address -offset 0x40007000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/axi_gp_guard_0/m_axi] [get_bd_addr_segs system/axi_sts_register_counter_trigger/s_axi/reg0] -force
+  assign_bd_address -offset 0x40009000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/axi_gp_guard_0/m_axi] [get_bd_addr_segs system/axi_sts_register_image_version/s_axi/reg0] -force
+  assign_bd_address -offset 0x40003000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/axi_gp_guard_0/m_axi] [get_bd_addr_segs system/axi_sts_register_pdm/s_axi/reg0] -force
+  assign_bd_address -offset 0x40005000 -range 0x00001000 -target_address_space [get_bd_addr_spaces system/axi_gp_guard_0/m_axi] [get_bd_addr_segs system/axi_sts_register_reset/s_axi/reg0] -force
+  assign_bd_address -offset 0x40010000 -range 0x00010000 -target_address_space [get_bd_addr_spaces system/axi_gp_guard_0/m_axi] [get_bd_addr_segs xadc_wiz_0/s_axi_lite/Reg] -force
   assign_bd_address -offset 0x00000000 -range 0x20000000 -target_address_space [get_bd_addr_spaces write_to_ram/axis_ram_writer_1/M_AXI] [get_bd_addr_segs system/processing_system7_0/S_AXI_HP0/HP0_DDR_LOWOCM] -force
 
 

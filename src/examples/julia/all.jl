@@ -1,8 +1,8 @@
 # single board
 include("simple.jl")
 include("waveforms.jl")
-include("slowDAC.jl")
-include("slowDACMultiChannelWithOffset.jl")
+include("sequence.jl")
+include("sequenceMultiChannelWithOffsetAndEnable.jl")
 
 # cluster
 #include("cluster.jl")

@@ -1,5 +1,5 @@
 # Installation
-The RedPitayaDAQServer project uses a custom RedPitaya image that was derived from the [red-pitaya-notes](https://github.com/pavel-demin/red-pitaya-notes) project. It consists of an Alpine Linux with some development tools installed, as well as the server and the FPGA images. The Linux image reserves the upper 128 MB of main memory for the FPGA, which is used as a buffer for recording the data from the ADCs. The latest releases of the project can be downloaded [here](https://github.com/tknopp/RedPitayaDAQServer/releases).
+The RedPitayaDAQServer project uses a custom RedPitaya image. It consists of an Alpine Linux with some development tools installed, as well as the server and the FPGA images; its Linux kernel carries the drivers of the [red-pitaya-notes](https://github.com/pavel-demin/red-pitaya-notes) project for loading FPGA images and allocating contiguous memory. The Linux image reserves the upper 128 MB of main memory for the FPGA, which is used as a buffer for recording the data from the ADCs. The latest releases of the project can be downloaded [here](https://github.com/IBIResearch/RedPitayaDAQServer/releases).
 
 To install the project on a RedPitaya, format an SD card in FAT32 and enable the bootable flag. On Linux this can be done with:
 ```
@@ -13,24 +13,24 @@ sudo mkfs -t vfat /dev/sdb1
 ```
 To finish installing the RedPitaya, simply unzip one of the releases and copy the files into the now empty and formatted SD card.
 
-When the RedPitaya is now booted, the server should start. One can then use a client to connect, at which point the FPGA image is loaded. 
+When the RedPitaya is now booted, the server should start and load the FPGA image. One can then use a client to connect. If loading fails, for example because of a damaged bitfile, the server tries again at every connection and closes it if that fails too; the log of the server then contains an error.
 
 The client library provided with the project is not an executable program, but it can be used to implement one. The library encapsulates the communication with the server and implements various optimizations. As the communication with the server is language agnostic one could therefore implement their own client in a different language. The Julia reference client library found in `src/client/julia`, the [SCPI commands](scpi.md) and the sections on the signal [acquisition](acquisition.md) and [generation](generation.md) are starting points for such a custom client.
 
 ## Julia Client
 To use the provided Julia client library you need to install RedPitayaDAQServer Julia package within Julia. To this end 
-download Julia 1.5 or later and go into the package manager mode by intering `]`.
+download Julia 1.10 or later and go into the package manager mode by entering `]`.
 Then with 
 ```
 add RedPitayaDAQServer
 ```
-the latest release of the Julia client is added. To install a different version, please consult the [Pkg documentation](https://pkgdocs.julialang.org/dev/managing-packages/#Adding-packages). The Julia client and the RedPitaya image should be from the same release to avoid errors due to communication protocol changes.
+the latest release of the Julia client is added. To install a different version, please consult the [Pkg documentation](https://pkgdocs.julialang.org/dev/managing-packages/#Adding-packages). The Julia client and the RedPitaya image have to be from the same release: connecting throws an error if the minor versions of the client, the server and the FPGA image differ, for example 0.11 and 0.12.
 
-To try out the Julia examples one can either download them from Github directly, clone the whole repository or use the alternative way of installing Julia packages described [here](installation.md#julia-client-library).
-# Updating
-The Julia client offers function to automatically update the server and FPGA of a RedPitaya. More on this can be found [here](client.md#utility). Note that this process deletes all data in the `RedPitayaDAQServer` folder on the RedPitaya.
-# Network Connection
+To try out the Julia examples one can either download them from Github directly, clone the whole repository or use the alternative way of installing Julia packages described [here](building.md#Developing-Julia-Client-Library).
+## Network Connection
 The system as provided here should not be made accessible from the internet since it uses a default public password and ssh-key.
+
+### DHCP Server on the Computer
 
 One possible configuration to run single or a cluster of RedPitayas is to directly connect them with the measurement computer. In case of a cluster one can use a switch such that only a single network connector is required. In case that the measurement computer has no free ethernet port one can use a USB network adapter.
 
@@ -81,71 +81,35 @@ journalctl -f -u isc-dhcp-server
 ```
 This displays the latest log messages of the DHCP service. 
 
-If you need internet at your RedPitaya you need to configure the firewall to allow this using iptables. In this repository there is in the `scripts` directory a script `rp-internet.sh` where you need to change the network adapters to allow traffic going from the internet network adapter to the RedPitaya network adapter.
-# Building Components
+### Static IP Address
 
-## Linux Image and FPGA Images
-If you want to build the Linux image or the FPGA bitfiles yourself, you can install Xilinx Vitis and Vivado (2021.2) in an Ubuntu environment (bare metal or virtual machine). Then run
-
-```
-sudo apt-get update
-
-sudo apt-get --no-install-recommends install \
-  build-essential bison flex git curl ca-certificates sudo \
-  xvfb fontconfig libxrender1 libxtst6 libxi6 make \
-  bc u-boot-tools device-tree-compiler libncurses5-dev \
-  libssl-dev qemu-user-static binfmt-support zip \
-  squashfs-tools dosfstools parted debootstrap zerofree
-```
-
-in order to get the essential tools. Afterwards clone the project with
-
-```
-git clone https://github.com/tknopp/RedPitayaDAQServer
-```
-
-Then switch into this directory. You can build the whole project using
-```
-make all
-```
-
-With 
-```
-make daq_bitfiles
-```
-one can build both the 7010 and the 7020 versions of the FPGA image. For different build targets consult the Makefiles.
-
-Note: `make` has to be run as root if you want to build the Linux image, since `chroot` requires `root` privileges.
-
-## Server
-
-To build the RedPitaya server connect the RedPitaya to your local network and access the device via ssh:
+Without a DHCP server you can give a board a fixed address. Log in over ssh (password `root`):
 ```
 ssh root@rp-f?????.local
 ```
-where ????? is the ID that is printed on the RedPitaya. The default password is `root`.
-After logging into the RedPitaya go to the folder
+where `f?????` are the last six digits of the MAC address printed on the board. Open `/etc/dhcpcd.conf`, for example with `nano`, and replace the lines
 ```
-/root/apps/
+interface eth0
+fallback static_eth0
 ```
-and clone the RedPitayaDAQServer project if it does not exist already:
+by
 ```
-git clone https://github.com/tknopp/RedPitayaDAQServer
+interface eth0
+static ip_address=192.168.1.101/24
+static routers=192.168.1.1
+static domain_name_servers=192.168.1.1
 ```
-Sometimes you might need to make the file system writable by entering
+with your own addresses; each board needs a different one. The system of the board runs in memory, so save the change to the SD card, then restart the board:
 ```
-mount -o remount,rw /dev/mmcblk0p1
+lbu commit -d
+reboot
 ```
-Then cd into RedPitayaDAQServer
-```
-cd /root/apps/RedPitayaDAQServer
-```
-and enter `make server`. This will compile the library, the server, and some example applications. After you restart the RedPitaya the DAQ server will automatically run and you can access it via TCP.
-## Developing Julia Client Library
-Another option when installing the Julia client is to add the package with the  `dev` command:
-```
-dev RedPitayaDAQServer
-```
-in the package mode `]`.
+The computer must be in the same network, here for example with the address 192.168.1.1 and the netmask 255.255.255.0.
 
-This installs the package in development mode and puts the files into `~/.julia/dev/RedPitayaDAQServer/`. There you can the also modify the files, which is handy when trying out the examples. You need to manually `git pull` if you want to get updates, i.e. Julia will not update developed packages automatically.
+If you leave the file as it is, the board asks for an address by DHCP. Without an answer within 20 s it uses 192.168.1.100, so a single board can be connected to a computer without any configuration. Several boards would all get this same address.
+
+A new SD card image replaces this setting. Keep a copy of the file, or enter it again.
+
+### Internet Access of the Board
+
+If you need internet at your RedPitaya you need to configure the firewall to allow this using iptables. In this repository there is in the `scripts` directory a script `rp-internet.sh` where you need to change the network adapters to allow traffic going from the internet network adapter to the RedPitaya network adapter.

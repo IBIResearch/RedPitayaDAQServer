@@ -1,0 +1,4 @@
+# Outputs and local files that the image build does not read
+build/
+bitfiles/
+docs/build/

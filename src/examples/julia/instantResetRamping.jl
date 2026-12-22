@@ -19,13 +19,13 @@ samplesPerPeriod!(rp, samples_per_period)
 periodsPerFrame!(rp, periods_per_frame)
 triggerMode!(rp, INTERNAL)
 frequencyDAC!(rp, 1, 1, base_frequency / modulus)
-signalTypeDAC!(rp, 1 , 1, SINE)
+waveformDAC!(rp, 1 , 1, SINE)
 amplitudeDAC!(rp, 1, 1, 0.5)
 offsetDAC!(rp, 1, 0)
 phaseDAC!(rp, 1, 1, 0.0)
 
 frequencyDAC!(rp, 2, 1, base_frequency / modulus)
-signalTypeDAC!(rp, 2, 1, SINE)
+waveformDAC!(rp, 2, 1, SINE)
 amplitudeDAC!(rp, 2, 1, 0.4)
 offsetDAC!(rp, 2, 0)
 phaseDAC!(rp, 2, 1, pi/2)
@@ -50,7 +50,7 @@ masterTrigger!(rp, true)
 # Now one should connect the instant reset DIO3_P with 3.3 Volt (i.e. set it to high)
 # and the result will be a ramp down that can be seen on an oscilloscope
 
-while !instantResetTriggered(rp)
+while !outputsStopped(rp)
     @info "Instant Reset not triggered yet."
     sleep(1)
 end

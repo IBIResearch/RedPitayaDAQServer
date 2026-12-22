@@ -31,7 +31,7 @@ fig = Figure()
 
 for (i,name) in enumerate(["SINE", "TRIANGLE", "SAWTOOTH"])
   # Set different waveforms
-  signalTypeDAC!(rp, 1, 1, name)
+  waveformDAC!(rp, 1, 1, name)
   serverMode!(rp, ACQUISITION)
   masterTrigger!(rp, false)
   masterTrigger!(rp, true)
@@ -42,7 +42,7 @@ for (i,name) in enumerate(["SINE", "TRIANGLE", "SAWTOOTH"])
   lines(fig[mod1(i, 2), div(i -1, 2) + 1], vec(uFirstPeriod[:,1,:,:]), axis = (title = name,))
 end
 
-# Fourth component of each channel is used for arbitrary waveforms
+# The fourth component of each channel can also play arbitrary waveforms
 frequencyDAC!(rp,1, 4, base_frequency / modulus)
 amplitudeDAC!(rp, 1, 1, 0.0)
 wave = ArbitraryWaveform(0, 6*pi) do x
@@ -58,7 +58,8 @@ wave = ArbitraryWaveform(0, 6*pi) do x
     0.0
   end
 end
-waveformDAC!(rp, 1, wave)
+waveformDAC!(rp, 1, 4, wave)
+amplitudeDAC!(rp, 1, 4, 1.0)
 serverMode!(rp, ACQUISITION)
 masterTrigger!(rp, false)
 masterTrigger!(rp, true)

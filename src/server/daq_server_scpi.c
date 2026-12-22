@@ -48,6 +48,7 @@
 #include <arpa/inet.h>
 #include <sys/types.h> 
 #include <sys/select.h>
+#include <poll.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <pthread.h>
@@ -73,7 +74,7 @@ void setServerMode(serverMode_t mode) {
 	serverMode = mode;
 }
 
-sequenceState_t seqState;
+_Atomic sequenceState_t seqState;
 
 // Transmission 
 transmissionState_t transmissionState;
@@ -94,22 +95,31 @@ int numSlowDACLostSteps = 0;
 
 // Performance data
 struct performance perf;
-uint8_t avgDeltaControl = 0;
-uint8_t avgDeltaSet = 0;
-uint8_t minDeltaControl = 0;
-uint8_t maxDeltaSet = 0;
+_Atomic uint8_t avgDeltaControl = 0;
+_Atomic uint8_t avgDeltaSet = 0;
+_Atomic uint8_t minDeltaControl = 0;
+_Atomic uint8_t maxDeltaSet = 0;
 
 int64_t channel;
 
 bool initialized = false;
+// The PL defaults are applied once the PL clock is there (init() without it on a
+// secondary board without SATA clock); only on a new connection or by
+// RP:CLOCK:RESet/CLEar, never during a session.
+bool plDefaultsPending = false;
 // Run flags of the control and communication threads (read in their loops from other threads)
-volatile bool controlThreadRunning = false;
-volatile bool commThreadRunning = false;
+atomic_bool controlThreadRunning = false;
+atomic_bool commThreadRunning = false;
 // Whether pControl / pComm hold a thread that has not been joined yet. Only the main thread
 // creates and joins them, so a new connection never runs alongside the previous one's threads
 // (they share the SCPI context, the socket variables and the transfer buffer).
 static bool controlThreadStarted = false;
 static bool commThreadStarted = false;
+
+// A new client waits this long for the end of the last session: a ramp of 3 s, the longest without a
+// warning of rampingDAC!, and a margin. Shorter than the reply timeout of the client (5 s by default), so
+// the client gets the refusal.
+#define SESSION_END_TIMEOUT_MS 3500
 
 bool slowDACInterpolation = false;
 float *slowADCBuffer = NULL;
@@ -144,8 +154,35 @@ void getprio( pthread_t id ) {
 	}
 }
 
+// Applies the PL defaults if they are pending and the PL clock is there; returns
+// whether the PL is configured.
+bool applyPLDefaultsIfClockOK() {
+	if (!plDefaultsPending)
+		return true;
+	if (!isPLClockOK())
+		return false;
+	initDefaults();
+	clearClockStatus();
+	plDefaultsPending = false;
+	LOG_INFO("PL clock there: PL defaults applied\r\n");
+	return true;
+}
+
+// Bits 0-2: errors (getErrorStatus), 3: master trigger on, 4: sequence running,
+// 5: PL clock missing, 6: PL configuration lost since the last RP:CLOCK:CLEar,
+// 7: a receive channel saturated since the trigger (image 12).
+// Without PL clock the trigger and saturation flags cannot be read; bits 3 and 7 are 0 then.
 uint8_t getStatus() {
-	return getErrorStatus() | getMasterTrigger()  << 3 | (seqState == RUNNING) << 4; 
+	uint8_t status = getErrorStatus() | (seqState == RUNNING) << 4;
+	if (isPLClockOK()) {
+		status |= (getMasterTrigger() == ON) << 3;
+		if (getFPGAImageVersion() >= 12)
+			status |= ((getSaturation(0) | getSaturation(1)) != 0) << 7;
+	} else
+		status |= 1 << 5;
+	if (isPLConfigLost())
+		status |= 1 << 6;
+	return status;
 }
 
 uint8_t getErrorStatus() {
@@ -190,10 +227,16 @@ static void setKeepAlive(int fd) {
 	setsockopt(fd, IPPROTO_TCP, TCP_USER_TIMEOUT, &userTimeoutMs, sizeof(userTimeoutMs));
 }
 
-void joinThreads() {
+// Ends the session. Returns false if it is still ending after timeoutMs, usually because the outputs
+// ramp down; the next call goes on waiting.
+static bool joinThreads(int timeoutMs) {
 	if (commThreadStarted) {
 		commThreadRunning = false;
-		pthread_join(pComm, NULL);
+		for (int waited = 0; pthread_tryjoin_np(pComm, NULL) == EBUSY; waited++) {
+			if (waited >= timeoutMs)
+				return false;
+			usleep(1000);
+		}
 		commThreadStarted = false;
 	}
 	if (controlThreadStarted) {
@@ -201,6 +244,38 @@ void joinThreads() {
 		pthread_join(pControl, NULL);
 		controlThreadStarted = false;
 	}
+	return true;
+}
+
+// Between sessions the main thread feeds the watchdog, so the alive signal shows a running server also
+// without a client. Not before the control thread of the last session is joined: if it hangs, the
+// feeding stops.
+static void feedWatchdogBetweenSessions() {
+	if (initialized && !controlThreadStarted)
+		feedWatchdog();
+}
+
+// Waits for a command connection. Meanwhile it joins the threads of a session that has ended.
+static int acceptCommandConnection(int listenfd) {
+	struct pollfd pfd = { .fd = listenfd, .events = POLLIN, .revents = 0 };
+	do {
+		if (commThreadStarted && !commThreadRunning)
+			joinThreads(0);
+		feedWatchdogBetweenSessions();
+	} while (poll(&pfd, 1, 10) <= 0);
+	clilen = sizeof (cliaddr);
+	return accept(listenfd, (struct sockaddr *) &cliaddr, &clilen);
+}
+
+// Answers the first command of a client with BUSY and a reason, then closes its connections.
+static void refuseBusy(int commandFd, int dataFd) {
+	static const char reply[] = "BUSY the last session is still ending\n";
+	char buffer[256];
+	// Closing a socket with unread data resets the connection, which can discard the reply
+	while (recv(commandFd, buffer, sizeof(buffer), MSG_DONTWAIT) > 0);
+	send(commandFd, reply, sizeof(reply) - 1, 0);
+	close(dataFd);
+	close(commandFd);
 }
 
 void createThreads() {
@@ -249,6 +324,22 @@ void createThreads() {
 	return;
 }
 
+// Loads the FPGA image and applies the defaults. Runs at the server start; after a failure (e.g. a
+// broken bitfile) every new connection tries again. A secondary board without SATA clock gets its
+// defaults later; this needs the clock guard of image 12, other images hang the board then.
+static bool initialize() {
+	int result = init();
+	if (result == PL_CLOCK_MISSING) {
+		LOG_WARN("PL clock missing: PL defaults are applied once it is there\r\n");
+		plDefaultsPending = true;
+	} else if (result != 0) {
+		LOG_ERROR("Initialization failed: bitfile missing or damaged, or FCLK0 not enabled\r\n");
+		return false;
+	}
+	LOG_INFO("FPGA image loaded\r\n");
+	return true;
+}
+
 FILE* getLogFile() {
 	return fopen("/media/mmcblk0p1/apps/RedPitayaDAQServer/log.txt", "rb");
 }
@@ -258,7 +349,7 @@ FILE* getLogFile() {
  */
 int main(int argc, char** argv) {
 
-	if (!logger_initFileLogger("/media/mmcblk0p1/apps/RedPitayaDAQServer/log.txt", 1024 * 1024 * 1024, 5)) {
+	if (!logger_initFileLogger("/media/mmcblk0p1/apps/RedPitayaDAQServer/log.txt", 4 * 1024 * 1024, 2)) {
 		// e.g. read-only SD card; a log call without any logger would abort the server
 		logger_initConsoleLogger(stderr);
 	}
@@ -303,6 +394,8 @@ int main(int argc, char** argv) {
 			scpi_input_buffer, SCPI_INPUT_BUFFER_LENGTH,
 			scpi_error_queue_data, SCPI_ERROR_QUEUE_SIZE);
 
+	// Before the command port opens: a client that can connect gets its replies without delay.
+	initialized = initialize();
 	listenfd = createServer(5025);
 
 	//cleanUpSequenceList();
@@ -310,8 +403,7 @@ int main(int argc, char** argv) {
 	while (true) {
 		logger_flush();
 		printf("\033[0m");
-		clilen = sizeof (cliaddr);
-		int clifdTmp = accept(listenfd, (struct sockaddr *) &cliaddr, &clilen);
+		int clifdTmp = acceptCommandConnection(listenfd);
 		if (clifdTmp >= 0) {
 			LOG_INFO("Connection established %s\r\n", inet_ntoa(cliaddr.sin_addr));
 			// The SCPI library writes a reply in several small writes (value, then line end);
@@ -330,13 +422,14 @@ int main(int argc, char** argv) {
 			struct timespec start, nowTs;
 			clock_gettime(CLOCK_MONOTONIC, &start);
 			while (!gotData && !closedEarly) {
+				feedWatchdogBetweenSessions();
 				clock_gettime(CLOCK_MONOTONIC, &nowTs);
 				if (nowTs.tv_sec - start.tv_sec >= 3) break;
 				fd_set rd;
 				FD_ZERO(&rd);
 				FD_SET(datasockfd, &rd);
 				FD_SET(clifdTmp, &rd);
-				struct timeval tv = { .tv_sec = 0, .tv_usec = 100000 };
+				struct timeval tv = { .tv_sec = 0, .tv_usec = 10000 };
 				if (select(MAX(datasockfd, clifdTmp) + 1, &rd, NULL, NULL, &tv) > 0) {
 					char peek;
 					if (FD_ISSET(clifdTmp, &rd) && recv(clifdTmp, &peek, 1, MSG_PEEK | MSG_DONTWAIT) == 0)
@@ -374,16 +467,23 @@ int main(int argc, char** argv) {
 			// Only a complete connection pair ends the running session. Its threads end before
 			// anything of the new one is set up, also when they are still cleaning up after their
 			// client closed the connection.
-			joinThreads();
-
-			// The next connection tries again after a failed initialization (e.g. a broken bitfile)
-			if (!initialized && init() != 0) {
-				LOG_ERROR("Initialization failed: connection closed\r\n");
-				close(datafdTmp);
-				close(clifdTmp);
+			if (!joinThreads(SESSION_END_TIMEOUT_MS)) {
+				LOG_INFO("Connection refused: the last session is still ending\r\n");
+				refuseBusy(clifdTmp, datafdTmp);
 				continue;
 			}
-			initialized = true;
+
+			if (!initialized) {
+				initialized = initialize();
+				if (!initialized) {
+					LOG_ERROR("Connection closed: no FPGA image\r\n");
+					close(datafdTmp);
+					close(clifdTmp);
+					continue;
+				}
+			} else if (plDefaultsPending) {
+				applyPLDefaultsIfClockOK();
+			}
 
 			clifd = clifdTmp;
 			scpi_context.user_context = &clifd;
@@ -393,6 +493,7 @@ int main(int argc, char** argv) {
 			// must not block the communication thread
 			struct timeval rcvTimeout = { .tv_sec = 5, .tv_usec = 0 };
 			setsockopt(newdatasockfd, SOL_SOCKET, SO_RCVTIMEO, &rcvTimeout, sizeof(rcvTimeout));
+			resetOutputLoad();
 			createThreads();
 			printf("Created threads\n");
 		}

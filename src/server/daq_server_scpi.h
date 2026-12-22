@@ -2,6 +2,7 @@
 #define __DAQ_SERVER_SCPI_H_
 
 #include <stdint.h>
+#include <stdatomic.h>
 #include <signal.h>
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -43,8 +44,8 @@ extern int64_t channel;
 
 extern uint32_t *buffer;
 extern bool initialized;
-extern volatile bool controlThreadRunning;
-extern volatile bool commThreadRunning;
+extern atomic_bool controlThreadRunning;
+extern atomic_bool commThreadRunning;
 
 extern pthread_t pControl;
 extern pthread_t pComm;
@@ -78,7 +79,7 @@ extern int setSocketNonBlocking(int);
 extern void* communicationThread(void*);
 extern void* controlThread(void*);
 extern void joinControlThread();
-extern void joinThreads();
+extern bool waitSequenceStopped(int timeoutMs);
 
 typedef enum {CONFIGURATION, ACQUISITION, TRANSMISSION} serverMode_t;
 extern serverMode_t getServerMode();
@@ -119,7 +120,9 @@ extern int numSamplesPerStep;
 extern int numSlowDACLostSteps;
 extern bool slowDACInterpolation;
 extern float *slowADCBuffer;
-extern sequenceState_t seqState; //State of sequence
+// State of the sequence, set by the communication and the control thread. Set PREPARED last: it hands the
+// sequence and its settings over to the control thread.
+extern _Atomic sequenceState_t seqState;
 
 // Sequence construction and utility functions
 extern sequenceData_t* allocSequence();
@@ -143,14 +146,17 @@ extern int getTotalSteps(sequenceData_t *seqData);
 
 
 
-// data loss
+// data loss. No bit fields: the control thread sets lostSteps, the communication thread the others, and
+// a write to a bit field also writes its neighbors.
 struct status {
-	uint8_t overwritten :1;
-	uint8_t corrupted :1;
-	uint8_t lostSteps :1;
+	atomic_bool overwritten;
+	atomic_bool corrupted;
+	atomic_bool lostSteps;
 };
 extern struct status err;
 extern uint8_t getStatus();
+extern bool plDefaultsPending;
+extern bool applyPLDefaultsIfClockOK();
 extern uint8_t getErrorStatus();
 extern uint8_t getOverwrittenStatus();
 extern void clearOverwrittenStatus();
@@ -168,19 +174,20 @@ struct performance {
 };
 extern struct performance perf;
 // DAC/Control performance
-extern uint8_t avgDeltaControl;
-extern uint8_t avgDeltaSet;
-extern uint8_t minDeltaControl;
-extern uint8_t maxDeltaSet;
+extern _Atomic uint8_t avgDeltaControl;
+extern _Atomic uint8_t avgDeltaSet;
+extern _Atomic uint8_t minDeltaControl;
+extern _Atomic uint8_t maxDeltaSet;
 
 // Client communication
-extern void sendPerformanceDataToClient();
-extern void sendADCPerformanceDataToClient();
-extern void sendDACPerformanceDataToClient();
+extern void sendPerformanceDataToClient(bool);
+extern void sendADCPerformanceDataToClient(bool);
+extern void sendDACPerformanceDataToClient(bool);
 extern void sendDataToClient(uint64_t, uint64_t, bool);
 extern void sendPipelinedDataToClient(uint64_t, uint64_t, uint64_t);
 extern void sendSlowFramesToHost(int64_t, int64_t);
 extern void sendFileToClient(FILE*);
+extern void sendWaveformToClient(const float*);
 extern void sendStatusToClient();
 
 #endif /* __DAQ_SERVER_SCPI_H_ */

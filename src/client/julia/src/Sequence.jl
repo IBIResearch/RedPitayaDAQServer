@@ -1,4 +1,4 @@
-export seqChan, seqChan!, samplesPerStep, samplesPerStep!, stepsPerFrame!, AbstractSequence, SimpleSequence, sequence!, clearSequence!, HoldBorderRampingSequence, StartUpSequence, SequenceLUT, SimpleRampingSequence, seqTiming
+export seqChan, seqChan!, samplesPerStep, samplesPerStep!, stepsPerFrame!, AbstractSequence, SimpleSequence, sequence!, clearSequence!, clearTx!, HoldBorderRampingSequence, StartUpSequence, SequenceLUT, seqTiming
 
 """
   seqChan(rp::RedPitaya)
@@ -12,7 +12,9 @@ scpiReturn(::typeof(seqChan)) = Int64
 """
     seqChan!(rp::RedPitaya, value)
 
-Set the number of sequence channel. Valid values are between `1` and `6`. Return `true` if the command was successful.
+Set the number of sequence channel. Valid values are between `1` and `6`. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
+
+[`sequence!`](@ref) sets it to the number of rows of the sequence, so programs do not need this function.
 """
 function seqChan!(rp::RedPitaya, value)
   if value <= 0 || value > 6
@@ -35,7 +37,8 @@ scpiReturn(::typeof(samplesPerStep)) = Int64
 """
     samplesPerStep!(rp::RedPitaya, value::Integer)
 
-Set the number of samples per sequence step. Return `true` if the command was successful.
+Set the number of samples per sequence step. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command. A change of the
+[`decimation!`](@ref) keeps this number, so the duration of a step changes with it.
 """
 function samplesPerStep!(rp::RedPitaya, value::Integer)
   return query(rp, scpiCommand(samplesPerStep!, value), scpiReturn(samplesPerStep!))
@@ -47,6 +50,8 @@ scpiReturn(::typeof(samplesPerStep!)) = Bool
     stepsPerFrame!(rp::RedPitaya, stepsPerFrame)
 
 Set the number of samples per steps s.t. `stepsPerFrame` sequence steps in a frame.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 See [`samplesPerPeriod!`](@ref), [`periodsPerFrame!`](@ref), [`samplesPerStep!`](@ref).
 """
@@ -60,6 +65,8 @@ end
     setSequence!(rp::RedPitaya)
 
 Instruct the server to set the current configured sequence for the next acquisition.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 setSequence!(rp::RedPitaya) = query(rp, scpiCommand(setSequence!), scpiReturn(setSequence!))
 scpiCommand(::typeof(setSequence!)) = "RP:DAC:SEQ:SET"
@@ -68,13 +75,31 @@ scpiReturn(::typeof(setSequence!)) = Bool
 """
     clearSequence!(rp::RedPitaya)
 
-Instruct the server to remove all sequences from its list. Return `true` if the command was successful.
+Instruct the server to remove all sequences from its list. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 clearSequence!(rp::RedPitaya) = query(rp, scpiCommand(clearSequence!), scpiReturn(clearSequence!))
 scpiCommand(::typeof(clearSequence!)) = "RP:DAC:SEQ:CLEAR"
 scpiReturn(::typeof(clearSequence!)) = Bool
 
-# Helper function for sequences
+"""
+    clearTx!(rp::RedPitaya)
+
+Set everything that `rp` can output to zero: the amplitudes of all components (also complex ones), the
+offsets and the slow outputs; the sequence is removed. Frequencies, phases, waveforms, chirps and the
+ramping settings stay. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
+
+Only in `CONFIGURATION` mode, in which the trigger is off. To stop a running output, call
+[`stopOutputsAndTrigger!`](@ref) first, which ramps down.
+"""
+clearTx!(rp::RedPitaya) = query(rp, scpiCommand(clearTx!), scpiReturn(clearTx!))
+scpiCommand(::typeof(clearTx!)) = "RP:DAC:CLEar"
+scpiReturn(::typeof(clearTx!)) = Bool
+
+"""
+    SequenceLUT(values, repetitions)
+
+Table of a sequence: `values` has a row per output and a column per step, played `repetitions` times.
+"""
 struct SequenceLUT
   values::Array{Float32}
   repetitions::Int
@@ -97,24 +122,20 @@ Abstract struct of client-side representation of a sequence.
 abstract type AbstractSequence end
 
 """
-    SimpleSequence <: AbstractSequence
+    SimpleSequence(lut, repetitions, enable=nothing, resync=nothing)
 
-Struct representing a sequence in which the server directly takes the values from the given LUT.
+Sequence that plays the steps of `lut`, without ramps. See [`sequence!`](@ref).
+
+# Arguments
+- `lut`: matrix with a row per output and a column per step, or a vector for `OUT1` only
+- `repetitions`: how often the sequence is played
+- `enable`: matrix of `Bool` in the size of `lut`; `false` switches the output off in this step
+- `resync`: matrix of `Bool` in the size of `lut`; `true` restarts the waveforms of a fast output in this step
 """
 struct SimpleSequence <: AbstractSequence
   lut::SequenceLUT
   enable::Union{Matrix{Bool}, Nothing}
   resync::Union{Matrix{Bool}, Nothing}
-  """
-    SimpleSequence(lut, repetitions, enable=nothing)
-
-  Constructor for `SimpleSequence`.
-
-  # Arguments
-  - `lut::Array{Float32}`: `n`x`m` matrix containing `m` steps for `n` channel
-  - `repetitions::Int32`: the number of times the sequence should be repeated
-  - `emable::Union{Array{Bool}, Nothing}`: matrix containing enable flags
-  """
   function SimpleSequence(lut::Matrix{Float32}, repetitions::Integer, enable::Union{Matrix{Bool}, Nothing}=nothing, resync::Union{Matrix{Bool}, Nothing} = nothing)
     if !isnothing(enable) && size(lut) != size(enable)
       throw(DimensionMismatch("Size of enable LUT does not match size of value LUT"))
@@ -133,32 +154,24 @@ rampDownLUT(seq::SimpleSequence) = nothing
 
 abstract type RampingSequence <: AbstractSequence end
 
-struct SimpleRampingSequence <: AbstractSequence 
-  lut::SequenceLUT
-  enable::Union{Array{Bool}, Nothing}
-  resync::Union{Array{Bool}, Nothing}
-  rampUp::SequenceLUT
-  rampDown::SequenceLUT
-  function SimpleRampingSequencee(lut::SequenceLUT, up::SequenceLUT, down::SequenceLUT, enable::Union{Array{Bool}, Nothing}=nothing, resync::Union{Array{Bool}, Nothing}=nothing)
-    if !isnothing(enable) && size(values(lut)) != size(enable)
-      throw(DimensionMismatch("Size of enable LUT does not match size of value LUT"))
-    end
-    return new(SequenceLUT(lut, repetitions), enable, resync, up, down)
-  end
-end
-
-enableLUT(seq::SimpleRampingSequence) = seq.enable
-resyncLUT(seq::SimpleRampingSequence) = seq.resync
-valueLUT(seq::SimpleRampingSequence) = seq.lut
-rampUpLUT(seq::SimpleRampingSequence) = nothing
-rampDownLUT(seq::SimpleRampingSequence) = nothing
-
 function timePerStep(rp::RedPitaya)
   dec = decimation(rp)
   perStep = samplesPerStep(rp)
   return perStep/(125e6/dec)
 end
 
+"""
+    HoldBorderRampingSequence(lut, repetitions, rampingSteps, enable=nothing)
+
+Sequence with steps for the ramps: the first step of `lut` is held for `rampingSteps` steps before the
+sequence, the last one for `rampingSteps` steps after it. The other arguments are those of
+[`SimpleSequence`](@ref).
+
+    HoldBorderRampingSequence(rp::RedPitaya, lut, repetitions, enable=nothing)
+
+Compute the number of ramping steps from the longest ramp of `rp`, see [`rampingDAC!`](@ref), and the current
+decimation and samples per step. Ramping has to be enabled for an output.
+"""
 struct HoldBorderRampingSequence <: RampingSequence
   lut::SequenceLUT
   enable::Union{Array{Bool}, Nothing}
@@ -166,15 +179,6 @@ struct HoldBorderRampingSequence <: RampingSequence
   rampUp::SequenceLUT
   rampDown::SequenceLUT
 
-  """
-      HoldBorderRampingSequence(lut::Array{Float32}, repetitions::Integer, rampingSteps::Integer, enable::Union{Array{Bool}, Nothing}=nothing)
-
-  Constructor for `HoldBorderRampingSequence`.
-
-  # Arguments
-  - `lut`,`repetitions`,`enable` are used the same as for a `SimpleSequence`
-  - `rampingSteps` is the number of steps the first and last value of the given sequence are repeated before the sequence is started
-  """
   function HoldBorderRampingSequence(lut::Array{Float32}, repetitions::Integer, rampingSteps::Integer, enable::Union{Array{Bool}, Nothing}=nothing, resync::Union{Array{Bool}, Nothing}=nothing)
     if !isnothing(enable) && size(lut) != size(enable)
       throw(DimensionMismatch("Size of enable LUT does not match size of value LUT"))
@@ -224,6 +228,14 @@ valueLUT(seq::ConstantRampingSequence) = seq.lut
 rampUpLUT(seq::ConstantRampingSequence) = seq.ramping
 rampDownLUT(seq::ConstantRampingSequence) = seq.ramping
 
+"""
+    StartUpSequence(lut, repetitions, rampingSteps, startUpSteps, enable=nothing)
+
+Sequence with `rampingSteps` steps for each ramp. The ramp up ends with the last `startUpSteps` steps of
+`lut`, so a periodic sequence is already running when the first repetition starts; before them, the first of
+these steps is held. After the sequence, the last step of `lut` is held. The other arguments are those of
+[`SimpleSequence`](@ref).
+"""
 struct StartUpSequence <: RampingSequence
   lut::SequenceLUT
   enable::Union{Array{Bool}, Nothing}
@@ -275,11 +287,17 @@ computeRamping(rp::RedPitaya, stepsPerSeq ,rampTime, rampFraction) = computeRamp
 """
     sequence!(rp::RedPitaya, seq::AbstractSequence)
 
-Transmit the client-side representation `seq` to the server and append it to the current list of sequences. Return `true` if the required commands were successful.
+Transmit the client-side representation `seq` to the server, which plays it from the next trigger on. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
+
+The rows of the value table are the outputs: `OUT1`, `OUT2` and the slow outputs 1 to 4. The number of
+sequence channels ([`seqChan!`](@ref)) is set to the number of rows. Throws a `DimensionMismatch` if the
+tables of `seq` do not fit together, and an `ArgumentError` for resync flags of slow outputs, which have
+no waveforms.
 """
 function sequence!(rp::RedPitaya, seq::AbstractSequence)
-  result = true
-  result &= valueLUT!(rp, seq)
+  checkSequence(seq)
+  seqChan!(rp, size(values(valueLUT(seq)), 1))
+  result = valueLUT!(rp, seq)
   result &= enableLUT!(rp, seq)
   result &= resyncLUT!(rp, seq)
   result &= rampUpLUT!(rp, seq)
@@ -288,11 +306,29 @@ function sequence!(rp::RedPitaya, seq::AbstractSequence)
   return result
 end
 
+# The server reads as many values from the data connection as the number of channels and steps
+# announce; tables of another size would leave data there for the next upload.
+function checkSequence(seq::AbstractSequence)
+  lut = values(valueLUT(seq))
+  for (name, flags) in (("enable", enableLUT(seq)), ("resync", resyncLUT(seq)))
+    isnothing(flags) || size(flags) == size(lut) ||
+      throw(DimensionMismatch("The $name table has the size $(size(flags)), the value table $(size(lut))"))
+  end
+  for (name, ramp) in (("ramp-up", rampUpLUT(seq)), ("ramp-down", rampDownLUT(seq)))
+    isnothing(ramp) || size(values(ramp), 1) == size(lut, 1) ||
+      throw(DimensionMismatch("The $name table has $(size(values(ramp), 1)) channels, the value table $(size(lut, 1))"))
+  end
+  resync = resyncLUT(seq)
+  isnothing(resync) || !any(resync[3:end, :]) ||
+    throw(ArgumentError("Only the fast outputs (rows 1 and 2) can have resync flags"))
+  return nothing
+end
+
 function transmitLUT!(rp::RedPitaya, lut::Array{Float32}, cmd::String, repetitions::Integer)
   lock(rp.lock) do
     send(rp, string(cmd, " ", size(lut, 2), ",", repetitions))
     write(rp.dataSocket, lut)
-    return parseErrorCodes(receive(rp), cmd)
+    return checkReply(rp, cmd, receive(rp))
   end
 end
 
@@ -332,7 +368,7 @@ function enableLUT!(rp::RedPitaya, lut::Array)
     @debug "Writing enable DAC LUT"
     write(rp.dataSocket, lutBool)
     reply = receive(rp)
-    return parseErrorCodes(reply, "RP:DAC:SEQ:LUT:ENaBle")
+    return checkReply(rp, "RP:DAC:SEQ:LUT:ENaBle", reply)
   end
 end
 
@@ -343,13 +379,14 @@ end
 
 resyncLUT!(rp::RedPitaya, lut::AbstractSequence) = resyncLUT!(rp, resyncLUT(lut))
 function resyncLUT!(rp::RedPitaya, lut::Array)
-  lutBool = map(Bool, lut)
+  # The server takes the flags of the fast outputs only
+  lutBool = map(Bool, lut[1:min(2, end), :])
   lock(rp.lock) do
     send(rp, string("RP:DAC:SEQ:LUT:ReSYNC"))
     @debug "Writing resync DAC LUT"
     write(rp.dataSocket, lutBool)
     reply = receive(rp)
-    return parseErrorCodes(reply, "RP:DAC:SEQ:LUT:ReSYNC")
+    return checkReply(rp, "RP:DAC:SEQ:LUT:ReSYNC", reply)
   end
 end
 
@@ -358,6 +395,12 @@ function resyncLUT!(rp::RedPitaya, lut::Nothing)
   return true
 end
 
+"""
+    seqTiming(seq::AbstractSequence)
+
+Return the steps at which the parts of `seq` begin, as `(start, down, finish)`: the sequence itself, the ramp
+down, and the end. Step 0 is at the trigger.
+"""
 function seqTiming(seq::AbstractSequence)
   up = 0
   if !isnothing(rampUpLUT(seq)) 

@@ -22,7 +22,7 @@ periodsPerFrame!(rp, periods_per_frame)
 
 for i in 1:2
   frequencyDAC!(rp, i, 1, base_frequency / modulus)
-  signalTypeDAC!(rp, i, 1, "SINE")
+  waveformDAC!(rp, i, 1, "SINE")
   amplitudeDAC!(rp, i, 1, 0.2)
   phaseDAC!(rp, i, 1, 0)
 end

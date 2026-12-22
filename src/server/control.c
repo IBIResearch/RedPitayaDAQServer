@@ -41,6 +41,10 @@ static sequenceInterval_t prevInterval;
 
 static int lastStep = INT_MAX;
 
+// The sequence has ended and the channels with ramping enabled ramp down, since rampDownStart
+static bool rampingDown = false;
+static struct timespec rampDownStart;
+
 static int lookahead = PDM_BUFF_SIZE * 0.9;
 
 sequenceData_t * allocSequence() {
@@ -96,21 +100,21 @@ sequenceData_t *setSequence(sequenceData_t *seq) {
 }
 
 void clearSequence() {
+	// The control thread must not start a sequence without its tables at the next trigger
+	seqState = CONFIG;
 	if (activeSequence != NULL) {
 		freeSequence(activeSequence);
+		free(activeSequence);
+		activeSequence = NULL;
 	}
 	
-	setPDMAllValuesVolt(0.0, 0);
-	setPDMAllValuesVolt(0.0, 1);
-	setPDMAllValuesVolt(0.0, 2);
-	setPDMAllValuesVolt(0.0, 3);
-
-	for(int d=0; d<6; d++) {
-		setEnableDACAll(1,d);
-    setResyncDACAll(0,d);
+	for (int d = 0; d < SEQ_CHANNELS; d++) {
+		setSequenceAllValuesVolt(0.0, d);
+		setEnableDACAll(1, d);
 	}
-	for(int d=0; d<2; d++) {
-		setRampDownDACAll(false,d);
+	for (int d = 0; d < 2; d++) {
+		setResyncDACAll(0, d);
+		setRampDownDACAll(0, d);
 	}
 }
 
@@ -189,8 +193,13 @@ sequenceInterval_t computeInterval(sequenceData_t *seqData, int step) {
 }
 
 static void initSlowDAC() {
-	for (int d = 0; d < numSlowDACChan; d++) {
+	for (int d = 0; d < SEQ_CHANNELS; d++) {
 		setEnableDACAll(1, d);
+	}
+	// The outputs outside this sequence can still hold the steps of an earlier one that was not played
+	for (int d = numSlowDACChan; d < SEQ_CHANNELS; d++) {
+		setSequenceAllValuesVolt(0.0, d);
+		setResyncDACAll(0, d);
 	}
 
 	//Reset Lost Steps Flag
@@ -199,8 +208,41 @@ static void initSlowDAC() {
 
 static void cleanUpSlowDAC() {
 	stopTx();
+	rampingDown = false;
 	seqState = CONFIG;
 	printf("Seq finished\n");
+}
+
+// Whether the sequence and the ramp-down after its last step are over. It does not wait for the
+// ramp, so the control loop goes on feeding the watchdog and the sequence memory.
+static bool isSequenceOver() {
+	if (currentSlowDACStepTotal < (uint64_t) lastStep) {
+		return false;
+	}
+	double longestRamp = 0.0;
+	for (int ch = 0; ch < 2; ch++) {
+		if (getEnableRamping(ch) == ON) {
+			if (!rampingDown) {
+				setEnableRampDown(ON, ch);
+			}
+			double frequency = getRampingFrequency(ch);
+			if (frequency > 0) {
+				longestRamp = fmax(longestRamp, 1.0 / frequency);
+			}
+		}
+	}
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	if (!rampingDown) {
+		rampingDown = true;
+		rampDownStart = now;
+	}
+	if (isRampDownDone()) {
+		return true;
+	}
+	// A sequence shorter than the ramp first completes its ramp-up.
+	double elapsed = (now.tv_sec - rampDownStart.tv_sec) + (now.tv_nsec - rampDownStart.tv_nsec) * 1e-9;
+	return elapsed > 2 * longestRamp + 0.1;
 }
 
 static int getBaseStep(sequenceData_t*seqData, sequenceInterval_t interval) {
@@ -218,7 +260,7 @@ static int getBaseStep(sequenceData_t*seqData, sequenceInterval_t interval) {
 
 static void setLUTValuesFor(int futureStep, int channel, int currPDMIndex) {
 	if (activeSequence == NULL) {
-		setPDMValueVolt(0.0, channel, currPDMIndex);
+		setSequenceValueVolt(0.0, channel, currPDMIndex);
 		setEnableDAC(false, channel, currPDMIndex);
 		setResyncDAC(false, channel, currPDMIndex);
 		setRampDownDAC(false, channel, currPDMIndex);
@@ -256,12 +298,24 @@ static void setLUTValuesFor(int futureStep, int channel, int currPDMIndex) {
 			break;
 		case DONE:
 		default:
-			val = 0.0;
-			enable = false;
+			if (channel < 2 && getEnableRamping(channel) == ON) {
+				// Hold the last step while the channel ramps down
+				if (getRampDownSteps(activeSequence) > 0) {
+					val = getRampingValue(activeSequence->rampDown, getRampDownSteps(activeSequence) - 1, channel);
+				} else {
+					int last = getSequenceSteps(activeSequence) - 1;
+					val = getSequenceValue(activeSequence, last, channel);
+					enable = getSequenceEnableValue(activeSequence, last, channel);
+				}
+				rampDown = true;
+			} else {
+				val = 0.0;
+				enable = false;
+			}
 	}
-	
+
 	//printf("Step %d value %f interval %d \n", futureStep, val, interval);
-	if (setPDMValueVolt(val, channel, currPDMIndex) != 0) {
+	if (setSequenceValueVolt(val, channel, currPDMIndex) != 0) {
 		printf("Could not set AO[%d] voltage.\n", channel);	
 	}
 	setEnableDAC(enable, channel, currPDMIndex);
@@ -302,6 +356,7 @@ bool prepareSequence() {
 			initSlowDAC();
 			// Init Sequence Iteration
 			currentSequenceBaseStep = 0;
+			currentSetSlowDACStepTotal = 0;
 			lastStep = INT_MAX;
 			// Init Perfomance
 			avgDeltaControl = 0;
@@ -367,7 +422,11 @@ void *controlThread(void *ch) {
 	printf("Entering control loop\n");
 
 	while (controlThreadRunning) {
-		if (getMasterTrigger() && (seqState == PREPARED || seqState == RUNNING)) {
+		feedWatchdog();
+
+		bool triggerOn = getMasterTrigger() == ON;
+
+		if (triggerOn && (seqState == PREPARED || seqState == RUNNING)) {
 			if (seqState == PREPARED) {
 				printf("Sequence started\n");
 				seqState = RUNNING;
@@ -376,7 +435,10 @@ void *controlThread(void *ch) {
 			// Handle sequence
 			wp = getTotalWritePointer();
 			currentSlowDACStepTotal = getPDMTotalWritePointer();
-			if (currentSlowDACStepTotal > oldSlowDACStepTotal) {
+			if (isSequenceOver()) {
+				cleanUpSlowDAC();
+				currentSetSlowDACStepTotal = 0;
+			} else if (currentSlowDACStepTotal > oldSlowDACStepTotal) {
 
 				//printf("Expected step %"PRIu64", actual %"PRIu64", wp %"PRIu64"\n", wp/numSamplesPerStep, currentSlowDACStepTotal, wp);
 
@@ -384,16 +446,8 @@ void *controlThread(void *ch) {
 					handleLostSlowDACSteps(oldSlowDACStepTotal, currentSlowDACStepTotal);
 				}
 
-				if (currentSlowDACStepTotal >= lastStep) {
-					// We now have measured enough rotations and switch of the slow DAC
-					cleanUpSlowDAC();
-					currentSetSlowDACStepTotal = 0;
-				} else {
-					setLUTValuesFrom(currentSlowDACStepTotal);
-					updatePerformance(alpha);
-				}
-
-
+				setLUTValuesFrom(currentSlowDACStepTotal);
+				updatePerformance(alpha);
 			} else {
 				sleepTime = MIN(sleepTime + baseSleep, maxSleep);
 			}
@@ -418,6 +472,18 @@ void *controlThread(void *ch) {
 	cleanUpSlowDAC();
 
 	printf("Control thread finished\n");
+}
+
+// Wait until the control thread has left RUNNING; it notices a stopped trigger on its next
+// pass. Return false if the sequence is still running after timeoutMs milliseconds.
+bool waitSequenceStopped(int timeoutMs) {
+	for (int waited = 0; seqState == RUNNING; waited++) {
+		if (waited >= timeoutMs) {
+			return false;
+		}
+		usleep(1000);
+	}
+	return true;
 }
 
 void joinControlThread() {
