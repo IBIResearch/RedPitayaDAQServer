@@ -1,6 +1,6 @@
 export ComplexAmplitudeMode, COSINE, complexAmplitudeMode, complexAmplitudeMode!, complexAmplitudeDAC, complexAmplitudeDAC!
 
-# FPGA image 12 and later: complex amplitude of the sine components 1 to 3.
+# Complex amplitude of the sine components 1 to 3.
 
 """
     ComplexAmplitudeMode
@@ -50,7 +50,6 @@ scpiReturn(::typeof(complexAmplitudeMode!)) = Bool
 Return `SINE`, `COSINE` or, without a complex amplitude, `false`. See [`complexAmplitudeMode!`](@ref).
 """
 function complexAmplitudeMode(rp::RedPitaya, channel::Integer, component::Integer)
-  requireImage(rp, 12)
   reply = query(rp, string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":CAMPlitude:MODe?"))
   strip(reply, '\"') == "OFF" && return false
   for reference in (SINE, COSINE)
@@ -89,7 +88,6 @@ scpiReturn(::typeof(complexAmplitudeDAC!)) = Bool
 Return the complex amplitude of sine `component` in volts. See [`complexAmplitudeDAC!`](@ref).
 """
 function complexAmplitudeDAC(rp::RedPitaya, channel::Integer, component::Integer)
-  requireImage(rp, 12)
   reply = query(rp, string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":CAMPlitude?"))
   values = tryparse.(Float64, split(reply, ","))
   length(values) == 2 && !any(isnothing, values) ||

@@ -106,7 +106,6 @@ and ADC chips, the analog stages and the cables are not included: about 0.1 µs 
 samples at a decimation of 8 and 0.2 at 64. Below, the analog input stage changes the delay with the frequency.
 """
 function sampleDelay(rp::RedPitaya)
-  requireImage(rp, 12)
   cycles = query(rp, "RP:DELay?", Float64)
   D = rp.decimation
   shift = round(Int, cycles / D)
@@ -127,7 +126,7 @@ gain_cic(R::Int64, M::Int64, N::Int64) = ((R * M)^N) / 2^(ceil(N * log2(R * M)))
 Request and receive `numOfRequestedSamples` samples from `wpStart` on in a pipelined fashion. Return a matrix of samples.
 
 With `correct_filter_delay = true` (the default), sample 0 belongs to the start of the outputs: the start is
-shifted by [`sampleDelay`](@ref), which needs FPGA image 12. With `false`, sample 0 is the first one recorded after
+shifted by [`sampleDelay`](@ref). With `false`, sample 0 is the first one recorded after
 the trigger.
 
 If `rpInfo` is set to a `RPInfo`, the `PerformanceData` sent after every `chunkSize` samples will be pushed into `rpInfo`.

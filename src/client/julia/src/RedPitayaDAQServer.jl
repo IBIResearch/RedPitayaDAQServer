@@ -41,8 +41,6 @@ mutable struct RedPitaya
   dataSocket::TCPSocket
   # Copy of the setting of the server, so converting samples needs no query
   decimation::Int64
-  # Image version when the connection was opened; the server loads the image only at its start
-  imageVersion::Int64
   samplesPerPeriod::Int64
   periodsPerFrame::Int64
   isConnected::Bool
@@ -253,6 +251,20 @@ function checkNotBusy(rp::RedPitaya)
   return nothing
 end
 
+# Client, server and FPGA image have to be of the same minor version. The other functions rely on
+# it: an older server does not know all commands, and with an older image it answers queries with
+# an error code that looks like a value.
+function checkVersions(rp::RedPitaya)
+  client, server, image = pkgversion(@__MODULE__), serverversion(rp), imgversion(rp)
+  if !(client.minor == server == image)
+    disconnect(rp)
+    serverName = server < 0 ? "before 0.11" : "0.$server"
+    imageName = image < 0 ? "before 7" : "$image"
+    error("RP $(rp.host): the versions do not fit together: client $client, server $serverName, FPGA image $imageName. Install the client and the SD card image of the same release.")
+  end
+  return nothing
+end
+
 function connect(rp::RedPitaya)
   lock(rp.lock) do
     if rp.outOfSync
@@ -267,26 +279,18 @@ function connect(rp::RedPitaya)
       rp.dataSocket = connectTimeout(rp.host, rp.dataPort, getTimeout())
       rp.isConnected = true
       checkNotBusy(rp)
-      rp.imageVersion = imgversion(rp)
+      checkVersions(rp)
       updateLocalCopies!(rp)
       temp = findall([calibDACScale(rp, 1) < _scaleWarning, calibDACScale(rp, 2) < _scaleWarning])
       if length(temp) > 0
         @warn "RP $(rp.host): Channels $(string(temp)) have a small DAC scale calibration value. If this is not intended use calibDACScale!(rp, i, 1.0) to set a default scale."
       end
 
-      imageVersion = rp.imageVersion
-      serverVersion = serverversion(rp)
-      packageVersion = pkgversion(@__MODULE__)
-      if (packageVersion.minor != imageVersion) || (packageVersion.minor != serverVersion)
-        @warn "RedPitayaDAQServer $(rp.host) (minor) client version ($packageVersion) differs from FPGA image version ($imageVersion) and/or server version ($serverVersion). Incompatible (minor) versions can result in undefined behaviour"
-      end
-      if serverVersion >= 12
-        source = calibSource(rp)
-        if source == "DAMAGED"
-          @warn "RP $(rp.host): the calibration in the EEPROM is damaged, the server uses the factory calibration. Store the calibration again or call calibReset!(rp)."
-        elseif source == "IDEAL"
-          @warn "RP $(rp.host): no calibration in the EEPROM, voltages can be wrong by 10 % (LV) to 50 % (HV)."
-        end
+      source = calibSource(rp)
+      if source == "DAMAGED"
+        @warn "RP $(rp.host): the calibration in the EEPROM is damaged, the server uses the factory calibration. Store the calibration again or call calibReset!(rp)."
+      elseif source == "IDEAL"
+        @warn "RP $(rp.host): no calibration in the EEPROM, voltages can be wrong by 10 % (LV) to 50 % (HV)."
       end
     end
   end
@@ -613,7 +617,8 @@ Construct a `RedPitaya`.
 
 During the construction the connection
 is established and the calibration values are loaded from the RedPitayas EEPROM.
-Throws an error if a timeout occurs while attempting to connect.
+Throws an error if a timeout occurs while attempting to connect, or if the minor versions of the client, the
+server and the FPGA image differ.
 
 # Examples
 ```julia
@@ -628,7 +633,7 @@ julia> decimation(rp)
 """
 function RedPitaya(host::String, port::Int64=5025, dataPort::Int64=5026, isMaster::Bool=true)
 
-  rp = RedPitaya(host, port, dataPort, "\n", TCPSocket(), TCPSocket(), 1, 0, 1, 1, false, isMaster, false, zeros(2, 2), false, ReentrantLock())
+  rp = RedPitaya(host, port, dataPort, "\n", TCPSocket(), TCPSocket(), 1, 1, 1, false, isMaster, false, zeros(2, 2), false, ReentrantLock())
 
   connect(rp)
 

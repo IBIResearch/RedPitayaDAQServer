@@ -1,6 +1,6 @@
 export chirpDAC, chirpDAC!, chirpEndDAC, checkChirp
 
-# FPGA image 12 and later: linear chirp of the sine components 1 to 3.
+# Linear chirp of the sine components 1 to 3.
 
 """
     chirpDAC!(rp::RedPitaya, channel, component, rate; endFrequency = nothing)
@@ -28,7 +28,6 @@ end
 Return the chirp rate of sine `component` of `channel` in Hz/s. See [`chirpDAC!`](@ref).
 """
 function chirpDAC(rp::RedPitaya, channel::Integer, component::Integer)
-  requireImage(rp, 12)
   return query(rp, string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":CHIRP?"), Float64)
 end
 chirpDAC!(rpc::RedPitayaCluster, chan::Integer, component::Integer, rate; kwargs...) = chirpDAC!(boardChannel(rpc, chan)..., component, rate; kwargs...)
@@ -41,7 +40,6 @@ Return the frequency in Hz at which the chirp of sine `component` stops, or `not
 end. See [`chirpDAC!`](@ref).
 """
 function chirpEndDAC(rp::RedPitaya, channel::Integer, component::Integer)
-  requireImage(rp, 12)
   f = query(rp, string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":CHIRP:END?"), Float64)
   return f == 0 ? nothing : f
 end

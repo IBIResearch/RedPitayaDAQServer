@@ -224,10 +224,9 @@ See also [`calibADCScale`](@ref), [`calibADCOffset`](@ref).
 """
 function updateCalib!(rp::RedPitaya)
   scales = [calibADCScale(rp, channel) for channel in 1:2]
-  hasFilter = rp.imageVersion >= 12
   for channel in 1:2
     scale = scales[channel]
-    if hasFilter && inputFilterEnabled(rp, channel)
+    if inputFilterEnabled(rp, channel)
       scale /= filterGain(inputFilter(rp, channel))
     end
     rp.calib[1, channel] = scale

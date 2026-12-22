@@ -24,7 +24,7 @@ Then with
 ```
 add RedPitayaDAQServer
 ```
-the latest release of the Julia client is added. To install a different version, please consult the [Pkg documentation](https://pkgdocs.julialang.org/dev/managing-packages/#Adding-packages). The Julia client and the RedPitaya image should be from the same release to avoid errors due to communication protocol changes.
+the latest release of the Julia client is added. To install a different version, please consult the [Pkg documentation](https://pkgdocs.julialang.org/dev/managing-packages/#Adding-packages). The Julia client and the RedPitaya image have to be from the same release: connecting throws an error if the minor versions of the client, the server and the FPGA image differ, for example 0.11 and 0.12.
 
 To try out the Julia examples one can either download them from Github directly, clone the whole repository or use the alternative way of installing Julia packages described [here](building.md#Developing-Julia-Client-Library).
 ## Network Connection

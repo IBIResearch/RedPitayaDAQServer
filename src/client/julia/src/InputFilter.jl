@@ -4,7 +4,7 @@ export InputFilterCoefficients, INPUT_FILTER_LV, INPUT_FILTER_HV, INPUT_FILTER_U
 """
     InputFilterCoefficients(aa, bb, kk, pp)
 
-Coefficients of the correction filter for the analog input stage (FPGA image 12 and later),
+Coefficients of the correction filter for the analog input stage,
 in the integer format of the Red Pitaya calibration: one zero (`bb`), two poles (`aa`, `pp`),
 scaling `kk`. Transfer function
 `H(z) = kk/2^24 · (1 − (1 − bb/2^28) z⁻¹) / ((1 − (1 − aa/2^25) z⁻¹) (1 − pp/2^16 z⁻¹))`.
@@ -56,7 +56,6 @@ end
 Return the input filter coefficients of receive `channel` (1 or 2).
 """
 function inputFilter(rp::RedPitaya, channel::Integer)
-  requireImage(rp, 12)
   return parseFilterCoefficients(rp, query(rp, string("RP:ADC:CH", channelIndex(channel), ":FILTer:COEFficients?")))
 end
 
@@ -79,7 +78,6 @@ end
 Return whether the input filter of receive `channel` is on. See [`inputFilterEnabled!`](@ref).
 """
 function inputFilterEnabled(rp::RedPitaya, channel::Integer)
-  requireImage(rp, 12)
   return occursin("ON", query(rp, string("RP:ADC:CH", channelIndex(channel), ":FILTer?")))
 end
 

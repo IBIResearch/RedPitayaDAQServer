@@ -36,10 +36,10 @@ others to `INTERNAL`. Trigger propagation is enabled on all RedPitayas except th
 the next, about 4 clock cycles of 8 ns per cable. `triggerWait` is this lag in clock cycles per
 cable: every RedPitaya waits for those behind it, so all start together (see
 [`triggerWait!`](@ref)). `0` switches the waits off; each RedPitaya then starts about 30 ns after
-the one before, as with images before 12. With `ALL_EXTERNAL` the default is `0`, because the
-trigger reaches all RedPitayas directly. The waits need FPGA image 12.
+the one before. With `ALL_EXTERNAL` the default is `0`, because the trigger reaches all RedPitayas
+directly.
 
-With FPGA image 12, the first board of two or more gets the role `PRIMARY` and the others
+The first board of two or more gets the role `PRIMARY` and the others
 `SECONDARY` (see [`boardRole!`](@ref)), so the secondaries need no jumper on `DIO0_N`.
 
 A master trigger that an earlier session left on is switched off with a warning: a sequence
@@ -89,7 +89,7 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
     enterConfiguration!(rp)
     triggerMode!(rp, modes[i])
     triggerPropagation!(rp, true)
-    (rp.imageVersion >= 12 || (!isnothing(triggerWait) && waits[i] != 0)) && triggerWait!(rp, waits[i])
+    triggerWait!(rp, waits[i])
   end
 
   triggerPropagation!(rps[end], false)
@@ -590,13 +590,7 @@ function rampDownAndStop!(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = get
   if masterTrigger(rpu)
     rampingChannels = [(rp, ch) for rp in rpu for ch in 1:2 if enableRamping(rp, ch)]
     try
-      for rp in rpu
-        if rp.imageVersion >= 12
-          stopOutputs!(rp)
-        else
-          foreach(ch -> enableRamping(rp, ch) && startRampDown!(rp, ch), 1:2)
-        end
-      end
+      stopOutputs!(rpu)
       if !isempty(rampingChannels)
         deadline = time() + maximum(rampingDAC(rp, ch) for (rp, ch) in rampingChannels) + timeout
         while !all(rampDownDone(rp) for rp in rpu)

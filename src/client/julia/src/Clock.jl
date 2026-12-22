@@ -1,11 +1,3 @@
-# Throws if the FPGA image of `rp` is older than `version`; the server answers commands of
-# newer images with error -10, which a getter could take for a value.
-function requireImage(rp::RedPitaya, version::Integer)
-  v = rp.imageVersion
-  v >= version || error("RP $(rp.host): this function needs FPGA image $version or later, the board runs image $v")
-  return nothing
-end
-
 export ClockStatus, clockStatus, clockCounters, resetClock!, clearClockStatus!
 export BoardRole, PRIMARY, SECONDARY, STANDALONE, boardRole, boardRole!
 
@@ -24,10 +16,9 @@ Clock source of a board, see [`boardRole!`](@ref).
 """
     boardRole(rp::RedPitaya)
 
-Return the [`BoardRole`](@ref) of `rp`. FPGA image 12 and later.
+Return the [`BoardRole`](@ref) of `rp`.
 """
 function boardRole(rp::RedPitaya)
-  requireImage(rp, 12)
   name = query(rp, "RP:CLOCK:ROLE?", String)
   for role in instances(BoardRole)
     string(role) == name && return role
@@ -47,7 +38,6 @@ is there. A high level on `DIO0_N` forces `SECONDARY`; other roles throw then. W
 set by software, a board is `PRIMARY` if `DIO0_N` is low. The role does not survive a reboot.
 """
 function boardRole!(rp::RedPitaya, role::BoardRole)
-  requireImage(rp, 12)
   command = string("RP:CLOCK:ROLE ", role)
   code = query(rp, command, Int)
   if code == -12
@@ -65,7 +55,7 @@ end
 # Role of board `i` of `n` in a cluster. A single board keeps its role. Boards that run but
 # lost their configuration when the previous board restarted get the defaults again.
 function prepareClusterClock!(rp::RedPitaya, i::Integer, n::Integer)
-  (n == 1 || rp.imageVersion < 12) && return nothing
+  n == 1 && return nothing
   role = i == 1 ? PRIMARY : SECONDARY
   status = serverStatus(rp)
   if boardRole(rp) != role || status.plClockMissing || status.plConfigLost
@@ -79,7 +69,7 @@ end
 """
     ClockStatus
 
-Status of the PL clock as reported by the clock guard of FPGA images from version 12 on.
+Status of the PL clock as reported by the clock guard of the FPGA image.
 
 - `locked`, `sataLocked`: lock of the main and of the SATA clock MMCM. `sataLocked` shows whether
   a SATA clock is there, also on a board that does not use it
@@ -109,9 +99,9 @@ end
 """
     clockStatus(rp::RedPitaya)
 
-Return the [`ClockStatus`](@ref) of `rp`. Images without clock guard (version below 12) report 0.
+Return the [`ClockStatus`](@ref) of `rp`.
 """
-clockStatus(rp::RedPitaya) = (requireImage(rp, 12); ClockStatus(query(rp, "RP:CLOCK:STATus?", UInt32)))
+clockStatus(rp::RedPitaya) = ClockStatus(query(rp, "RP:CLOCK:STATus?", UInt32))
 
 """
     clockCounters(rp::RedPitaya)
@@ -120,7 +110,6 @@ Return the number of register accesses that timed out and the number that were a
 clock guard because the PL clock was missing, as `(timeouts, blocked)`.
 """
 function clockCounters(rp::RedPitaya)
-  requireImage(rp, 12)
   raw = query(rp, "RP:CLOCK:COUNTers?", UInt32)
   return (timeouts = Int(raw >> 16), blocked = Int(raw & 0xFFFF))
 end

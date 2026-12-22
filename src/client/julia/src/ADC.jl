@@ -321,11 +321,9 @@ const MAX_TRIGGER_WAIT = 127
 Let `rp` wait `cycles` clock cycles of 8 ns (0 to 127) after its trigger before it starts output
 and recording; it passes the trigger on over SATA without the wait. In a cluster, the trigger reaches
 each board about 4 cycles later than the one before it: with the waits, the first boards start together
-with the last one. Needs FPGA image 12 and
-`CONFIGURATION` mode. For a cluster use the method for `RedPitayaCluster`.
+with the last one. Only in `CONFIGURATION` mode. For a cluster use the method for `RedPitayaCluster`.
 """
 function triggerWait!(rp::RedPitaya, cycles::Integer)
-  requireImage(rp, 12)
   return query(rp, string("RP:TRIGger:WAIT ", cycles), Bool)
 end
 
@@ -334,7 +332,7 @@ end
 
 Return the clock cycles `rp` waits after its trigger.
 """
-triggerWait(rp::RedPitaya) = (requireImage(rp, 12); query(rp, "RP:TRIGger:WAIT?", Int64))
+triggerWait(rp::RedPitaya) = query(rp, "RP:TRIGger:WAIT?", Int64)
 
 """
     leadIn!(rp::RedPitaya, val::Bool)
@@ -348,10 +346,9 @@ still belongs to the start of the output. With `false` the outputs start with th
 for devices that are started by the same trigger. The ringing of the filters around an output that starts
 abruptly stays; use ramping for that.
 
-Needs FPGA image 12 and `CONFIGURATION` mode.
+Only in `CONFIGURATION` mode.
 """
 function leadIn!(rp::RedPitaya, val::Bool)
-  requireImage(rp, 12)
   return query(rp, scpiCommand(leadIn!, val), scpiReturn(leadIn!))
 end
 scpiCommand(::typeof(leadIn!), val::Bool) = string("RP:TRIGger:LEADin ", val ? "ON" : "OFF")
@@ -362,7 +359,7 @@ scpiReturn(::typeof(leadIn!)) = Bool
 
 Return whether the outputs start after a lead-in.
 """
-leadIn(rp::RedPitaya) = (requireImage(rp, 12); occursin("ON", query(rp, "RP:TRIGger:LEADin?")))
+leadIn(rp::RedPitaya) = occursin("ON", query(rp, "RP:TRIGger:LEADin?"))
 
 """
     keepAliveReset!(rp::RedPitaya, val::Bool)

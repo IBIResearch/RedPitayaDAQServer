@@ -246,10 +246,9 @@ interval reduces. The cost is stronger images at multiples of the update rate an
 bandwidth: the interval should be much shorter than the period of the signal. With one active
 output or small signals the lines switch rarely anyway.
 
-Needs FPGA image 12 and `CONFIGURATION` mode.
+Only in `CONFIGURATION` mode.
 """
 function updateIntervalDAC!(rp::RedPitaya, cycles::Integer)
-  requireImage(rp, 12)
   return query(rp, scpiCommand(updateIntervalDAC!, cycles), scpiReturn(updateIntervalDAC!))
 end
 function scpiCommand(::typeof(updateIntervalDAC!), cycles::Integer)
@@ -263,7 +262,7 @@ scpiReturn(::typeof(updateIntervalDAC!)) = Bool
 
 Return the clock cycles between two updates of the outputs. See [`updateIntervalDAC!`](@ref).
 """
-updateIntervalDAC(rp::RedPitaya) = (requireImage(rp, 12); query(rp, "RP:DAC:INTerval?", Int64))
+updateIntervalDAC(rp::RedPitaya) = query(rp, "RP:DAC:INTerval?", Int64)
 
 """
     offsetDAC(rp::RedPitaya, channel)
@@ -609,11 +608,10 @@ Stop the outputs of `rp` like the instant reset at `DIO3_P`, also when the insta
 enabled: channels with ramping enabled ramp down, the others and the slow outputs stop at once. The
 outputs stay off until the master trigger goes off; the recording goes on. Returns at once, see
 [`rampDownDone`](@ref) to wait for the ramp and [`rampDownAndStop!`](@ref) to also end the recording.
-With [`instantResetForwarding!`](@ref), the boards behind `rp` in the SATA chain stop as well. Needs
-FPGA image 12; works in every server mode.
+With [`instantResetForwarding!`](@ref), the boards behind `rp` in the SATA chain stop as well. Works in
+every server mode.
 """
 function stopOutputs!(rp::RedPitaya)
-  requireImage(rp, 12)
   return query(rp, scpiCommand(stopOutputs!), scpiReturn(stopOutputs!))
 end
 scpiCommand(::typeof(stopOutputs!)) = "RP:DAC:STOP"
@@ -642,12 +640,10 @@ end
 """
     instantResetForwarding!(rp::RedPitaya, val::Bool)
 
-Pass an instant reset of `rp` on to the next board over the SATA cable (FPGA image 12 and later;
-off by default), and also the stop by the watchdog when the server of `rp` does not run. It needs the trigger propagation of `rp`, and the next board acts on it if its
+Pass an instant reset of `rp` on to the next board over the SATA cable (off by default), and also the stop by the watchdog when the server of `rp` does not run. It needs the trigger propagation of `rp`, and the next board acts on it if its
 instant reset is enabled ([`enableInstantReset!`](@ref)).
 """
 function instantResetForwarding!(rp::RedPitaya, val::Bool)
-  requireImage(rp, 12)
   return query(rp, string("RP:InstantReset:FORward ", val ? "ON" : "OFF"), Bool)
 end
 
@@ -656,4 +652,4 @@ end
 
 Return whether `rp` passes an instant reset on to the next board.
 """
-instantResetForwarding(rp::RedPitaya) = (requireImage(rp, 12); occursin("ON", query(rp, "RP:InstantReset:FORward?")))
+instantResetForwarding(rp::RedPitaya) = occursin("ON", query(rp, "RP:InstantReset:FORward?"))

@@ -4,7 +4,7 @@ export watchdogMode, watchdogMode!, watchdogTimeout, watchdogTimeout!, watchdogA
 """
     watchdogMode!(rp::RedPitaya, val::Bool)
 
-Enable or disable the watchdog between server and FPGA (FPGA image 12 and later; on by default).
+Enable or disable the watchdog between server and FPGA (on by default).
 When the server does not feed it within [`watchdogTimeout`](@ref) while the trigger is on, the
 FPGA ramps down the channels with ramping enabled, stops the others and the PDM outputs, and
 keeps the output off until the trigger goes off.
@@ -29,7 +29,7 @@ watchdogTimeout!(rp::RedPitaya, seconds) = query(rp, string("RP:WatchDog:TIMEout
 
 Return the watchdog timeout in seconds.
 """
-watchdogTimeout(rp::RedPitaya) = (requireImage(rp, 12); query(rp, "RP:WatchDog:TIMEout?", Float64))
+watchdogTimeout(rp::RedPitaya) = query(rp, "RP:WatchDog:TIMEout?", Float64)
 
 """
     watchdogAlive!(rp::RedPitaya, val::Bool)
@@ -44,7 +44,7 @@ watchdogAlive!(rp::RedPitaya, val::Bool) = query(rp, string("RP:WatchDog:ALIVE "
 
 Return whether the alive signal pauses while the watchdog is not fed. See [`watchdogAlive!`](@ref).
 """
-watchdogAlive(rp::RedPitaya) = (requireImage(rp, 12); occursin("ON", query(rp, "RP:WatchDog:ALIVE?")))
+watchdogAlive(rp::RedPitaya) = occursin("ON", query(rp, "RP:WatchDog:ALIVE?"))
 
 """
     watchdogStatus(rp::RedPitaya)
@@ -53,7 +53,6 @@ Return `(tripped, expired)`: `tripped` is set when the watchdog acted since the 
 [`clearStatusFlags!`](@ref) or the last trigger, `expired` while it is not fed.
 """
 function watchdogStatus(rp::RedPitaya)
-  requireImage(rp, 12)
   raw = query(rp, "RP:WatchDog:STATus?", Int)
   return (tripped = (raw & 1) == 1, expired = (raw >> 1) & 1 == 1)
 end
@@ -64,10 +63,9 @@ end
 Return the latched saturation flags of receive `channel` (1 or 2) since the last
 [`clearStatusFlags!`](@ref) or the last trigger: `adc` (the ADC delivered its minimum or
 maximum code), `filter` (the input filter output reached its limit), `output` (the receive
-chain limited a value to 16 bit). FPGA image 12 and later.
+chain limited a value to 16 bit).
 """
 function saturated(rp::RedPitaya, channel::Integer)
-  requireImage(rp, 12)
   raw = query(rp, string("RP:ADC:CH", channelIndex(channel), ":SATurated?"), Int)
   return (adc = (raw & 1) == 1, filter = (raw >> 1) & 1 == 1, output = (raw >> 2) & 1 == 1)
 end
@@ -114,7 +112,6 @@ boards(rpcv::RedPitayaClusterView) = [rpcv[i] for i in 1:length(rpcv)]
 function checkSaturation(rpu)
   saturationCheck() == :off && return nothing
   for rp in boards(rpu), ch in 1:2
-    rp.imageVersion >= 12 || continue   # older images have no saturation flags
     flags = saturated(rp, ch)
     if flags.adc || flags.filter || flags.output
       msg = "RP $(rp.host), channel $ch saturated since the trigger: $flags"
