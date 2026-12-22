@@ -66,6 +66,9 @@ export DIODirection!
   DIODirection!(rp::RedPitaya, pin::DIOPins, direction::DIODirectionType)
 
 Set the direction of DIO pin `pin` to the value `direction`.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
+
 # Example
 ```julia
 julia> DIODirection!(rp, DIO7_P, DIO_OUT)
@@ -101,6 +104,9 @@ export DIO!
 DIO!(rp::RedPitaya, pin::DIOPins, val::Bool)
 
 Set the value of DIO pin `pin` to the value `val`.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
+
 # Example
 ```julia
 julia> DIO!(rp, DIO7_P, true)
@@ -147,6 +153,9 @@ export DIOHBridge!
 DIOHBridge!(rp::RedPitaya, pin::DIOPins, val::Bool)
 
 Set the value of DIOHBridge pin `pin` to the value `val`.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
+
 # Example
 ```julia
 julia> DIOHBridge!(rp, DIO7_P, true)

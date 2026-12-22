@@ -423,6 +423,8 @@ parseReturn(::typeof(serverMode), ret) = stringToEnum(ServerMode, strip(ret, '\"
 
 Set the mode of the server. Valid values are "`CONFIGURATION`" and "`ACQUISITION`".
 
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
+
 # Examples
 ```julia
 julia> serverMode!(rp, ACQUISITION);
@@ -443,6 +445,8 @@ Set the mode of the server.
 Switching to `CONFIGURATION` returns only after the server no longer reports a running
 sequence (see [`waitSequenceStopped`](@ref)); it throws an error if the sequence is still
 running after [`getTimeout()`](@ref) seconds, for example because the trigger is still on.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Examples
 ```julia

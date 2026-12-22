@@ -131,7 +131,7 @@ scpiReturn(::typeof(decimation)) = Int64
 """
     decimation!(rp::RedPitaya, dec)
 
-Set the decimation of the RedPitaya. Return `true` if the command was successful.
+Set the decimation of the RedPitaya. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Examples
 ```julia
@@ -276,7 +276,7 @@ scpiReturn(::typeof(bufferSize)) = Int64
 """
     masterTrigger!(rp::RedPitaya, val::Bool)
 
-Set the master trigger of the RedPitaya to `val`. Return `true` if the command was successful.
+Set the master trigger of the RedPitaya to `val`. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Example
 ```julia
@@ -322,6 +322,8 @@ Let `rp` wait `cycles` clock cycles of 8 ns (0 to 127) after its trigger before 
 and recording; it passes the trigger on over SATA without the wait. In a cluster, the trigger reaches
 each board about 4 cycles later than the one before it: with the waits, the first boards start together
 with the last one. Only in `CONFIGURATION` mode. For a cluster use the method for `RedPitayaCluster`.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function triggerWait!(rp::RedPitaya, cycles::Integer)
   return query(rp, string("RP:TRIGger:WAIT ", cycles), Bool)
@@ -347,6 +349,8 @@ for devices that are started by the same trigger. The ringing of the filters aro
 abruptly stays; use ramping for that.
 
 Only in `CONFIGURATION` mode.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function leadIn!(rp::RedPitaya, val::Bool)
   return query(rp, scpiCommand(leadIn!, val), scpiReturn(leadIn!))
@@ -370,6 +374,8 @@ to the memory are still written; `false` then waits until the write pointer stan
 not need this function.
 
 It has nothing to do with the alive signal at `DIO4_P`, see [`watchdogAlive!`](@ref).
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function keepAliveReset!(rp::RedPitaya, val::Bool)
   return query(rp, scpiCommand(keepAliveReset!, val), scpiReturn(keepAliveReset!))
@@ -391,7 +397,7 @@ parseReturn(::typeof(keepAliveReset), ret) = occursin("ON", ret)
     firEnabled!(rp::RedPitaya, val::Bool)
 
 Switch the FIR filter after the CIC filter on (`true`, the state after a start of the server) or off. The
-decimation stays the same. Only in `CONFIGURATION` mode. Return `true` if the command was successful.
+decimation stays the same. Only in `CONFIGURATION` mode. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function firEnabled!(rp::RedPitaya, val::Bool)
   return query(rp, scpiCommand(firEnabled!, val), scpiReturn(firEnabled!))
@@ -416,7 +422,7 @@ parseReturn(::typeof(firEnabled), ret) = occursin("ON", ret)
 """
     triggerMode!(rp::RedPitaya, mode::String)
 
-Set the trigger mode of the RedPitaya. Return `true` if the command was successful.
+Set the trigger mode of the RedPitaya. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function triggerMode!(rp::RedPitaya, mode::String)
   return triggerMode!(rp, stringToEnum(TriggerMode, mode))
@@ -424,7 +430,7 @@ end
 """
     triggerMode!(rp::RedPitaya, mode::String)
 
-Set the trigger mode of the RedPitaya. Return `true` if the command was successful.
+Set the trigger mode of the RedPitaya. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function triggerMode!(rp::RedPitaya, mode::TriggerMode)
   return query(rp, scpiCommand(triggerMode!, mode), scpiReturn(triggerMode!))
@@ -442,7 +448,7 @@ parseReturn(::typeof(triggerMode), ret) = stringToEnum(TriggerMode, strip(ret, '
 """
     triggerPropagation!(rp::RedPitaya, val::Bool)
 
-Set the trigger propagation of the RedPitaya to `val`. Return `true` if the command was successful.
+Set the trigger propagation of the RedPitaya to `val`. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Example
 ```julia

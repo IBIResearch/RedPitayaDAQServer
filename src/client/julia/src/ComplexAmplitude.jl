@@ -34,6 +34,8 @@ amplitude of 0 has no phase, so the phase is 0 afterwards. [`amplitudeDAC`](@ref
 
 The server refuses the mode on a channel whose H-bridge is on (`DIOHBridge!`), and the reverse.
 The waveform of the component must be `SINE` ([`waveformDAC!`](@ref)) for both references.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function complexAmplitudeMode!(rp::RedPitaya, channel::Integer, component::Integer, reference::Union{SignalType, ComplexAmplitudeMode, Bool})
   return query(rp, scpiCommand(complexAmplitudeMode!, channel, component, reference), scpiReturn(complexAmplitudeMode!))
@@ -66,6 +68,8 @@ complexAmplitudeMode(rpc::RedPitayaCluster, chan::Integer, component::Integer) =
 Set the complex amplitude of sine `component` in volts, `abs(c)` at most 1 V. The reference of its
 angle is set with [`complexAmplitudeMode!`](@ref), which has to be on. To update several components or
 channels with one exchange over the network, use a [`ScpiBatch`](@ref).
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Examples
 ```julia

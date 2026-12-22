@@ -5,6 +5,8 @@ export calibDACOffset, calibDACOffset!, calibADCScale, calibADCScale!, calibADCO
 
 Store calibration DAC offset `val` for given channel into the RedPitayas EEPROM. 
 This value is used by the server to offset the output voltage. Absolute value has to be smaller than 1.0 V. 
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function calibDACOffset!(rp::RedPitaya, channel::Integer, val)
   return query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":OFF $(Float64(val))"), Bool)
@@ -18,10 +20,12 @@ Retrieve the calibration DAC offset for given channel from the RedPitayas EEPROM
 calibDACOffset(rp::RedPitaya, channel::Integer) = query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":OFF?"), Float64)
 
 """
-    calibDACScale(rp::RedPitaya, channel::Integer)
+    calibDACScale!(rp::RedPitaya, channel::Integer)
 
 Store calibration DAC scale `val` for given channel into the RedPitayas EEPROM.
 This value is used by the server to scale the output voltage.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function calibDACScale!(rp::RedPitaya, channel::Integer, val)
   return query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":SCA $(Float64(val))"), Bool)
@@ -39,6 +43,8 @@ calibDACScale(rp::RedPitaya, channel::Integer) = query(rp, string("RP:CALib:DAC:
 
 Store calibration DAC lower limit `val` for given channel into the RedPitayas EEPROM.
 This value is used by the server to limit the output voltage.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function calibDACLowerLimit!(rp::RedPitaya, channel::Integer, val)
   return query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":LIM:LOW $(Float64(val))"), Bool)
@@ -56,6 +62,8 @@ calibDACLowerLimit(rp::RedPitaya, channel::Integer) = query(rp, string("RP:CALib
 
 Store calibration DAC upper limit `val` for given channel into the RedPitayas EEPROM.
 This value is used by the server to limit the output voltage.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function calibDACUpperLimit!(rp::RedPitaya, channel::Integer, val)
   return query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":LIM:UP $(Float64(val))"), Bool)
@@ -73,6 +81,8 @@ calibDACUpperLimit(rp::RedPitaya, channel::Integer) = query(rp, string("RP:CALib
 
 Applies `val` with a positive sign as the upper and with a negative sign as the lower calibration DAC limit.
 
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
+
 See also [`calibDACUpperLimit!`](@ref), [`calibDACLowerLimit!`](@ref)
 """
 function calibDACLimit!(rp::RedPitaya, channel::Integer, val)
@@ -87,6 +97,8 @@ end
 
 Store calibration ADC offset `val` in V for given channel and its input range
 ([`inputRangeADC!`](@ref)) into the RedPitayas EEPROM.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 See also [`convertSamplesToPeriods!`](@ref),[`convertSamplesToFrames`](@ref).
 """
@@ -111,6 +123,8 @@ calibADCOffset(rp::RedPitaya, channel::Integer) = query(rp, string("RP:CALib:ADC
 Store calibration ADC scale `val` for given channel and its input range ([`inputRangeADC!`](@ref))
 into the RedPitayas EEPROM: volts per step of the 16-bit samples, measured with the input filter
 bypassed. The client corrects the scale for the gain of the filter when it is on.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 See also [`convertSamplesToPeriods!`](@ref),[`convertSamplesToFrames`](@ref).
 """
@@ -143,6 +157,8 @@ calibFlags(rp::RedPitaya) = bitstring(query(rp, "RP:CALib:FLAGs", Int64))[end-11
 
 Replace all calibration values and filter sets by the factory calibration of the board. The input
 ranges stay as they are. Fails if the EEPROM holds no factory calibration.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function calibReset!(rp::RedPitaya)
   result = query(rp, "RP:CALib:RESet", Bool)
@@ -167,6 +183,8 @@ Select the input range of receive `channel`: `:LV` (1:1) or `:HV` (1:20). The ju
 sets the range; this function tells the server which one it is. Calibration and filter
 coefficients exist for both ranges, and the server uses those of the selected range. The
 selection is stored in the EEPROM.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function inputRangeADC!(rp::RedPitaya, channel::Integer, range)
   Symbol(range) in (:LV, :HV) || throw(ArgumentError("range must be :LV or :HV, not $range"))
@@ -192,6 +210,8 @@ end
 
 Store the input filter coefficients of receive `channel` for its input range in the EEPROM and load
 them into the filter. The server scales `kk` down while loading if the gain exceeds 1.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function calibInputFilter!(rp::RedPitaya, channel::Integer, c::InputFilterCoefficients)
   result = query(rp, string("RP:CALib:ADC:CH", channelIndex(channel), ":FILTer ", c.aa, ",", c.bb, ",", c.kk, ",", c.pp), Bool)

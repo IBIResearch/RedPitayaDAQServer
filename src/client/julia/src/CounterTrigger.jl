@@ -23,7 +23,7 @@ export counterTrigger_enabled!
     counterTrigger_enabled!(rp::RedPitaya, val)
 
 Set whether the counter trigger is enabled or not. While it is enabled, a board in the trigger mode
-`INTERNAL` starts when the counter trigger has fired and its trigger is on. `EXTERNAL` ignores it. Return `true` if the command was successful.
+`INTERNAL` starts when the counter trigger has fired and its trigger is on. `EXTERNAL` ignores it. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Examples
 ```julia
@@ -65,6 +65,8 @@ export counterTrigger_presamples!
 
 Set how many clock cycles of 8 ns before the reference counter the counter trigger fires.
 
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
+
 # Examples
 ```julia
 julia> counterTrigger_presamples!(rp, 50)
@@ -104,7 +106,7 @@ export counterTrigger_arm!
     counterTrigger_arm!(rp::RedPitaya, val::Bool)
 
 With `true`, arm the counter trigger; it fires when the count reaches the reference counter minus the
-presamples. With `false`, withdraw a request that has not taken effect yet; [`counterTrigger_reset!`](@ref) disarms it. Return `true` if the command was successful.
+presamples. With `false`, withdraw a request that has not taken effect yet; [`counterTrigger_reset!`](@ref) disarms it. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Examples
 ```julia
@@ -145,7 +147,7 @@ export counterTrigger_reset!
     counterTrigger_reset!(rp::RedPitaya, val::Bool)
 
 Set the reset of the counter trigger to `val`: `true` disarms it and holds the count at zero until `false`.
-Without `val`, reset it and release the reset. Return `true` if the command was successful.
+Without `val`, reset it and release the reset. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Example
 ```julia
@@ -209,6 +211,8 @@ export counterTrigger_referenceCounter!
 Set the reference counter: the clock cycles of 8 ns after a rising edge at the source pin at which the counter
 trigger fires, less those of [`counterTrigger_presamples!`](@ref).
 
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
+
 # Examples
 ```julia
 julia> counterTrigger_referenceCounter!(rp, 250)
@@ -238,6 +242,8 @@ export counterTrigger_sourceType!
     counterTrigger_sourceType!(rp::RedPitaya, sourceType::CounterTriggerSourceType)
 
 Set the source type of the counter trigger to `sourceType`.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Example
 ```julia
@@ -277,6 +283,8 @@ export counterTrigger_sourceChannel!
     counterTrigger_sourceChannel!(rp::RedPitaya, sourceChannel::DIOPins)
 
 Set the pin that is the source of the counter trigger.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 # Example
 ```julia

@@ -13,6 +13,8 @@ Resolution about 0.0136 Hz/s, range ±29 MHz/s.
 With `endFrequency` (Hz) the chirp stops there and the output stays at this frequency until the
 waveform starts again; it is reached within 0.1 Hz for rates up to 1 MHz/s. Without it the
 frequency is not limited. [`checkChirp`](@ref) checks a planned chirp.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function chirpDAC!(rp::RedPitaya, channel::Integer, component::Integer, rate; endFrequency = nothing)
   isnothing(endFrequency) || 0 < endFrequency < 62.5e6 ||

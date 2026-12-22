@@ -13,6 +13,8 @@ high impedance, so a limit of 1 V allows 0.5 V at 50 Ω.
 
 A change sets the outputs of both channels to zero, so set the load before the amplitudes, also in a batch. Only in configuration mode; `:Ohm50` only on
 Gen 2 boards: the output voltage of Gen 1 boards is the same with both loads.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function outputLoad!(rp::RedPitaya, channel::Integer, load::Symbol)
   return query(rp, scpiCommand(outputLoad!, channel, load), scpiReturn(outputLoad!))

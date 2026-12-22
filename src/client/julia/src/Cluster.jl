@@ -117,6 +117,12 @@ function onAll(f, items)
   throw(CommandRefusedError(reduce(vcat, [e.refusals for e in errors])))
 end
 
+# For commands that change a setting: `true` if no board refused
+function setAll(f, items)
+  onAll(f, items)
+  return true
+end
+
 # Stop a trigger that an earlier session left on and switch to CONFIGURATION mode. The trigger
 # can only be switched off in ACQUISITION mode, and CONFIGURATION is refused while it is on.
 function enterConfiguration!(rp::RedPitaya)
@@ -233,9 +239,10 @@ for op in [:periodsPerFrame!, :samplesPerPeriod!, :decimation!, :triggerMode!, :
     @doc """
         $($op)(rpc::RedPitayaCluster, value)
 
-    As with single RedPitaya, but applied to all RedPitayas in a cluster.
+    As with single RedPitaya, but applied to all RedPitayas in a cluster. Return `true`; the
+    [`CommandRefusedError`](@ref) names all RedPitayas that refused.
     """
-    $op(rpc::RedPitayaCluster, value) = onAll(rp -> $op(rp, value), rpc)
+    $op(rpc::RedPitayaCluster, value) = setAll(rp -> $op(rp, value), rpc)
     batchIndices(::typeof($op), rpc::RedPitayaCluster, value) = collect(1:length(rpc))
   end
 end
@@ -250,7 +257,7 @@ If the instant reset is active when the trigger rises, the secondaries do not ge
 """
 function instantResetForwarding!(rpc::RedPitayaCluster, val::Bool)
   val && enableInstantReset!(rpc, true)
-  return [instantResetForwarding!(rp, val) for rp in rpc]
+  return setAll(rp -> instantResetForwarding!(rp, val), rpc)
 end
 
 # Clock cycles each of n boards waits if each starts cyclesPerLink after the one before. The
@@ -277,7 +284,7 @@ It does not apply to a trigger wired to every RedPitaya (`ALL_EXTERNAL`).
 """
 function triggerWait!(rpc::RedPitayaCluster, cyclesPerLink::Real)
   waits = triggerWaits(cyclesPerLink, length(rpc))
-  return [triggerWait!(rp, w) for (rp, w) in zip(rpc, waits)]
+  return setAll(((rp, w),) -> triggerWait!(rp, w), zip(rpc, waits))
 end
 
 """
@@ -287,12 +294,25 @@ Return the trigger wait of every RedPitaya in clock cycles.
 """
 triggerWait(rpc::RedPitayaCluster) = [triggerWait(rp) for rp in rpc]
 
-for op in [:clearSequence!, :clearTx!, :stopOutputs!, :stopTransmission, :enableInstantReset, :outputsStopped]
+for op in [:clearSequence!, :clearTx!, :stopOutputs!]
   @eval begin
     @doc """
         $($op)(rpc::RedPitayaCluster)
 
-    As with single RedPitaya, but applied to all RedPitayas in a cluster.
+    As with single RedPitaya, but applied to all RedPitayas in a cluster. Return `true`; the
+    [`CommandRefusedError`](@ref) names all RedPitayas that refused.
+    """
+    $op(rpc::RedPitayaCluster) = setAll($op, rpc)
+    batchIndices(::typeof($op), rpc::RedPitayaCluster) = collect(1:length(rpc))
+  end
+end
+
+for op in [:stopTransmission, :enableInstantReset, :outputsStopped]
+  @eval begin
+    @doc """
+        $($op)(rpc::RedPitayaCluster)
+
+    As with single RedPitaya, for all RedPitayas in a cluster. Return a vector with one value per RedPitaya.
     """
     $op(rpc::RedPitayaCluster) = onAll($op, rpc)
     batchIndices(::typeof($op), rpc::RedPitayaCluster) = collect(1:length(rpc))
@@ -328,7 +348,7 @@ batchIndices(::typeof(disconnect), rpc::RedPitayaCluster) = collect(1:length(rpc
 """
     masterTrigger!(rpc::RedPitayaCluster, val::Bool)
 
-Set the master trigger of the cluster to `val`. Return `true` if the command was successful.
+Set the master trigger of the cluster to `val`. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 For `val` equals to true this is the same as calling the function on the RedPitaya returned by `master(rpc)`.
 If `val` is false then the keepAliveReset is set to true for all RedPitayas in the cluster

@@ -3,6 +3,8 @@ This page contains documentation of the public API of the Julia client. In the J
 REPL one can access this documentation by entering the help mode with `?` and
 then writing the function for which the documentation should be shown.
 
+Functions that change a setting on the board return `true`, also for a cluster. If the server refuses the command, they throw a [`CommandRefusedError`](@ref RedPitayaDAQServer.CommandRefusedError), so programs do not need to check the returned value.
+
 ## Connection and Communication
 ```@docs
 RedPitayaDAQServer.RedPitaya

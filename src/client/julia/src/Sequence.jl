@@ -12,7 +12,7 @@ scpiReturn(::typeof(seqChan)) = Int64
 """
     seqChan!(rp::RedPitaya, value)
 
-Set the number of sequence channel. Valid values are between `1` and `6`. Return `true` if the command was successful.
+Set the number of sequence channel. Valid values are between `1` and `6`. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 [`sequence!`](@ref) sets it to the number of rows of the sequence, so programs do not need this function.
 """
@@ -37,7 +37,7 @@ scpiReturn(::typeof(samplesPerStep)) = Int64
 """
     samplesPerStep!(rp::RedPitaya, value::Integer)
 
-Set the number of samples per sequence step. Return `true` if the command was successful. A change of the
+Set the number of samples per sequence step. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command. A change of the
 [`decimation!`](@ref) keeps this number, so the duration of a step changes with it.
 """
 function samplesPerStep!(rp::RedPitaya, value::Integer)
@@ -51,6 +51,8 @@ scpiReturn(::typeof(samplesPerStep!)) = Bool
 
 Set the number of samples per steps s.t. `stepsPerFrame` sequence steps in a frame.
 
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
+
 See [`samplesPerPeriod!`](@ref), [`periodsPerFrame!`](@ref), [`samplesPerStep!`](@ref).
 """
 function stepsPerFrame!(rp::RedPitaya, stepsPerFrame)
@@ -63,6 +65,8 @@ end
     setSequence!(rp::RedPitaya)
 
 Instruct the server to set the current configured sequence for the next acquisition.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 setSequence!(rp::RedPitaya) = query(rp, scpiCommand(setSequence!), scpiReturn(setSequence!))
 scpiCommand(::typeof(setSequence!)) = "RP:DAC:SEQ:SET"
@@ -71,7 +75,7 @@ scpiReturn(::typeof(setSequence!)) = Bool
 """
     clearSequence!(rp::RedPitaya)
 
-Instruct the server to remove all sequences from its list. Return `true` if the command was successful.
+Instruct the server to remove all sequences from its list. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 clearSequence!(rp::RedPitaya) = query(rp, scpiCommand(clearSequence!), scpiReturn(clearSequence!))
 scpiCommand(::typeof(clearSequence!)) = "RP:DAC:SEQ:CLEAR"
@@ -82,7 +86,7 @@ scpiReturn(::typeof(clearSequence!)) = Bool
 
 Set everything that `rp` can output to zero: the amplitudes of all components (also complex ones), the
 offsets and the slow outputs; the sequence is removed. Frequencies, phases, waveforms, chirps and the
-ramping settings stay. Return `true` if the command was successful.
+ramping settings stay. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 Only in `CONFIGURATION` mode, in which the trigger is off. To stop a running output, call
 [`stopOutputsAndTrigger!`](@ref) first, which ramps down.
@@ -283,7 +287,7 @@ computeRamping(rp::RedPitaya, stepsPerSeq ,rampTime, rampFraction) = computeRamp
 """
     sequence!(rp::RedPitaya, seq::AbstractSequence)
 
-Transmit the client-side representation `seq` to the server, which plays it from the next trigger on. Return `true` if the required commands were successful.
+Transmit the client-side representation `seq` to the server, which plays it from the next trigger on. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 The rows of the value table are the outputs: `OUT1`, `OUT2` and the slow outputs 1 to 4. The number of
 sequence channels ([`seqChan!`](@ref)) is set to the number of rows. Throws a `DimensionMismatch` if the

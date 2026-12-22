@@ -74,7 +74,7 @@ parseReturn(::typeof(waveformDAC), ret) = stringToEnum(SignalType, strip(ret, '\
 """
     waveformDAC!(rp::RedPitaya, channel, component, wave)
 
-Set the waveform of `component` for `channel`. Return `true` if the command was successful.
+Set the waveform of `component` for `channel`. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 `wave` is a [`SignalType`](@ref) or its name. For component 4 it can also be one period of samples:
 an [`ArbitraryWaveform`](@ref) or a vector of $(_awgBufferSize) values between -1 and 1. The output is the
@@ -214,7 +214,7 @@ scpiReturn(::typeof(amplitudeDAC)) = Float64
 """
     amplitudeDAC!(rp::RedPitaya, channel, component, value)
 
-Set the amplitude of composite waveform `component` for `channel`. Return `true` if the command was successful.
+Set the amplitude of composite waveform `component` for `channel`. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 See [`amplitudeDAC`](@ref).
 
@@ -247,6 +247,8 @@ bandwidth: the interval should be much shorter than the period of the signal. Wi
 output or small signals the lines switch rarely anyway.
 
 Only in `CONFIGURATION` mode.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function updateIntervalDAC!(rp::RedPitaya, cycles::Integer)
   return query(rp, scpiCommand(updateIntervalDAC!, cycles), scpiReturn(updateIntervalDAC!))
@@ -289,7 +291,7 @@ scpiReturn(::typeof(offsetDAC)) = Float64
 """
     offsetDAC!(rp::RedPitaya, channel, value)
 
-Set the offset for `channel`. Return `true` if the command was successful.
+Set the offset for `channel`. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 See [`offsetDAC`](@ref).
 
@@ -334,7 +336,7 @@ scpiReturn(::typeof(frequencyDAC)) = Float64
 """
     frequencyDAC!(rp::RedPitaya, channel, component, value)
 
-Set the frequency of composite waveform `component` for `channel`. Return `true` if the command was successful.
+Set the frequency of composite waveform `component` for `channel`. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 See [`frequencyDAC`](@ref).
 
@@ -379,7 +381,7 @@ scpiReturn(::typeof(phaseDAC)) = Float64
 """
     phaseDAC!(rp::RedPitaya, channel, component, value)
 
-Set the phase of composite waveform `component` for `channel`. Return `true` if the command was successful.
+Set the phase of composite waveform `component` for `channel`. Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 
 See [`phaseDAC`](@ref).
 
@@ -432,6 +434,8 @@ Set the duration of the ramps of `channel` to `value` seconds. [`enableRamping!`
 Warns if the ramp is longer than 3 s. A server that crashed is started again after 4 s and switches the
 trigger off, which cuts off a ramp-down that still runs. A new connection waits 3.5 s for a ramp-down and
 is refused then.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function rampingDAC!(rp::RedPitaya, channel, value)
   warnLongRamp(rampingDAC!, channel, value)
@@ -470,6 +474,8 @@ scpiReturn(::typeof(rampingDAC)) = Float64
 Enable or disable ramping for `channel`. With ramping, the output rises from zero when the trigger goes on,
 and falls to zero when it is stopped by [`stopOutputsAndTrigger!`](@ref), [`stopOutputs!`](@ref) or the end of a
 sequence. Only in `CONFIGURATION` mode. [`rampingDAC!`](@ref) sets the duration.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function enableRamping!(rp::RedPitaya, channel, value)
   return query(rp, scpiCommand(enableRamping!, channel, value), scpiReturn(enableRamping!))
@@ -520,6 +526,8 @@ parseReturn(::typeof(enableRampDown), ret) = occursin("ON", ret)
 Start the ramp down of `channel` while the trigger is on; the other outputs and the recording go on. Needs
 [`enableRamping!`](@ref) for the channel. Not in `CONFIGURATION` mode. [`rampDownDone`](@ref) tells when the
 ramp has ended.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function startRampDown!(rp::RedPitaya, channel)
   return query(rp, scpiCommand(startRampDown!, channel), scpiReturn(startRampDown!))
@@ -574,6 +582,8 @@ end
     enableInstantReset!(rp::RedPitaya, value)
 
 Arm or disarm the instant reset pin (DIO3_P). `value` can be either "ON", "OFF" or a boolean.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function enableInstantReset!(rp::RedPitaya, value)
   return query(rp, scpiCommand(enableInstantReset!, value), scpiReturn(enableInstantReset!))
@@ -610,6 +620,8 @@ outputs stay off until the master trigger goes off; the recording goes on. Retur
 [`rampDownDone`](@ref) to wait for the ramp and [`stopOutputsAndTrigger!`](@ref) to also end the recording.
 With [`instantResetForwarding!`](@ref), the boards behind `rp` in the SATA chain stop as well. Works in
 every server mode.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function stopOutputs!(rp::RedPitaya)
   return query(rp, scpiCommand(stopOutputs!), scpiReturn(stopOutputs!))
@@ -642,6 +654,8 @@ end
 
 Pass an instant reset of `rp` on to the next board over the SATA cable (off by default), and also the stop by the watchdog when the server of `rp` does not run. It needs the trigger propagation of `rp`, and the next board acts on it if its
 instant reset is enabled ([`enableInstantReset!`](@ref)).
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function instantResetForwarding!(rp::RedPitaya, val::Bool)
   return query(rp, string("RP:InstantReset:FORward ", val ? "ON" : "OFF"), Bool)

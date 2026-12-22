@@ -36,6 +36,8 @@ Throws if the board has no clock in the new role: a `SECONDARY` without SATA clo
 modified as a secondary as `PRIMARY`. The board keeps the role and starts as soon as the clock
 is there. A high level on `DIO0_N` forces `SECONDARY`; other roles throw then. Without a role
 set by software, a board is `PRIMARY` if `DIO0_N` is low. The role does not survive a reboot.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function boardRole!(rp::RedPitaya, role::BoardRole)
   command = string("RP:CLOCK:ROLE ", role)
@@ -118,7 +120,9 @@ end
     resetClock!(rp::RedPitaya)
 
 Reset the MMCMs of `rp` and apply the default configuration of the PL afterwards. Only in
-configuration mode. Return `true` if the PL clock came back.
+configuration mode. Throws if the PL clock does not come back.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function resetClock!(rp::RedPitaya)
   result = query(rp, "RP:CLOCK:RESet", Bool)
@@ -130,8 +134,9 @@ end
     clearClockStatus!(rp::RedPitaya)
 
 Clear the sticky clock status of `rp`. If the PL configuration was lost, the default
-configuration is applied first. Only in configuration mode and with PL clock; return `true`
-on success.
+configuration is applied first. Only in configuration mode and with PL clock.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 function clearClockStatus!(rp::RedPitaya)
   result = query(rp, "RP:CLOCK:CLEar", Bool)

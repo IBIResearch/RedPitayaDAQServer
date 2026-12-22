@@ -8,6 +8,8 @@ Enable or disable the watchdog between server and FPGA (on by default).
 When the server does not feed it within [`watchdogTimeout`](@ref) while the trigger is on, the
 FPGA ramps down the channels with ramping enabled, stops the others and the PDM outputs, and
 keeps the output off until the trigger goes off.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 watchdogMode!(rp::RedPitaya, val::Bool) = query(rp, string("RP:WatchDogMode ", val ? "ON" : "OFF"), Bool)
 """
@@ -21,6 +23,8 @@ watchdogMode(rp::RedPitaya) = occursin("ON", query(rp, "RP:WatchDogMode?"))
     watchdogTimeout!(rp::RedPitaya, seconds)
 
 Set the watchdog timeout in seconds (default 0.1). Only in configuration mode.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 watchdogTimeout!(rp::RedPitaya, seconds) = query(rp, string("RP:WatchDog:TIMEout ", Float64(seconds)), Bool)
 
@@ -37,6 +41,8 @@ watchdogTimeout(rp::RedPitaya) = query(rp, "RP:WatchDog:TIMEout?", Float64)
 With `true`, the alive signal on DIO4_P pauses while the watchdog is not fed, so an external
 controller that monitors the alive signal also detects a dead server. The server feeds it also while
 no client is connected. Off after a start of the server.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 watchdogAlive!(rp::RedPitaya, val::Bool) = query(rp, string("RP:WatchDog:ALIVE ", val ? "ON" : "OFF"), Bool)
 """
@@ -82,9 +88,11 @@ saturated(rpc::RedPitayaCluster, channel::Integer) = saturated(boardChannel(rpc,
 
 Clear the latched saturation flags and the latched watchdog trip. The FPGA clears them when the
 trigger of the board rises as well.
+
+Return `true`; throw a [`CommandRefusedError`](@ref) if the server refuses the command.
 """
 clearStatusFlags!(rp::RedPitaya) = query(rp, "RP:STATus:FLAGs:CLEar", Bool)
-clearStatusFlags!(rpc::RedPitayaCluster) = onAll(clearStatusFlags!, rpc)
+clearStatusFlags!(rpc::RedPitayaCluster) = setAll(clearStatusFlags!, rpc)
 
 const _saturationCheck = Ref(:warn)
 
