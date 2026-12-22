@@ -458,10 +458,11 @@ pop!(batch::ScpiBatch) = pop!(batch.cmds)
 """
     clear!(batch::ScpiBatch)
 
-Remove all commands from the batch
+Remove all commands from the batch and return it.
 """
 function clear!(batch::ScpiBatch)
-  batch.cmds = []
+  empty!(batch.cmds)
+  return batch
 end
 
 """

@@ -7,6 +7,13 @@ using Aqua
     Aqua.test_all(RedPitayaDAQServer)
   end
 
+  @testset "ScpiBatch" begin
+    batch = ScpiBatch()
+    push!(batch, amplitudeDAC! => (1, 1, 0.2))
+    @test clear!(batch) === batch
+    @test isempty(batch.cmds)
+  end
+
   @testset "Tables of a sequence" begin
     check = RedPitayaDAQServer.checkSequence
     lut = ones(3, 4)

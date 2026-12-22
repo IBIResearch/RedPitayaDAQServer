@@ -1,4 +1,4 @@
-export seqChan, seqChan!, samplesPerStep, samplesPerStep!, stepsPerFrame!, AbstractSequence, SimpleSequence, sequence!, clearSequence!, clearTx!, HoldBorderRampingSequence, StartUpSequence, SequenceLUT, SimpleRampingSequence, seqTiming
+export seqChan, seqChan!, samplesPerStep, samplesPerStep!, stepsPerFrame!, AbstractSequence, SimpleSequence, sequence!, clearSequence!, clearTx!, HoldBorderRampingSequence, StartUpSequence, SequenceLUT, seqTiming
 
 """
   seqChan(rp::RedPitaya)
@@ -149,26 +149,6 @@ rampUpLUT(seq::SimpleSequence) = nothing
 rampDownLUT(seq::SimpleSequence) = nothing
 
 abstract type RampingSequence <: AbstractSequence end
-
-struct SimpleRampingSequence <: AbstractSequence 
-  lut::SequenceLUT
-  enable::Union{Array{Bool}, Nothing}
-  resync::Union{Array{Bool}, Nothing}
-  rampUp::SequenceLUT
-  rampDown::SequenceLUT
-  function SimpleRampingSequencee(lut::SequenceLUT, up::SequenceLUT, down::SequenceLUT, enable::Union{Array{Bool}, Nothing}=nothing, resync::Union{Array{Bool}, Nothing}=nothing)
-    if !isnothing(enable) && size(values(lut)) != size(enable)
-      throw(DimensionMismatch("Size of enable LUT does not match size of value LUT"))
-    end
-    return new(SequenceLUT(lut, repetitions), enable, resync, up, down)
-  end
-end
-
-enableLUT(seq::SimpleRampingSequence) = seq.enable
-resyncLUT(seq::SimpleRampingSequence) = seq.resync
-valueLUT(seq::SimpleRampingSequence) = seq.lut
-rampUpLUT(seq::SimpleRampingSequence) = nothing
-rampDownLUT(seq::SimpleRampingSequence) = nothing
 
 function timePerStep(rp::RedPitaya)
   dec = decimation(rp)
