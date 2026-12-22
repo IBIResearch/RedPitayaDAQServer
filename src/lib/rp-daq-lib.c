@@ -1235,7 +1235,7 @@ int setEnableDAC(int8_t value, int channel, int index) {
 		return INVALID_VALUE;
 	}
 
-	if(channel < 0 || channel >= 6) {
+	if(channel < 0 || channel >= SEQ_CHANNELS) {
 		return INVALID_CHANNEL;
 	}
 
@@ -1324,28 +1324,28 @@ int setRampDownDAC(int8_t value, int channel, int index) {
 	return 0;
 }
 
-int setPDMRegisterValue(uint64_t value, int index) {
-	//printf("setPDMRegisterValue: value=%llu index=%d \n", value, index);
+int setSequenceRegisterValue(uint64_t value, int index) {
+	//printf("setSequenceRegisterValue: value=%llu index=%d \n", value, index);
 	*(((uint64_t *)(pdm_cfg))+index) = value;
 	return 0;
 }
 
-int setPDMRegisterAllValues(uint64_t value) {
+int setSequenceRegisterAllValues(uint64_t value) {
 	for(int i=0; i<PDM_BUFF_SIZE; i++) {
-		setPDMRegisterValue(value,i);
+		setSequenceRegisterValue(value,i);
 	}
 	return 0;
 }
 
-int setPDMValue(int16_t value, int channel, int index) {
-	//printf("setPDMValue: value=%d channel=%d index=%d \n", value, channel, index);
+int setSequenceValue(int16_t value, int channel, int index) {
+	//printf("setSequenceValue: value=%d channel=%d index=%d \n", value, channel, index);
 
 	//if(value < 0 || value >= 2048) {
 	/*if( value >= 8192) {
 	  return -1;
 	  }*/
 
-	if(channel < 0 || channel >= 6) {
+	if(channel < 0 || channel >= SEQ_CHANNELS) {
 		return INVALID_CHANNEL;
 	}
 
@@ -1357,14 +1357,14 @@ int setPDMValue(int16_t value, int channel, int index) {
 	return 0;
 }
 
-int setPDMAllValues(int16_t value, int channel) {
+int setSequenceAllValues(int16_t value, int channel) {
 	for(int i=0; i<PDM_BUFF_SIZE; i++) {
-		setPDMValue(value, channel, i);
+		setSequenceValue(value, channel, i);
 	}
 	return 0;
 }
 
-int setPDMValueVolt(float voltage, int channel, int index) {
+int setSequenceValueVolt(float voltage, int channel, int index) {
 	//    uint16_t val = (uint16_t) (((value - ANALOG_OUT_MIN_VAL) / (ANALOG_OUT_MAX_VAL - ANALOG_OUT_MIN_VAL)) * ANALOG_OUT_MAX_VAL_INTEGER);
 	//int n;
 	/// Not sure what is correct here: might be helpful https://forum.redpitaya.com/viewtopic.php?f=9&t=614
@@ -1387,12 +1387,12 @@ int setPDMValueVolt(float voltage, int channel, int index) {
 	}
 
 	//printf("set val %04x.\n", val);
-	return setPDMValue(val, channel, index);
+	return setSequenceValue(val, channel, index);
 }
 
-int setPDMAllValuesVolt(float voltage, int channel) {
+int setSequenceAllValuesVolt(float voltage, int channel) {
 	for(int i=0; i<PDM_BUFF_SIZE; i++) {
-		setPDMValueVolt(voltage, channel, i);
+		setSequenceValueVolt(voltage, channel, i);
 	}
 	return 0;
 }
@@ -2233,13 +2233,13 @@ void stopTxImmediately() {
 	}
 
 	// Stop Sequence
-	for(int d=0; d<5; d++) {
-		setPDMAllValuesVolt(0.0, d);
-		setEnableDACAll(1,d);
-		setResyncDACAll(0,d);
+	for (int d = 0; d < SEQ_CHANNELS; d++) {
+		setSequenceAllValuesVolt(0.0, d);
+		setEnableDACAll(1, d);
 	}
 	// Left in the sequence memory, the flag would ramp down the next output without a sequence
 	for (int channel = 0; channel < 2; channel++) {
+		setResyncDACAll(0, channel);
 		setRampDownDACAll(0, channel);
 	}
 }

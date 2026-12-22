@@ -76,6 +76,7 @@ Three corrections of FPGA image 12 are on by default. Each can be switched off i
 - `slowADC(rp, channel)` reads the slow analog inputs AI0 to AI3 again and is exported; before, the server did not answer the query and the call ran into the timeout.
 
 ### Server
+- Fix slow outputs that kept old values: `RP:DAC:SEQ:CLEAR` did not set the slow outputs 3 and 4 to zero, the end of a session not the slow output 4, so the next trigger put them out again. A sequence with fewer channels than an earlier one that was not played left the values of the others.
 - **Changed behavior:** the server loads the FPGA image when it starts, also at boot, and no longer at the first connection. With FPGA images before 12, a secondary board that starts without SATA clock hangs then.
 - A damaged bitfile is detected and no longer hangs the board.
 - The log file is limited to 4 MB with 2 backups; before, it was 1 GiB with 5 backups. A larger file becomes a backup at the first new entry.

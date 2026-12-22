@@ -108,17 +108,13 @@ void clearSequence() {
 		activeSequence = NULL;
 	}
 	
-	setPDMAllValuesVolt(0.0, 0);
-	setPDMAllValuesVolt(0.0, 1);
-	setPDMAllValuesVolt(0.0, 2);
-	setPDMAllValuesVolt(0.0, 3);
-
-	for(int d=0; d<6; d++) {
-		setEnableDACAll(1,d);
-    setResyncDACAll(0,d);
+	for (int d = 0; d < SEQ_CHANNELS; d++) {
+		setSequenceAllValuesVolt(0.0, d);
+		setEnableDACAll(1, d);
 	}
-	for(int d=0; d<2; d++) {
-		setRampDownDACAll(false,d);
+	for (int d = 0; d < 2; d++) {
+		setResyncDACAll(0, d);
+		setRampDownDACAll(0, d);
 	}
 }
 
@@ -197,8 +193,13 @@ sequenceInterval_t computeInterval(sequenceData_t *seqData, int step) {
 }
 
 static void initSlowDAC() {
-	for (int d = 0; d < numSlowDACChan; d++) {
+	for (int d = 0; d < SEQ_CHANNELS; d++) {
 		setEnableDACAll(1, d);
+	}
+	// The outputs outside this sequence can still hold the steps of an earlier one that was not played
+	for (int d = numSlowDACChan; d < SEQ_CHANNELS; d++) {
+		setSequenceAllValuesVolt(0.0, d);
+		setResyncDACAll(0, d);
 	}
 
 	//Reset Lost Steps Flag
@@ -259,7 +260,7 @@ static int getBaseStep(sequenceData_t*seqData, sequenceInterval_t interval) {
 
 static void setLUTValuesFor(int futureStep, int channel, int currPDMIndex) {
 	if (activeSequence == NULL) {
-		setPDMValueVolt(0.0, channel, currPDMIndex);
+		setSequenceValueVolt(0.0, channel, currPDMIndex);
 		setEnableDAC(false, channel, currPDMIndex);
 		setResyncDAC(false, channel, currPDMIndex);
 		setRampDownDAC(false, channel, currPDMIndex);
@@ -314,7 +315,7 @@ static void setLUTValuesFor(int futureStep, int channel, int currPDMIndex) {
 	}
 
 	//printf("Step %d value %f interval %d \n", futureStep, val, interval);
-	if (setPDMValueVolt(val, channel, currPDMIndex) != 0) {
+	if (setSequenceValueVolt(val, channel, currPDMIndex) != 0) {
 		printf("Could not set AO[%d] voltage.\n", channel);	
 	}
 	setEnableDAC(enable, channel, currPDMIndex);

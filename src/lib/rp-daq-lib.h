@@ -32,6 +32,8 @@
 #define ADC_BUFF_MEM_ADDRESS 0x18000000 // 0x1E000000  
 
 #define PDM_BUFF_SIZE 8192
+// Values per step in the sequence memory: 0 and 1 fast outputs, 2 to 5 slow outputs (PDM)
+#define SEQ_CHANNELS 6
 #define AWG_BUFF_SIZE 16384
 
 #define DAC_MODE_AWG  1
@@ -228,12 +230,12 @@ extern int enableRamWriter();
 // Sequence
 extern int getSamplesPerStep();
 extern int setSamplesPerStep(int);
-//extern int setPDMRegisterValue(uint64_t, int);
-//extern int setPDMRegisterAllValues(uint64_t);
-extern int setPDMValue(int16_t, int, int);
-extern int setPDMAllValues(int16_t, int);
-extern int setPDMValueVolt(float, int, int);
-extern int setPDMAllValuesVolt(float, int);
+//extern int setSequenceRegisterValue(uint64_t, int);
+//extern int setSequenceRegisterAllValues(uint64_t);
+extern int setSequenceValue(int16_t, int, int);
+extern int setSequenceAllValues(int16_t, int);
+extern int setSequenceValueVolt(float, int, int);
+extern int setSequenceAllValuesVolt(float, int);
 extern uint64_t getPDMRegisterValue();
 extern uint32_t getPDMWritePointer();
 extern uint32_t getPDMTotalWritePointer();
