@@ -58,11 +58,11 @@ During an active trigger the buffer is periodically updated by the server. If th
 | RP:DAC:SEQ:CLocKdivider? | | Return the clock divider | Any | |
 | RP:DAC:SEQ:SAMPlesperstep | samples per step | Set the clock divider such that the sequence advances every given number of samples. | C | |
 | RP:DAC:SEQ:SAMPlesperstep? |  | Return the number of samples per step | Any | |
-| RP:DAC:SEQ:CHan | numChan (1, 2, 3, 4) | Set the number of sequence channel | C | |
+| RP:DAC:SEQ:CHan | numChan (1, ..., 6) | Set the number of sequence channels: the two fast outputs, then the four slow ones. The LUTs have one value per channel and step, so set it before sending them | C | RP:DAC:SEQ:CH 2 |
 | RP:DAC:SEQ:CHan? |  | Return the number of sequence channel |  | |
 | RP:DAC:SEQ:LUT | steps, repetitions | Instruct the server to receive a LUT over the data socket | C | RP:DAC:SEQ:LUT 10,2 |
 | RP:DAC:SEQ:LUT:ENaBle |  | Instruct the server to receive an enable LUT over the data socket of the same shape as the regular LUT| C | |
-| RP:DAC:SEQ:LUT:ReSYNC |  | Instruct the server to receive a resync LUT over the data socket of the same shape as the regular LUT| C | |
+| RP:DAC:SEQ:LUT:ReSYNC |  | Instruct the server to receive a resync LUT over the data socket. It has the steps of the regular LUT, but only the channels of the fast outputs (at most 2) | C | |
 | RP:DAC:SEQ:LUT:UP | steps, repetitions | Instruct the server to receive a ramp up LUT over the data socket | C | |
 | RP:DAC:SEQ:LUT:DOWN | steps, repetitions | Instruct the server to receive a ramp down LUT over the data socket | C | |
 | RP:DAC:SEQ:CLEAR |  | Remove the sequence | C | |

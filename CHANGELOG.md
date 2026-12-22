@@ -74,9 +74,11 @@ Three corrections of FPGA image 12 are on by default. Each can be switched off i
 - New `rampDownAndStop!` stops the outputs with `stopOutputs!`, waits for the ramp and then switches the trigger off, with or without a sequence; new `waitSequenceStopped` waits until the server no longer reports a running sequence.
 - **Changed behavior:** `serverMode!(rp, CONFIGURATION)` returns only after the sequence has stopped and throws an error if it is still running after the timeout.
 - `slowADC(rp, channel)` reads the slow analog inputs AI0 to AI3 again and is exported; before, the server did not answer the query and the call ran into the timeout.
+- `sequence!` sets the number of sequence channels to the rows of the table, so `seqChan!` is not needed any more. It throws if the enable, resync or ramp tables do not fit to the value table; before, such a sequence left data behind that the next upload read. The same happened with resync flags for more than two outputs.
 
 ### Server
 - Fix slow outputs that kept old values: `RP:DAC:SEQ:CLEAR` did not set the slow outputs 3 and 4 to zero, the end of a session not the slow output 4, so the next trigger put them out again. A sequence with fewer channels than an earlier one that was not played left the values of the others.
+- `RP:DAC:SEQ:CHan` refuses values outside 1 to 6.
 - **Changed behavior:** a change of the decimation keeps the samples per step of the sequence and of the counter; before, `samplesPerStep!` had to be called again after `decimation!`. A decimation that makes a step too long for the FPGA is refused.
 - **Changed behavior:** `RP:ADC:FIREnabled` (`firEnabled!`) needs the configuration mode; before, it could change the filter during a recording.
 - `RP:TRIGger OFF` and `RP:TRIGger:ALiVe` are accepted in every mode.

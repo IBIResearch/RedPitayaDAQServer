@@ -13,6 +13,8 @@ scpiReturn(::typeof(seqChan)) = Int64
     seqChan!(rp::RedPitaya, value)
 
 Set the number of sequence channel. Valid values are between `1` and `6`. Return `true` if the command was successful.
+
+[`sequence!`](@ref) sets it to the number of rows of the sequence, so programs do not need this function.
 """
 function seqChan!(rp::RedPitaya, value)
   if value <= 0 || value > 6
@@ -290,17 +292,41 @@ computeRamping(rp::RedPitaya, stepsPerSeq ,rampTime, rampFraction) = computeRamp
 """
     sequence!(rp::RedPitaya, seq::AbstractSequence)
 
-Transmit the client-side representation `seq` to the server and append it to the current list of sequences. Return `true` if the required commands were successful.
+Transmit the client-side representation `seq` to the server, which plays it from the next trigger on. Return `true` if the required commands were successful.
+
+The rows of the value table are the outputs: `OUT1`, `OUT2` and the slow outputs 1 to 4. The number of
+sequence channels ([`seqChan!`](@ref)) is set to the number of rows. Throws a `DimensionMismatch` if the
+tables of `seq` do not fit together, and an `ArgumentError` for resync flags of slow outputs, which have
+no waveforms.
 """
 function sequence!(rp::RedPitaya, seq::AbstractSequence)
-  result = true
-  result &= valueLUT!(rp, seq)
+  checkSequence(seq)
+  seqChan!(rp, size(values(valueLUT(seq)), 1))
+  result = valueLUT!(rp, seq)
   result &= enableLUT!(rp, seq)
   result &= resyncLUT!(rp, seq)
   result &= rampUpLUT!(rp, seq)
   result &= rampDownLUT!(rp, seq)
   result &= setSequence!(rp)
   return result
+end
+
+# The server reads as many values from the data connection as the number of channels and steps
+# announce; tables of another size would leave data there for the next upload.
+function checkSequence(seq::AbstractSequence)
+  lut = values(valueLUT(seq))
+  for (name, flags) in (("enable", enableLUT(seq)), ("resync", resyncLUT(seq)))
+    isnothing(flags) || size(flags) == size(lut) ||
+      throw(DimensionMismatch("The $name table has the size $(size(flags)), the value table $(size(lut))"))
+  end
+  for (name, ramp) in (("ramp-up", rampUpLUT(seq)), ("ramp-down", rampDownLUT(seq)))
+    isnothing(ramp) || size(values(ramp), 1) == size(lut, 1) ||
+      throw(DimensionMismatch("The $name table has $(size(values(ramp), 1)) channels, the value table $(size(lut, 1))"))
+  end
+  resync = resyncLUT(seq)
+  isnothing(resync) || !any(resync[3:end, :]) ||
+    throw(ArgumentError("Only the fast outputs (rows 1 and 2) can have resync flags"))
+  return nothing
 end
 
 function transmitLUT!(rp::RedPitaya, lut::Array{Float32}, cmd::String, repetitions::Integer)
@@ -358,7 +384,8 @@ end
 
 resyncLUT!(rp::RedPitaya, lut::AbstractSequence) = resyncLUT!(rp, resyncLUT(lut))
 function resyncLUT!(rp::RedPitaya, lut::Array)
-  lutBool = map(Bool, lut)
+  # The server takes the flags of the fast outputs only
+  lutBool = map(Bool, lut[1:min(2, end), :])
   lock(rp.lock) do
     send(rp, string("RP:DAC:SEQ:LUT:ReSYNC"))
     @debug "Writing resync DAC LUT"

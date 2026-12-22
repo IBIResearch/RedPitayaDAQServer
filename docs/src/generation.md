@@ -77,9 +77,14 @@ After a session the master trigger stays on, because switching it off would stop
 A sequence changes the outputs step by step while the measurement runs. It is a table with one value per step and output, and a number of repetitions. The first two outputs are the fast ones, where the value is added to the waveforms; the others are the slow outputs.
 
 ```julia
-seqChan!(rp, 1)                                    # the sequence controls output 1
-samplesPerStep!(rp, 1000)                          # length of a step in samples
-sequence!(rp, SimpleSequence([0.0, 0.1, 0.2], 5))  # three steps, played five times
+samplesPerStep!(rp, 1000)                          # length of a step in samples, also after a change of the decimation
+sequence!(rp, SimpleSequence([0.0, 0.1, 0.2], 5))  # three steps for output 1, played five times
+```
+
+For several outputs, use a matrix with one row per output: `OUT1`, `OUT2`, then the slow outputs 1 to 4. The slow outputs (0 to 1.8 V) can only be set with a sequence. This sets the slow output 1 to 0.5 V and then to 1 V:
+
+```julia
+sequence!(rp, SimpleSequence([0.0 0.0; 0.0 0.0; 0.5 1.0], 5))
 ```
 
 Up to 100 000 steps per second are safe: on two Gen 1 boards no steps were lost up to 325 000 steps per second, and some from 355 000 on. `serverStatus(rp).stepsLost` tells whether a step was lost.

@@ -713,9 +713,14 @@ static scpi_result_t RP_DAC_SetNumSlowDACChan(scpi_t * context) {
 
 	readyConfigSequence();
 
-	if (!SCPI_ParamInt32(context, &numSlowDACChan, TRUE)) {
-		return returnSCPIStatus(context, INVALID_SCPI); 
+	int32_t numChan;
+	if (!SCPI_ParamInt32(context, &numChan, TRUE)) {
+		return returnSCPIStatus(context, INVALID_SCPI);
 	}
+	if (numChan < 1 || numChan > SEQ_CHANNELS) {
+		return returnSCPIStatus(context, INVALID_VALUE);
+	}
+	numSlowDACChan = numChan;
 
 	seqState = CONFIG;
 	return returnSCPIStatus(context, SUCCESS);
