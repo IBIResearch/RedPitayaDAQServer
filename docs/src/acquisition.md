@@ -52,7 +52,7 @@ A signal outside the input range is cut off at the limit. `readSamples` then war
 
 ## Start of a Measurement
 
-Recorded sample n belongs to the output at sample n after its start: the client corrects the delays inside the board. The delay of the analog parts and the cables, about 0.1 µs, remains.
+Recorded sample n belongs to the output at sample n after its start: the client corrects the delays inside the board. The delay of the DAC and ADC chips, the analog parts and the cables remains. Above 100 kHz it is about 0.1 µs, which is 1.7 samples at a decimation of 8, 0.8 at 16 and 0.2 at 64; at lower frequencies the analog input changes it. It depends on the board and the cable, so measure it with a cable from an output to an input if it matters.
 
 The filters need a few samples to settle after the trigger. The outputs therefore start 32 samples after the recording (lead-in), and the client skips these samples, so signals that are already present at the trigger are correct from sample 0 on. In time, the lead-in is 2 µs at a decimation of 8 and 16 µs at 64. This matters if another device starts with the same trigger, for example from `DIO5_P`: the outputs follow that much later. Switch the lead-in off then:
 

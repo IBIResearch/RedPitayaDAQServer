@@ -99,10 +99,14 @@ paths, from the server); after shifting the start write pointer by `shift`
 ([`readSamples`](@ref) does that with `correct_filter_delay=true`), sample `j` shows the DAC
 output from `residual` seconds before its nominal time, `|residual|` at most half a sample.
 A sine of frequency `f` then lags by `2π f residual`; multiply its spectrum by
-`exp(im*2π*f*residual)` to align it. The delays of the DAC and ADC chips, the analog stages and
-the cables are not included.
+`exp(im*2π*f*residual)` to align it.
+
+Included are all delays in the FPGA, also of the lead-in and the update interval. The delays of the DAC
+and ADC chips, the analog stages and the cables are not included: about 0.1 µs above 100 kHz, which is 1.7
+samples at a decimation of 8 and 0.2 at 64. Below, the analog input stage changes the delay with the frequency.
 """
 function sampleDelay(rp::RedPitaya)
+  requireImage(rp, 12)
   cycles = query(rp, "RP:DELay?", Float64)
   D = rp.decimation
   shift = round(Int, cycles / D)
@@ -110,28 +114,6 @@ function sampleDelay(rp::RedPitaya)
 end
 sampleDelay(rpc::RedPitayaCluster) = sampleDelay(master(rpc))
 sampleDelay(rpcv::RedPitayaClusterView) = sampleDelay(rpcv.rpc)
-
-function correctFilterDelay(rpu::Union{RedPitaya, RedPitayaCluster}, wpStart; kwargs...)
-  rp = rpu isa RedPitayaCluster ? master(rpu) : rpu
-  if imgversion(rp) >= 12
-    return wpStart + sampleDelay(rp).shift
-  end
-  # Images before 12: group delays of CIC and FIR only
-  return correctFilterDelay(wpStart, decimation(rpu); fir_enabled=firEnabled(rpu), kwargs...)
-end
-correctFilterDelay(rpcv::RedPitayaClusterView, wpStart; kwargs...) = correctFilterDelay(rpcv.rpc, wpStart; kwargs...)
-function correctFilterDelay(wpStart::Int64, dec::Int64; fir_enabled::Bool = true)
-  cic_stages = 6
-  fir_taps = 92
-  dec_div = fir_enabled ? 2 : 1
-
-  cicDelay = fir_enabled ? ((((dec/dec_div-1)/2*cic_stages))/dec) : (dec-1)/2*cic_stages/dec
-  firDelay = fir_enabled ? (((fir_taps-1)/2)/2) : 0
-  delay = Int64(round((cicDelay + firDelay), RoundUp))
-  correctedWp = wpStart + delay
-  @debug "Filter delay corrected $wpStart to $correctedWp ($cicDelay, $firDelay, $delay)"
-  return correctedWp
-end
 
 # See https://support.xilinx.com/s/question/0D52E00006hpfy6SAA/cic-filter-gain?language=en_US
 gain_cic(rp::RedPitaya) = gain_cic(div(rp.decimation, 2), 1, 6) # M and N are fixed due to the FPGA image settings
@@ -143,6 +125,10 @@ gain_cic(R::Int64, M::Int64, N::Int64) = ((R * M)^N) / 2^(ceil(N * log2(R * M)))
     readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64, numOfRequestedSamples::Int64; chunkSize::Int64 = 25000, rpInfo=nothing, cancel=nothing)
 
 Request and receive `numOfRequestedSamples` samples from `wpStart` on in a pipelined fashion. Return a matrix of samples.
+
+With `correct_filter_delay = true` (the default), sample 0 belongs to the start of the outputs: the start is
+shifted by [`sampleDelay`](@ref), which needs FPGA image 12. With `false`, sample 0 is the first one recorded after
+the trigger.
 
 If `rpInfo` is set to a `RPInfo`, the `PerformanceData` sent after every `chunkSize` samples will be pushed into `rpInfo`.
 
@@ -158,7 +144,7 @@ function readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView
   chunkBuffer = zeros(Int16, chunkSize * 2, length(rpu))
 
   if correct_filter_delay
-    wpStart = correctFilterDelay(rpu, wpStart)
+    wpStart += sampleDelay(rpu).shift
   end
 
   readSamplesHeartbeat(rpu, wpStart; cancel)
@@ -205,7 +191,7 @@ function readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView
   chunkBuffer = zeros(Int16, chunkSize * 2, length(rpu))
 
   if correct_filter_delay
-    wpStart = correctFilterDelay(rpu, wpStart)
+    wpStart += sampleDelay(rpu).shift
   end
 
   readSamplesHeartbeat(rpu, wpStart; cancel)

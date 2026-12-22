@@ -31,6 +31,7 @@ sequence!(rp, seq)
 # The trigger can only be set in ACQUISITION mode
 
 firEnabled!(rp, true)
+delayFIREnabled = sampleDelay(rp).shift
 serverMode!(rp, ACQUISITION)
 masterTrigger!(rp, true)
 
@@ -46,6 +47,7 @@ stepsPerFrame!(rp, 2)
 seqChan!(rp, 1)
 seq = SimpleSequence([0.0, 0.5], 50)
 sequence!(rp, seq)
+delayFIRDisabled = sampleDelay(rp).shift
 
 serverMode!(rp, ACQUISITION)
 masterTrigger!(rp, true)
@@ -62,12 +64,13 @@ serverMode!(rp, CONFIGURATION)
 fig = Figure()
 ax1 = Axis(fig[1,1])
 scatterlines!(ax1, vec(uFIREnabled[:,1,:,:]), label = "FIR Enabled")
-vlines!([RedPitayaDAQServer.correctFilterDelay(100,dec, fir_enabled=true)],color=1)
+# The step of the sequence is after 100 samples; the first sample has the index 1
+vlines!([101 + delayFIREnabled], color = :blue)
 scatterlines!(ax1, vec(uFIRDisabled[:,1,:,:]), label = "FIR disabled")
-vlines!([RedPitayaDAQServer.correctFilterDelay(100,dec, fir_enabled=false)], color=2)
+vlines!([101 + delayFIRDisabled], color = :orange)
 axislegend(ax1, position=:rb)
 #axislegend(ax2)
-xlims!(ax1,(95,150))
+xlims!(ax1,(95,180))
 save(joinpath(@__DIR__(), "images", "FIRDelay.png"), fig)
 fig
 #
