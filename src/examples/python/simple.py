@@ -22,7 +22,7 @@ ret = rp.query("RP:ADC:DECimation %d" % dec)
 ret = rp.query("RP:TRIGger:MODe %s" % "INTERNAL")
 
 # DAC Configuration
-# These commands are allowed during an acquisition
+# These commands are allowed during an acquisition, except for the signal type
 ret = rp.query("RP:DAC:CH0:COMP0:FREQ %f" % (base_frequency / modulus))
 ret = rp.query("RP:DAC:CH0:COMP0:SIGnaltype SINE")
 ret = rp.query("RP:DAC:CH0:COMP0:AMP %f" % (0.5))
