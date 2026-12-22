@@ -79,7 +79,7 @@ The analog input of a board does not have the same gain at all frequencies. Betw
 In the HV range the deviation is much larger, about 40 % according to the coefficients of the manufacturer, so leave the filter on there. The filter also corrects the phase. It does not change the delay of the samples. To switch it off, for example to compare with measurements of an earlier version:
 
 ```julia
-inputFilterBypass!(rp, 1, true)   # input 1, in configuration mode
+inputFilterEnabled!(rp, 1, false)   # input 1, in configuration mode
 ```
 
 The filter uses coefficients that are stored on the board. They are the same for all boards of a type, unless the manufacturer stored individual ones. [Calibrating the input filter](calibration.md#Calibrate-the-input-filter) is only necessary if 1 to 2 % between frequencies is not accurate enough.

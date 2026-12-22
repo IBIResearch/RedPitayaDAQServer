@@ -220,7 +220,7 @@ function updateCalib!(rp::RedPitaya)
   hasFilter = rp.imageVersion >= 12
   for channel in 1:2
     scale = scales[channel]
-    if hasFilter && !inputFilterBypass(rp, channel)
+    if hasFilter && inputFilterEnabled(rp, channel)
       scale /= filterGain(inputFilter(rp, channel))
     end
     rp.calib[1, channel] = scale

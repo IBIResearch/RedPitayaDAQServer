@@ -1,5 +1,5 @@
 export InputFilterCoefficients, INPUT_FILTER_LV, INPUT_FILTER_HV, INPUT_FILTER_UNIVERSAL,
-  inputFilter, inputFilter!, inputFilterBypass, inputFilterBypass!
+  inputFilter, inputFilter!, inputFilterEnabled, inputFilterEnabled!
 
 """
     InputFilterCoefficients(aa, bb, kk, pp)
@@ -36,7 +36,7 @@ const INPUT_FILTER_UNIVERSAL = InputFilterCoefficients(0x82D5, 0x45EAA, 0xDFFFFF
 
 Set the input filter coefficients of receive `channel` (1 or 2). Only in configuration mode.
 After a start of the server the coefficients are those stored for the input range of the channel
-([`calibInputFilter!`](@ref), [`inputRangeADC!`](@ref)) scaled to a maximum gain of 1. See [`inputFilterBypass!`](@ref) to switch the filter off.
+([`calibInputFilter!`](@ref), [`inputRangeADC!`](@ref)) scaled to a maximum gain of 1. See [`inputFilterEnabled!`](@ref) to switch the filter off.
 """
 function inputFilter!(rp::RedPitaya, channel::Integer, c::InputFilterCoefficients)
   result = query(rp, string("RP:ADC:CH", channelIndex(channel), ":FILTer:COEFficients ", c.aa, ",", c.bb, ",", c.kk, ",", c.pp), Bool)
@@ -61,28 +61,30 @@ function inputFilter(rp::RedPitaya, channel::Integer)
 end
 
 """
-    inputFilterBypass!(rp::RedPitaya, channel, bypass::Bool)
+    inputFilterEnabled!(rp::RedPitaya, channel, val::Bool)
 
-Bypass (`true`) or enable (`false`, the state after a start of the server) the input filter of receive
-`channel`. The setting stays when the client disconnects.
+Switch the input filter of receive `channel` on (`true`, the state after a start of the server) or off. The setting stays when the client disconnects.
 Both paths have the same delay, so switching changes only the frequency response. The conversion
 to volts takes the gain of the filter into account. Only in configuration mode.
 """
-function inputFilterBypass!(rp::RedPitaya, channel::Integer, bypass::Bool)
-  1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
-  result = query(rp, string("RP:ADC:CH", channel - 1, ":FILTer ", bypass ? "OFF" : "ON"), Bool)
+function inputFilterEnabled!(rp::RedPitaya, channel::Integer, val::Bool)
+  result = query(rp, string("RP:ADC:CH", channelIndex(channel), ":FILTer ", val ? "ON" : "OFF"), Bool)
   updateCalib!(rp)
   return result
 end
 
-function inputFilterBypass(rp::RedPitaya, channel::Integer)
-  1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
+"""
+    inputFilterEnabled(rp::RedPitaya, channel)
+
+Return whether the input filter of receive `channel` is on. See [`inputFilterEnabled!`](@ref).
+"""
+function inputFilterEnabled(rp::RedPitaya, channel::Integer)
   requireImage(rp, 12)
-  return occursin("OFF", query(rp, string("RP:ADC:CH", channel - 1, ":FILTer?")))
+  return occursin("ON", query(rp, string("RP:ADC:CH", channelIndex(channel), ":FILTer?")))
 end
 
 # Cluster versions: channel counts the receive channels of the cluster, two per RedPitaya.
-inputFilter!(rpc::RedPitayaCluster, channel::Integer, c::InputFilterCoefficients) = inputFilter!(rpc[div(channel - 1, 2) + 1], mod1(channel, 2), c)
-inputFilter(rpc::RedPitayaCluster, channel::Integer) = inputFilter(rpc[div(channel - 1, 2) + 1], mod1(channel, 2))
-inputFilterBypass!(rpc::RedPitayaCluster, channel::Integer, bypass::Bool) = inputFilterBypass!(rpc[div(channel - 1, 2) + 1], mod1(channel, 2), bypass)
-inputFilterBypass(rpc::RedPitayaCluster, channel::Integer) = inputFilterBypass(rpc[div(channel - 1, 2) + 1], mod1(channel, 2))
+inputFilter!(rpc::RedPitayaCluster, channel::Integer, c::InputFilterCoefficients) = inputFilter!(boardChannel(rpc, channel)..., c)
+inputFilter(rpc::RedPitayaCluster, channel::Integer) = inputFilter(boardChannel(rpc, channel)...)
+inputFilterEnabled!(rpc::RedPitayaCluster, channel::Integer, val::Bool) = inputFilterEnabled!(boardChannel(rpc, channel)..., val)
+inputFilterEnabled(rpc::RedPitayaCluster, channel::Integer) = inputFilterEnabled(boardChannel(rpc, channel)...)

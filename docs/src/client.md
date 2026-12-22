@@ -109,7 +109,8 @@ RedPitayaDAQServer.sampleDelay
 RedPitayaDAQServer.InputFilterCoefficients
 RedPitayaDAQServer.inputFilter!
 RedPitayaDAQServer.inputFilter
-RedPitayaDAQServer.inputFilterBypass!
+RedPitayaDAQServer.inputFilterEnabled!
+RedPitayaDAQServer.inputFilterEnabled
 RedPitayaDAQServer.saturated
 RedPitayaDAQServer.clearStatusFlags!
 RedPitayaDAQServer.saturationCheck!

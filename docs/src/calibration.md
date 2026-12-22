@@ -114,7 +114,7 @@ function measureAmplitude(rp, channel, frequency)
 end
 
 serverMode!(rp, CONFIGURATION)
-inputFilterBypass!(rp, channel, false)
+inputFilterEnabled!(rp, channel, true)
 low = measureAmplitude(rp, channel, 1e3)     # source at 1 kHz
 ```
 ```julia
