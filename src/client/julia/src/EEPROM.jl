@@ -7,19 +7,15 @@ Store calibration DAC offset `val` for given channel into the RedPitayas EEPROM.
 This value is used by the server to offset the output voltage. Absolute value has to be smaller than 1.0 V. 
 """
 function calibDACOffset!(rp::RedPitaya, channel::Integer, val)
-  return query(rp, scpiCommand(calibDACOffset!, channel, val), scpiReturn(calibDACOffset!))
+  return query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":OFF $(Float64(val))"), Bool)
 end
-scpiCommand(::typeof(calibDACOffset!), channel::Integer, val) = string("RP:CALib:DAC:CH", Int(channel) - 1, ":OFF $(Float64(val))")
-scpiReturn(::typeof(calibDACOffset!)) = Bool
 
 """
     calibDACOffset(rp::RedPitaya, channel::Integer)
 
 Retrieve the calibration DAC offset for given channel from the RedPitayas EEPROM 
 """
-calibDACOffset(rp::RedPitaya, channel::Integer) = query(rp, scpiCommand(calibDACOffset, channel), scpiReturn(calibDACOffset))
-scpiCommand(::typeof(calibDACOffset), channel::Integer) = string("RP:CALib:DAC:CH", Int(channel) - 1, ":OFF?")
-scpiReturn(::typeof(calibDACOffset)) = Float64
+calibDACOffset(rp::RedPitaya, channel::Integer) = query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":OFF?"), Float64)
 
 """
     calibDACScale(rp::RedPitaya, channel::Integer)
@@ -28,19 +24,15 @@ Store calibration DAC scale `val` for given channel into the RedPitayas EEPROM.
 This value is used by the server to scale the output voltage.
 """
 function calibDACScale!(rp::RedPitaya, channel::Integer, val)
-  return query(rp, scpiCommand(calibDACScale!, channel, val), scpiReturn(calibDACScale!))
+  return query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":SCA $(Float64(val))"), Bool)
 end
-scpiCommand(::typeof(calibDACScale!), channel::Integer, val) = string("RP:CALib:DAC:CH", Int(channel) - 1, ":SCA $(Float64(val))")
-scpiReturn(::typeof(calibDACScale!)) = Bool
 
 """
     calibDACScale(rp::RedPitaya, channel::Integer)
 
 Retrieve the calibration DAC scale for given channel from the RedPitayas EEPROM.
 """
-calibDACScale(rp::RedPitaya, channel::Integer) = query(rp, scpiCommand(calibDACScale, channel), scpiReturn(calibDACScale))
-scpiCommand(::typeof(calibDACScale), channel::Integer) = string("RP:CALib:DAC:CH", Int(channel) - 1, ":SCA?")
-scpiReturn(::typeof(calibDACScale)) = Float64
+calibDACScale(rp::RedPitaya, channel::Integer) = query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":SCA?"), Float64)
 
 """
     calibDACLowerLimit!(rp::RedPitaya, channel::Integer)
@@ -49,19 +41,15 @@ Store calibration DAC lower limit `val` for given channel into the RedPitayas EE
 This value is used by the server to limit the output voltage.
 """
 function calibDACLowerLimit!(rp::RedPitaya, channel::Integer, val)
-  return query(rp, scpiCommand(calibDACLowerLimit!, channel, val), scpiReturn(calibDACLowerLimit!))
+  return query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":LIM:LOW $(Float64(val))"), Bool)
 end
-scpiCommand(::typeof(calibDACLowerLimit!), channel::Integer, val) = string("RP:CALib:DAC:CH", Int(channel) - 1, ":LIM:LOW $(Float64(val))")
-scpiReturn(::typeof(calibDACLowerLimit!)) = Bool
 
 """
     calibDACLowerLimit(rp::RedPitaya, channel::Integer)
 
 Retrieve the calibration DAC lower limit for given channel from the RedPitayas EEPROM.
 """
-calibDACLowerLimit(rp::RedPitaya, channel::Integer) = query(rp, scpiCommand(calibDACLowerLimit, channel), scpiReturn(calibDACLowerLimit))
-scpiCommand(::typeof(calibDACLowerLimit), channel::Integer) = string("RP:CALib:DAC:CH", Int(channel) - 1, ":LIM:LOW?")
-scpiReturn(::typeof(calibDACLowerLimit)) = Float64
+calibDACLowerLimit(rp::RedPitaya, channel::Integer) = query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":LIM:LOW?"), Float64)
 
 """
     calibDACUpperLimit!(rp::RedPitaya, channel::Integer)
@@ -70,19 +58,15 @@ Store calibration DAC upper limit `val` for given channel into the RedPitayas EE
 This value is used by the server to limit the output voltage.
 """
 function calibDACUpperLimit!(rp::RedPitaya, channel::Integer, val)
-  return query(rp, scpiCommand(calibDACUpperLimit!, channel, val), scpiReturn(calibDACUpperLimit!))
+  return query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":LIM:UP $(Float64(val))"), Bool)
 end
-scpiCommand(::typeof(calibDACUpperLimit!), channel::Integer, val) = string("RP:CALib:DAC:CH", Int(channel) - 1, ":LIM:UP $(Float64(val))")
-scpiReturn(::typeof(calibDACUpperLimit!)) = Bool
 
 """
     calibDACUpperLimit(rp::RedPitaya, channel::Integer)
 
 Retrieve the calibration DAC upper limit for given channel from the RedPitayas EEPROM.
 """
-calibDACUpperLimit(rp::RedPitaya, channel::Integer) = query(rp, scpiCommand(calibDACUpperLimit, channel), scpiReturn(calibDACUpperLimit))
-scpiCommand(::typeof(calibDACUpperLimit), channel::Integer) = string("RP:CALib:DAC:CH", Int(channel) - 1, ":LIM:UP?")
-scpiReturn(::typeof(calibDACUpperLimit)) = Float64
+calibDACUpperLimit(rp::RedPitaya, channel::Integer) = query(rp, string("RP:CALib:DAC:CH", channelIndex(channel), ":LIM:UP?"), Float64)
 
 """
     calibDACLimit!(rp::RedPitaya, channel, val)
@@ -107,12 +91,10 @@ Store calibration ADC offset `val` in V for given channel and its input range
 See also [`convertSamplesToPeriods!`](@ref),[`convertSamplesToFrames`](@ref).
 """
 function calibADCOffset!(rp::RedPitaya, channel::Integer, val)
-  result = query(rp, scpiCommand(calibADCOffset!, channel, val), scpiReturn(calibADCOffset!))
+  result = query(rp, string("RP:CALib:ADC:CH", channelIndex(channel), ":OFF $(Float64(val))"), Bool)
   updateCalib!(rp)
   return result
 end
-scpiCommand(::typeof(calibADCOffset!), channel::Integer, val) = string("RP:CALib:ADC:CH", Int(channel) - 1, ":OFF $(Float64(val))")
-scpiReturn(::typeof(calibADCOffset!)) = Bool
 
 """
     calibADCOffset(rp::RedPitaya, channel::Integer)
@@ -121,9 +103,7 @@ Retrieve the calibration ADC offset for given channel from the RedPitayas EEPROM
 
 See also [`convertSamplesToPeriods!`](@ref),[`convertSamplesToFrames`](@ref).
 """
-calibADCOffset(rp::RedPitaya, channel::Integer) = query(rp, scpiCommand(calibADCOffset, channel), scpiReturn(calibADCOffset))
-scpiCommand(::typeof(calibADCOffset), channel::Integer) = string("RP:CALib:ADC:CH", Int(channel) - 1, ":OFF?")
-scpiReturn(::typeof(calibADCOffset)) = Float64
+calibADCOffset(rp::RedPitaya, channel::Integer) = query(rp, string("RP:CALib:ADC:CH", channelIndex(channel), ":OFF?"), Float64)
 
 """
     calibADCScale!(rp::RedPitaya, channel::Integer, val)
@@ -135,12 +115,10 @@ bypassed. The client corrects the scale for the gain of the filter when it is on
 See also [`convertSamplesToPeriods!`](@ref),[`convertSamplesToFrames`](@ref).
 """
 function calibADCScale!(rp::RedPitaya, channel::Integer, val)
-  result = query(rp, scpiCommand(calibADCScale!, channel, val), scpiReturn(calibADCScale!))
+  result = query(rp, string("RP:CALib:ADC:CH", channelIndex(channel), ":SCA $(Float64(val))"), Bool)
   updateCalib!(rp)
   return result
 end
-scpiCommand(::typeof(calibADCScale!), channel, val) = string("RP:CALib:ADC:CH", Int(channel) - 1, ":SCA $(Float64(val))")
-scpiReturn(::typeof(calibADCScale!)) = Bool
 
 """
     calibADCScale(rp::RedPitaya, channel::Integer)
@@ -149,13 +127,9 @@ Retrieve the calibration ADC scale for given channel from the RedPitayas EEPROM.
 
 See also [`convertSamplesToPeriods!`](@ref),[`convertSamplesToFrames`](@ref).
 """
-calibADCScale(rp::RedPitaya, channel::Integer) = query(rp, scpiCommand(calibADCScale, channel), scpiReturn(calibADCScale))
-scpiCommand(::typeof(calibADCScale), channel::Integer) = string("RP:CALib:ADC:CH", Int(channel) - 1, ":SCA?")
-scpiReturn(::typeof(calibADCScale)) = Float64
+calibADCScale(rp::RedPitaya, channel::Integer) = query(rp, string("RP:CALib:ADC:CH", channelIndex(channel), ":SCA?"), Float64)
 
-calibFlags(rp::RedPitaya) = bitstring(query(rp, scpiCommand(calibFlags), scpiReturn(calibFlags)))[end-11:end]
-scpiCommand(::typeof(calibFlags)) = "RP:CALib:FLAGs"
-scpiReturn(::typeof(calibFlags)) = Int64
+calibFlags(rp::RedPitaya) = bitstring(query(rp, "RP:CALib:FLAGs", Int64))[end-11:end]
 
 """
     calibReset!(rp::RedPitaya)
@@ -164,12 +138,10 @@ Replace all calibration values and filter sets by the factory calibration of the
 ranges stay as they are. Fails if the EEPROM holds no factory calibration.
 """
 function calibReset!(rp::RedPitaya)
-  result = query(rp, scpiCommand(calibReset!), scpiReturn(calibReset!))
+  result = query(rp, "RP:CALib:RESet", Bool)
   updateCalib!(rp)
   return result
 end
-scpiCommand(::typeof(calibReset!)) = "RP:CALib:RESet"
-scpiReturn(::typeof(calibReset!)) = Bool
 
 """
     calibSource(rp::RedPitaya)

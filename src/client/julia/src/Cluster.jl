@@ -173,7 +173,7 @@ next_(rpc::RedPitayaCluster,state) = (rpc[state],state+1)
 done_(rpc::RedPitayaCluster,state) = state > length(rpc)
 iterate(rpc::RedPitayaCluster, s=start_(rpc)) = done_(rpc, s) ? nothing : next_(rpc, s)
 
-batchIndices(f::Function, rpc::RedPitaya, args...) = error("Function $(string(f)) is not supported in cluster batch or has incorrect parameters.")
+batchIndices(f::Function, rpc::RedPitayaCluster, args...) = throwUnsupported(batchIndices, f, args, "a batch for a cluster", "Call it directly, or in a batch for a single RedPitaya if it works there.")
 batchTransformArgs(::Function, rpc::RedPitayaCluster, idx, args...) = args
 
 function RPInfo(rpc::RedPitayaCluster)

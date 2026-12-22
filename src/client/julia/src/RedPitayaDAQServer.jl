@@ -464,6 +464,7 @@ scpiReturn(::typeof(serverMode!)) = Bool
     ScpiBatch
 
 Struct representing a batch of SCPI commands for a RedPitaya. Only commands that interact exclusively with the command socket should be used in a batch.
+The calibration functions (`calib...`) cannot be used in a batch; [`execute!`](@ref) throws before it sends anything.
 """
 struct ScpiBatch
   cmds::Vector{Pair{Function, Tuple}}
@@ -636,7 +637,15 @@ function RedPitaya(host::String, port::Int64=5025, dataPort::Int64=5026, isMaste
   return rp
 end
 
-scpiCommand(f::Function, args...) = error("Function $(string(f)) does not support scpiCommand")
+scpiCommand(f::Function, args...) = throwUnsupported(scpiCommand, f, args, "a batch", "Call it directly, outside of the batch.")
+
+# Error of the fallback methods of `table`, which has a method for every function that works in a batch.
+function throwUnsupported(table::Function, f::Function, args, batch, advice)
+  if length(methods(table, Tuple{typeof(f), Vararg})) > 1   # more than the fallback
+    throw(ArgumentError("$f does not accept the arguments ($(join(("$(repr(a))::$(typeof(a))" for a in args), ", "))); see ?$f"))
+  end
+  throw(ArgumentError("$f cannot be used in $batch. $advice"))
+end
 scpiReturn(f::Function) = typeof(nothing)
 
 export setTimeout
