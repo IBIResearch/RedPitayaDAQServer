@@ -21,6 +21,12 @@ The trigger that starts the acquisition and the signal generation needs no furth
 * `MASTER_EXTERNAL`: connect the trigger signal to `DIO0_P` of the primary. The other boards get it over SATA.
 * `ALL_EXTERNAL`: connect the trigger signal to `DIO0_P` of every board. It can also come from `DIO5_P` of the primary, which follows `masterTrigger!`.
 
+## Settings of a cluster
+
+Most functions also take a cluster. Settings such as `decimation!(rpc, 64)` go to all boards. The getters of settings that have to be the same on all boards (`decimation`, `samplesPerStep`, `firEnabled`, `leadIn` and others) return the common value and throw an error if the boards differ. `triggerMode`, `masterTrigger`, `serverMode` and `currentWP` return the value of the primary. Channels are counted through the cluster, two per board: channel 4 is the second channel of the second board.
+
+If boards refuse a command, all others still carry it out, and one `CommandRefusedError` names the boards that refused.
+
 ## Gen 2 boards
 
 The STEMlab 125-14 Pro and Pro Z7020 Gen 2 have USB-C connectors S1 and S2 in place of the SATA connectors. The base model of Gen 2 has none and cannot be part of a cluster.

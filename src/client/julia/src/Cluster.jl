@@ -180,12 +180,10 @@ function RPInfo(rpc::RedPitayaCluster)
   return RPInfo([RPPerformance([]) for i = 1:length(rpc)])
 end
 
-for op in [:currentFrame, :currentPeriod, :currentWP, :periodsPerFrame, :samplesPerPeriod, :decimation, :keepAliveReset,
-           :triggerMode, :samplesPerStep, :serverMode, :masterTrigger, :firEnabled,
-           :counterTrigger_enabled, :counterTrigger_enabled!, :counterTrigger_presamples,
-           :counterTrigger_isArmed, :counterTrigger_arm!, :counterTrigger_reset!,
-           :counterTrigger_reset, :counterTrigger_lastCounter, :counterTrigger_referenceCounter,
-           :counterTrigger_sourceType, :counterTrigger_sourceChannel, :leadIn, :updateIntervalDAC]
+# These can differ between the boards: the write pointers, states that change by themselves, and the trigger.
+for op in [:currentFrame, :currentPeriod, :currentWP, :keepAliveReset,
+           :triggerMode, :serverMode, :masterTrigger, :counterTrigger_enabled!,
+           :counterTrigger_isArmed, :counterTrigger_arm!, :counterTrigger_reset!, :counterTrigger_lastCounter]
 
   @eval begin
     @doc """
@@ -196,6 +194,28 @@ for op in [:currentFrame, :currentPeriod, :currentWP, :periodsPerFrame, :samples
     $op(rpc::RedPitayaCluster) = $op(master(rpc))
     batchIndices(::typeof($op), rpc::RedPitayaCluster) = 1
   end
+end
+
+for op in [:periodsPerFrame, :samplesPerPeriod, :decimation, :samplesPerStep, :firEnabled, :leadIn, :updateIntervalDAC,
+           :counterTrigger_enabled, :counterTrigger_presamples, :counterTrigger_reset, :counterTrigger_referenceCounter,
+           :counterTrigger_sourceType, :counterTrigger_sourceChannel]
+  @eval begin
+    @doc """
+        $($op)(rpc::RedPitayaCluster)
+
+    As with single RedPitaya. This setting has to be the same on all RedPitayas of a cluster: return the common
+    value, or throw an error that names the values if they differ.
+    """
+    $op(rpc::RedPitayaCluster) = commonValue($op, rpc)
+    batchIndices(::typeof($op), rpc::RedPitayaCluster) = collect(1:length(rpc))
+  end
+end
+
+function commonValue(f, rpc::RedPitayaCluster)
+  vals = onAll(f, rpc)
+  all(==(first(vals)), vals) ||
+    error("$f differs between the RedPitayas of the cluster: ", join(["$(rp.host): $v" for (rp, v) in zip(rpc, vals)], ", "))
+  return first(vals)
 end
 
 for op in [:periodsPerFrame!, :samplesPerPeriod!, :decimation!, :triggerMode!, :samplesPerStep!,
@@ -300,9 +320,9 @@ end
 batchIndices(::typeof(disconnect), rpc::RedPitayaCluster) = collect(1:length(rpc))
 
 """
-    masterTrigger(rpc::RedPitayaCluster, val::Bool)
+    masterTrigger!(rpc::RedPitayaCluster, val::Bool)
 
-Set the master trigger of the cluster to `val`.
+Set the master trigger of the cluster to `val`. Return `true` if the command was successful.
 
 For `val` equals to true this is the same as calling the function on the RedPitaya returned by `master(rpc)`.
 If `val` is false then the keepAliveReset is set to true for all RedPitayas in the cluster
@@ -311,15 +331,21 @@ before the master trigger is disabled. Afterwards the keepAliveReset is set to f
 See also [`master`](@ref), [`keepAliveReset!`](@ref).
 """
 function masterTrigger!(rpc::RedPitayaCluster, val::Bool)
-    if val
-        foreach(checkPLClock, rpc)
-        masterTrigger!(master(rpc), val)
-    else
-        keepAliveReset!(rpc, true)
-        masterTrigger!(master(rpc), false)
-        keepAliveReset!(rpc, false)
+  if val
+    foreach(checkPLClock, rpc)
+    return masterTrigger!(master(rpc), true)
+  end
+  # A failure of one step must not keep the trigger on
+  try
+    keepAliveReset!(rpc, true)
+  finally
+    try
+      masterTrigger!(master(rpc), false)
+    finally
+      keepAliveReset!(rpc, false)
     end
-    return masterTrigger(rpc)
+  end
+  return true
 end
 
 
