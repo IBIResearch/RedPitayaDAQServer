@@ -85,6 +85,8 @@ Three corrections of FPGA image 12 are on by default. Each can be switched off i
 - Fix `clear!` for a `ScpiBatch`, which always threw an error.
 - **Breaking:** the calibration functions (`calib...`) cannot be used in a `ScpiBatch` any more: the server stored the new values, but the client went on converting with the old ones. They already threw in a batch for a cluster. The error of a batch now says whether a function cannot be used there or got wrong arguments.
 - **Breaking:** `slowDAC!`, `slowDACClockDivider`, `slowDACClockDivider!` and `SimpleRampingSequence` are removed. None of them worked: the server does not have the commands, and the sequence could not be constructed. Set the slow outputs with a sequence.
+- `sequence!(rpc)` for a cluster is removed; it always threw an error. Call `sequence!` for each board, as in `sequence!(rpc[1], seq)`.
+- The unused type `DACConfig` is removed, and `collectSamples!` is not exported any more.
 - Fix the Python example: it read wrong data for more than 1024 samples and did not skip the lead-in.
 - The list of SCPI commands and the function reference are complete. The help of the counter trigger states its values in clock cycles of 8 ns, which the FPGA counts, not in samples.
 

@@ -1,4 +1,4 @@
-export RedPitayaClusterView, master, numChan, readFrames, readPeriods, startPipelinedData, collectSamples!, viewToCluster, clusterToView
+export RedPitayaClusterView, master, numChan, readFrames, readPeriods, startPipelinedData, viewToCluster, clusterToView
 
 import Base: length, iterate, getindex, firstindex, lastindex
 

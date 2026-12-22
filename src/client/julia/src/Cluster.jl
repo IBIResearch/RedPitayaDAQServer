@@ -287,7 +287,7 @@ Return the trigger wait of every RedPitaya in clock cycles.
 """
 triggerWait(rpc::RedPitayaCluster) = [triggerWait(rp) for rp in rpc]
 
-for op in [:clearSequence!, :clearTx!, :stopOutputs!, :sequence!, :stopTransmission, :enableInstantReset, :outputsStopped]
+for op in [:clearSequence!, :clearTx!, :stopOutputs!, :stopTransmission, :enableInstantReset, :outputsStopped]
   @eval begin
     @doc """
         $($op)(rpc::RedPitayaCluster)

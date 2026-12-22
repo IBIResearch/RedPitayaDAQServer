@@ -1,4 +1,4 @@
-export SignalType, SINE, TRIANGLE, SAWTOOTH, DACPerformanceData, DACConfig, ArbitraryWaveform, waveformDAC, waveformDAC!, scaleWaveformDAC!,
+export SignalType, SINE, TRIANGLE, SAWTOOTH, DACPerformanceData, ArbitraryWaveform, waveformDAC, waveformDAC!, scaleWaveformDAC!,
 amplitudeDAC, amplitudeDAC!, offsetDAC, offsetDAC!, updateIntervalDAC, updateIntervalDAC!, normalize,
 frequencyDAC, frequencyDAC!, phaseDAC, phaseDAC!, signalTypeDAC, signalTypeDAC!,
 rampingDAC!, rampingDAC, enableRamping!, enableRamping, enableRampDown, enableRampDown!, RampingState, RampingStatus, rampingStatus, rampDownDone, rampUpDone, startRampDown!,
@@ -186,20 +186,6 @@ struct RampingStatus
   enableCh2::Union{Bool, Nothing}
   stateCh1::Union{RampingState, Nothing}
   stateCh2::Union{RampingState, Nothing}
-end
-
-struct DACConfig
-  amplitudes::Array{Union{Float64, Nothing}}
-  offsets::Array{Union{Float64, Nothing}}
-  frequencies::Array{Union{Float64, Nothing}}
-  phases::Array{Union{Float64, Nothing}}
-  signalTypes::Array{Union{String, Nothing}}
-  jumpSharpness::Array{Union{Float64, Nothing}}
-  function DACConfig()
-    new(Array{Union{Float64, Nothing}}(nothing, 2,4), Array{Union{Float64, Nothing}}(nothing, 2), 
-    Array{Union{Float64, Nothing}}(nothing, 2,4), Array{Union{Float64, Nothing}}(nothing, 2,4), 
-    Array{Union{String, Nothing}}(nothing, 2), Array{Union{Float64, Nothing}}(nothing, 2))
-  end
 end
 
 """
