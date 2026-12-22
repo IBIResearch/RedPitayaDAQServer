@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 710" font-family="Segoe UI, Helvetica, Arial, sans-serif"><defs><marker id="k" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker><marker id="r" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f6fb2"/></marker><marker id="g" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c4561b"/></marker><marker id="t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e8b57"/></marker><marker id="p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7b4ea3"/></marker></defs><style>text{text-anchor:middle;fill:#222}.t{font-size:15px;font-weight:600}.s{font-size:13px}.big{font-size:20px;font-weight:600}.h{font-size:15px;font-weight:700;text-anchor:start}</style><rect width="1080" height="710" fill="#fff"/>
+<rect x="16" y="16" width="372" height="410" rx="10" fill="#fdf3ec" stroke="#a84a14" stroke-width="1.6"/>
+<text x="30" y="40" class="h" fill="#a84a14">Four components</text>
+<rect x="40" y="56" width="160" height="66" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="120.0" y="78" class="t">Sine 1: DDS</text>
+<text x="120.0" y="94" class="s">frequency, phase,</text>
+<text x="120.0" y="110" class="s">chirp</text>
+<rect x="222" y="56" width="152" height="66" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="298.0" y="78" class="t">Ã— amplitude</text>
+<text x="298.0" y="94" class="s">or complex</text>
+<text x="298.0" y="110" class="s">amplitude</text>
+<path d="M202,89 L220,89" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<rect x="40" y="142" width="160" height="66" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="120.0" y="164" class="t">Sine 2: DDS</text>
+<text x="120.0" y="180" class="s">frequency, phase,</text>
+<text x="120.0" y="196" class="s">chirp</text>
+<rect x="222" y="142" width="152" height="66" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="298.0" y="164" class="t">Ã— amplitude</text>
+<text x="298.0" y="180" class="s">or complex</text>
+<text x="298.0" y="196" class="s">amplitude</text>
+<path d="M202,175 L220,175" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<rect x="40" y="228" width="160" height="66" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="120.0" y="250" class="t">Sine 3: DDS</text>
+<text x="120.0" y="266" class="s">frequency, phase,</text>
+<text x="120.0" y="282" class="s">chirp</text>
+<rect x="222" y="228" width="152" height="66" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="298.0" y="250" class="t">Ã— amplitude</text>
+<text x="298.0" y="266" class="s">or complex</text>
+<text x="298.0" y="282" class="s">amplitude</text>
+<path d="M202,261 L220,261" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<rect x="40" y="314" width="160" height="66" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="120.0" y="336" class="t">4: table</text>
+<text x="120.0" y="352" class="s">16 384 samples,</text>
+<text x="120.0" y="368" class="s">one period</text>
+<rect x="222" y="314" width="152" height="66" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="298.0" y="352" class="t">× amplitude</text>
+<path d="M202,347 L220,347" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<rect x="420" y="420" width="170" height="44" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="505.0" y="447" class="t">Offset</text>
+<rect x="40" y="470" width="334" height="84" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="207.0" y="501" class="t">Sequence memory</text>
+<text x="207.0" y="517" class="s">one entry per step: value and the flags</text>
+<text x="207.0" y="533" class="s">enable, resync, ramp down</text>
+<path d="M376,89 L640,89" stroke="#c4561b" stroke-width="2.2" fill="none"/>
+<path d="M376,175 L640,175" stroke="#c4561b" stroke-width="2.2" fill="none"/>
+<path d="M376,261 L640,261" stroke="#c4561b" stroke-width="2.2" fill="none"/>
+<path d="M376,347 L640,347" stroke="#c4561b" stroke-width="2.2" fill="none"/>
+<path d="M592,442 L640,442" stroke="#c4561b" stroke-width="2.2" fill="none"/>
+<path d="M376,512 L640,512" stroke="#c4561b" stroke-width="2.2" fill="none"/>
+<text x="470" y="504" class="s" style="text-anchor:middle">value</text>
+<path d="M640,512 L640,60" stroke="#c4561b" stroke-width="2.2" fill="none"/>
+<circle cx="640" cy="89" r="3.5" fill="#c4561b"/>
+<circle cx="640" cy="175" r="3.5" fill="#c4561b"/>
+<circle cx="640" cy="261" r="3.5" fill="#c4561b"/>
+<circle cx="640" cy="347" r="3.5" fill="#c4561b"/>
+<circle cx="640" cy="442" r="3.5" fill="#c4561b"/>
+<circle cx="640" cy="512" r="3.5" fill="#c4561b"/>
+<path d="M640,60 L696,60" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<circle cx="720" cy="60" r="24" fill="#fff" stroke="#555" stroke-width="1.6"/><text x="720" y="67" class="big">+</text>
+<text x="720" y="24" class="s" style="text-anchor:middle">sum of all parts</text>
+<rect x="660" y="116" width="140" height="60" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="730.0" y="143" class="t">Enable</text>
+<text x="730.0" y="159" class="s">0 switches off</text>
+<path d="M720,86 L720,114" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<rect x="660" y="210" width="140" height="60" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="730.0" y="237" class="t">Ã— ramp</text>
+<text x="730.0" y="253" class="s">0 to 1, 1 to 0</text>
+<path d="M730,178 L730,208" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<rect x="660" y="304" width="140" height="60" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="730.0" y="331" class="t">+ calibration</text>
+<text x="730.0" y="347" class="s">offset</text>
+<path d="M730,272 L730,302" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<rect x="660" y="398" width="140" height="60" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="730.0" y="425" class="t">Limit</text>
+<text x="730.0" y="441" class="s">lower, upper</text>
+<path d="M730,366 L730,396" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<rect x="660" y="492" width="140" height="76" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="730.0" y="519" class="t">DAC interface</text>
+<text x="730.0" y="535" class="s">changed codes,</text>
+<text x="730.0" y="551" class="s">every 1 to 8 cycles</text>
+<path d="M730,460 L730,490" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<rect x="660" y="602" width="140" height="50" rx="6" fill="#f6f6f6" stroke="#555" stroke-width="1.4"/>
+<text x="730.0" y="624" class="t">DAC</text>
+<text x="730.0" y="640" class="s">OUT1 / OUT2</text>
+<path d="M730,570 L730,600" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<rect x="850" y="190" width="200" height="100" rx="6" fill="#fbe3d3" stroke="#c4561b" stroke-width="1.4"/>
+<text x="950.0" y="221" class="t">Ramp generator</text>
+<text x="950.0" y="237" class="s">ramp time, on/off; down</text>
+<text x="950.0" y="253" class="s">by command, sequence</text>
+<text x="950.0" y="269" class="s">flag, reset, watchdog</text>
+<path d="M848,240 L802,240" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<path d="M376,540 L612,540 L612,146 L658,146" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)" stroke-dasharray="6 4"/>
+<text x="500" y="534" class="s" style="text-anchor:middle">enable</text>
+<path d="M300,556 L300,690 L1036,690 L1036,292" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)" stroke-dasharray="6 4"/>
+<text x="620" y="684" class="s" style="text-anchor:middle">ramp down</text>
+<path d="M110,468 L110,442 L24,442 L24,89 L38,89" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)" stroke-dasharray="6 4"/>
+<text x="30" y="456" class="s" style="text-anchor:start">resync</text>
+<path d="M24,175 L38,175" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<path d="M24,261 L38,261" fill="none" stroke="#c4561b" stroke-width="2.2" marker-end="url(#g)"/>
+<text x="826" y="470" class="s" style="text-anchor:start">All values are in units of the DAC:</text>
+<text x="826" y="488" class="s" style="text-anchor:start">the server multiplies amplitudes,</text>
+<text x="826" y="506" class="s" style="text-anchor:start">offsets and sequence values by</text>
+<text x="826" y="524" class="s" style="text-anchor:start">the scale of the calibration.</text>
+<text x="826" y="542" class="s" style="text-anchor:start"></text>
+<text x="826" y="560" class="s" style="text-anchor:start">Both outputs share the data</text>
+<text x="826" y="578" class="s" style="text-anchor:start">lines of the DAC chip.</text>
+</svg>
