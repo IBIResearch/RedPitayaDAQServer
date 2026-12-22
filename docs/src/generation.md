@@ -134,7 +134,7 @@ An update still acts at once, so a large change of ``c`` is a step in the signal
 The output is ``|c| \cos(2\pi f t + \arg c)`` with `COSINE` and ``|c| \sin(2\pi f t + \arg c)`` with `SINE`. `amplitudeDAC!` and `phaseDAC!` are refused in this mode. `false` switches back to them, with the same signal. The mode needs FPGA image 12 and is available for the components 1 to 3. The [example](examples/complexAmplitude.md) shows a complete program.
 
 ## Load at the Output
-**Gen 1 boards:** the output voltage is the same with a 50 Ω load and with a high-impedance load. A 50 Ω load is recommended, because the outputs then ring less after fast changes. If the device you connect has a high impedance, put a 50 Ω terminator in parallel to it.
+**Gen 1 boards:** a 50 Ω load changes the output voltage only a little, by 3.5 % on the board we measured. For a higher accuracy, calibrate the output with the load you use. A 50 Ω load is recommended, because the outputs then ring less after fast changes. If the device you connect has a high impedance, put a 50 Ω terminator in parallel to it.
 
 **Gen 2 boards:** a 50 Ω load halves the voltage. Tell the server about the load:
 
