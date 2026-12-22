@@ -310,8 +310,10 @@ Needs FPGA image 12 and `CONFIGURATION` mode.
 """
 function leadIn!(rp::RedPitaya, val::Bool)
   requireImage(rp, 12)
-  return query(rp, string("RP:TRIGger:LEADin ", val ? "ON" : "OFF"), Bool)
+  return query(rp, scpiCommand(leadIn!, val), scpiReturn(leadIn!))
 end
+scpiCommand(::typeof(leadIn!), val::Bool) = string("RP:TRIGger:LEADin ", val ? "ON" : "OFF")
+scpiReturn(::typeof(leadIn!)) = Bool
 
 """
     leadIn(rp::RedPitaya)

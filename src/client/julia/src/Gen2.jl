@@ -11,13 +11,17 @@ doubles amplitudes, offsets, complex amplitudes, waveforms and sequence values: 
 volts at the load. The DAC calibration and its limits ([`calibDACLimit!`](@ref)) stay in volts into
 high impedance, so a limit of 1 V allows 0.5 V at 50 Ω.
 
-A change sets the outputs of both channels to zero. Only in configuration mode; `:Ohm50` only on
+A change sets the outputs of both channels to zero, so set the load before the amplitudes, also in a batch. Only in configuration mode; `:Ohm50` only on
 Gen 2 boards: the output voltage of Gen 1 boards is the same with both loads.
 """
 function outputLoad!(rp::RedPitaya, channel::Integer, load::Symbol)
-  load in (:HighZ, :Ohm50) || throw(ArgumentError("load must be :HighZ or :Ohm50, not $load"))
-  return query(rp, string("RP:DAC:CH", channel - 1, ":LOAD ", uppercase(string(load))), Bool)
+  return query(rp, scpiCommand(outputLoad!, channel, load), scpiReturn(outputLoad!))
 end
+function scpiCommand(::typeof(outputLoad!), channel::Integer, load::Symbol)
+  load in (:HighZ, :Ohm50) || throw(ArgumentError("load must be :HighZ or :Ohm50, not $load"))
+  return string("RP:DAC:CH", channelIndex(channel), ":LOAD ", uppercase(string(load)))
+end
+scpiReturn(::typeof(outputLoad!)) = Bool
 
 """
     outputLoad(rp::RedPitaya, channel)
@@ -33,3 +37,5 @@ end
 
 outputLoad!(rpc::RedPitayaCluster, chan::Integer, load::Symbol) = outputLoad!(boardChannel(rpc, chan)..., load)
 outputLoad(rpc::RedPitayaCluster, chan::Integer) = outputLoad(boardChannel(rpc, chan)...)
+batchIndices(::typeof(outputLoad!), rpc::RedPitayaCluster, chan, load) = [boardIndex(rpc, chan)]
+batchTransformArgs(::typeof(outputLoad!), rpc::RedPitayaCluster, idx, chan, load) = (mod1(chan, 2), load)

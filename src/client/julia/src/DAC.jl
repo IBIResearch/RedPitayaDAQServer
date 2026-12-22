@@ -234,9 +234,13 @@ Needs FPGA image 12 and `CONFIGURATION` mode.
 """
 function updateIntervalDAC!(rp::RedPitaya, cycles::Integer)
   requireImage(rp, 12)
-  cycles in (1, 2, 4, 8) || throw(ArgumentError("the update interval must be 1, 2, 4 or 8 cycles, not $cycles"))
-  return query(rp, string("RP:DAC:INTerval ", cycles), Bool)
+  return query(rp, scpiCommand(updateIntervalDAC!, cycles), scpiReturn(updateIntervalDAC!))
 end
+function scpiCommand(::typeof(updateIntervalDAC!), cycles::Integer)
+  cycles in (1, 2, 4, 8) || throw(ArgumentError("the update interval must be 1, 2, 4 or 8 cycles, not $cycles"))
+  return string("RP:DAC:INTerval ", cycles)
+end
+scpiReturn(::typeof(updateIntervalDAC!)) = Bool
 
 """
     updateIntervalDAC(rp::RedPitaya)

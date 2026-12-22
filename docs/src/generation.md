@@ -120,6 +120,15 @@ complexAmplitudeDAC!(rp, 1, 1, 0.5 * cis(pi/4))  # 0.5 V, +45°; also while the 
 * A small update gives a small change of the output, however the phase is expressed: there is no wrap between 360° and 0°, and no problem with the phase near an amplitude of zero.
 * A controller can work directly with Fourier coefficients. With `COSINE`, ``c`` is the coefficient of the output in the FFT, apart from the factor ``N/2`` for ``N`` samples.
 
+To update several channels, put the calls into a batch. They then need one exchange over the network together, and the channels change shortly after one another:
+
+```julia
+execute!(rp) do batch
+  @add_batch batch complexAmplitudeDAC!(rp, 1, 1, c1)
+  @add_batch batch complexAmplitudeDAC!(rp, 2, 1, c2)
+end
+```
+
 An update still acts at once, so a large change of ``c`` is a step in the signal. Divide it into small changes if this is a problem.
 
 The output is ``|c| \cos(2\pi f t + \arg c)`` with `COSINE` and ``|c| \sin(2\pi f t + \arg c)`` with `SINE`. `amplitudeDAC!` and `phaseDAC!` are refused in this mode. `OFF` or `false` switches back to them, with the same signal. The mode needs FPGA image 12 and is available for the components 1 to 3. The [example](examples/complexAmplitude.md) shows a complete program.
