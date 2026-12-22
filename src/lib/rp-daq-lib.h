@@ -98,6 +98,7 @@
 #define DAC_DIGITAL_DELAY 80.0 // clock cycles, image 12
 
 #define IMAGE_FEATURE_CLOCK_GUARD (1u << 24)
+#define FIRST_IMAGE_WITH_CLOCK_GUARD 12
 #define CLOCK_GUARD_POISON 0xDEADC10Cu
 #define CLOCK_STATUS_LINK_OK (1u << 3)
 #define CLOCK_STATUS_OWN_CLOCK (1u << 4)

@@ -141,11 +141,12 @@ bool isZynq7045() {
 
 // Bits 15:0 of the version register hold the image version, bit 24 marks an image
 // with the clock guard. Without PL clock the guard answers every read with
-// CLOCK_GUARD_POISON; the last version read with clock is returned then.
+// CLOCK_GUARD_POISON; the last version read with clock is returned then. Without clock since
+// the start of the server it is not known, but only images from 12 on have the guard.
 uint32_t getFPGAImageVersion() {
 	uint32_t raw = *version_sts;
 	if (raw == CLOCK_GUARD_POISON)
-		return cachedImageVersion;
+		return MAX(cachedImageVersion, FIRST_IMAGE_WITH_CLOCK_GUARD);
 	cachedImageVersion = raw & 0xFFFF;
 	return cachedImageVersion;
 }
