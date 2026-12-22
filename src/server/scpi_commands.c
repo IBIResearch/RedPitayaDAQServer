@@ -637,12 +637,21 @@ static scpi_result_t RP_ADC_SetDecimation(scpi_t * context) {
 		return returnSCPIStatus(context, INVALID_SCPI); 
 	}
 
+	// The registers hold the steps in clock cycles; their length in samples stays the same
+	int samplesPerStep = getSamplesPerStep();
+	int counterSamplesPerStep = getCounterSamplesPerStep();
+	if ((int64_t) MAX(samplesPerStep, counterSamplesPerStep) * decimation > INT32_MAX) {
+		return returnSCPIStatus(context, INVALID_VALUE);
+	}
+
 	printf("set dec = %d \n", decimation);
 	int result = setDecimation((uint16_t)decimation);
 	if (result < 0) {
 		printf("Could not set decimation!");
 		return returnSCPIStatus(context, result);
 	}
+	setSamplesPerStep(samplesPerStep);
+	setCounterSamplesPerStep(counterSamplesPerStep);
 
 	return returnSCPIStatus(context, SUCCESS);
 }

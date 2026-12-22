@@ -10,7 +10,7 @@ After each SCPI command the server replies with `true` or `false` on the command
 
 | Command | Arguments | Description | Mode | Example |
 | :--- | :--- | :--- | :---: | :--- |
-| RP:ADC:DECimation | decimation value [8, ..., n]| Set the decimation factor of the base sampling rate| C | RP:ADC:DEC 8 | 
+| RP:ADC:DECimation | decimation value [8, ..., n]| Set the decimation factor of the base sampling rate. The samples per step of the sequence and of the counter stay the same | C | RP:ADC:DEC 8 | 
 | RP:ADC:DECimation? | | Return the decimation factor | Any | RP:ADC:DEC? |
 | RP:TRIGger:MODe | trigger mode (EXTERNAL, INTERNAL) | Set the trigger mode, which trigger the RedPitaya listens to | C | RP:TRIG:MOD INTERNAL |
 | RP:TRIGger:MODe? |  | Return the trigger mode | Any | RP:TRIG:MOD? |

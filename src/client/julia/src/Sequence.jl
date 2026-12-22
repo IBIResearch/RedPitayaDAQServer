@@ -35,7 +35,8 @@ scpiReturn(::typeof(samplesPerStep)) = Int64
 """
     samplesPerStep!(rp::RedPitaya, value::Integer)
 
-Set the number of samples per sequence step. Return `true` if the command was successful.
+Set the number of samples per sequence step. Return `true` if the command was successful. A change of the
+[`decimation!`](@ref) keeps this number, so the duration of a step changes with it.
 """
 function samplesPerStep!(rp::RedPitaya, value::Integer)
   return query(rp, scpiCommand(samplesPerStep!, value), scpiReturn(samplesPerStep!))
