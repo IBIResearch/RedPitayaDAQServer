@@ -86,4 +86,8 @@ The filter uses coefficients that are stored on the board. They are the same for
 
 ## How Long Settings Stay
 
-The server keeps the settings when a client disconnects, also the lead-in and the input filter. They return to the defaults when the server starts, so after switching the board on. If several programs use a board, set everything in each program that differs from the defaults.
+When a client disconnects, the server stops the outputs and sets everything that they put out to zero: the amplitudes of all components (also complex ones), the offsets and the steps of the sequence. Set them again in every session. `outputLoad!` returns to `:HighZ` when the next client connects.
+
+The server keeps all other settings, for example the decimation, frequencies, phases, waveforms, ramping, the lead-in and the input filter. They return to the defaults when the server starts, so after switching the board on. `samplesPerPeriod!` and `periodsPerFrame!` belong to the connection of the Julia client, not to the server.
+
+If several programs use a board, set everything in each program that differs from the defaults.

@@ -19,7 +19,7 @@ The client library provided with the project is not an executable program, but i
 
 ## Julia Client
 To use the provided Julia client library you need to install RedPitayaDAQServer Julia package within Julia. To this end 
-download Julia 1.10 or later and go into the package manager mode by intering `]`.
+download Julia 1.10 or later and go into the package manager mode by entering `]`.
 Then with 
 ```
 add RedPitayaDAQServer
