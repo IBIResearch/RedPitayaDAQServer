@@ -64,8 +64,6 @@ With the gain `g`, the offset `o` in counts, the range `R` (1 V or 20 V), the ga
 - ADC: scale `g · R · H / 2^15`, offset `−o · g · R / 2^13` for versions 1 and 5 and `−o · g · R · H / 2^13` for version 6
 - DAC: scale `g / D`, offset `o · D / (g · 2^13)`; `g` is `1 / F(x)` for version 1
 
-The program `src/tools/rp_calib.c` shows the result for an EEPROM or a copy of it and never writes to the EEPROM.
-
 ## Official versions
 
 The versions 2, 3 and 4 belong to boards this software does not support. They are listed for reference only.
