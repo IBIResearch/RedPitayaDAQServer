@@ -121,7 +121,7 @@ RedPitayaDAQServer.seqChan!
 ```@docs
 RedPitayaDAQServer.masterTrigger
 RedPitayaDAQServer.masterTrigger!
-RedPitayaDAQServer.rampDownAndStop!
+RedPitayaDAQServer.stopOutputsAndTrigger!
 RedPitayaDAQServer.stopOutputs!
 RedPitayaDAQServer.outputsStopped
 RedPitayaDAQServer.waitSequenceStopped

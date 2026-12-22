@@ -85,7 +85,7 @@ offsets and the slow outputs; the sequence is removed. Frequencies, phases, wave
 ramping settings stay. Return `true` if the command was successful.
 
 Only in `CONFIGURATION` mode, in which the trigger is off. To stop a running output, call
-[`rampDownAndStop!`](@ref) first, which ramps down.
+[`stopOutputsAndTrigger!`](@ref) first, which ramps down.
 """
 clearTx!(rp::RedPitaya) = query(rp, scpiCommand(clearTx!), scpiReturn(clearTx!))
 scpiCommand(::typeof(clearTx!)) = "RP:DAC:CLEar"

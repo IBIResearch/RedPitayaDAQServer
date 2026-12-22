@@ -123,7 +123,7 @@ function enterConfiguration!(rp::RedPitaya)
   if masterTrigger(rp)
     @warn "RedPitaya $(rp.host): the master trigger was left on by an earlier session, stopping it"
     serverMode!(rp, ACQUISITION)
-    rampDownAndStop!(rp)
+    stopOutputsAndTrigger!(rp)
     masterTrigger(rp) && error("RedPitaya $(rp.host): the master trigger could not be switched off")
   end
   serverMode!(rp, CONFIGURATION)
@@ -549,14 +549,14 @@ function execute!(f::Function, rp::Union{RedPitaya, RedPitayaCluster})
   return execute!(rp, scpiBatch)
 end
 
-export waitSequenceStopped, rampDownAndStop!
+export waitSequenceStopped, stopOutputsAndTrigger!
 
 """
     waitSequenceStopped(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
 
 Wait until no `RedPitaya` in `rpu` reports a running sequence: either the trigger is off, or the sequence
 has played all its steps and the ramp-down after them is over. The function only waits; use
-[`rampDownAndStop!`](@ref) to stop a sequence. Throw an error naming the
+[`stopOutputsAndTrigger!`](@ref) to stop a sequence. Throw an error naming the
 `RedPitaya` if its sequence is still running after `timeout` seconds.
 
 After the trigger goes off, the server notices it only on the next pass of its control loop
@@ -577,7 +577,7 @@ function waitSequenceStopped(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = 
 end
 
 """
-    rampDownAndStop!(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
+    stopOutputsAndTrigger!(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
 
 Stop the outputs and the recording, with or without a sequence: stop the outputs with
 [`stopOutputs!`](@ref) (channels with ramping enabled ramp down, the others and the slow outputs stop
@@ -586,7 +586,7 @@ reports a running sequence. The recording runs on during the ramp. The master tr
 finish within the ramping time plus `timeout` seconds; the function then throws an error. Use
 [`masterTrigger!`](@ref) with `false` for an immediate stop.
 """
-function rampDownAndStop!(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
+function stopOutputsAndTrigger!(rpu::Union{RedPitaya, RedPitayaCluster}; timeout = getTimeout())
   if masterTrigger(rpu)
     rampingChannels = [(rp, ch) for rp in rpu for ch in 1:2 if enableRamping(rp, ch)]
     try

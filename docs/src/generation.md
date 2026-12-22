@@ -39,7 +39,7 @@ rampingDAC!(rp, 1, 0.5)         # ramp time of 0.5 s for output 1
 enableRamping!(rp, 1, true)
 ```
 
-The ramp up starts with the trigger. `rampDownAndStop!(rp)` stops the outputs with a ramp and then switches the trigger off; the [next section](#How-the-Outputs-Stop) lists the ways to stop an output.
+The ramp up starts with the trigger. `stopOutputsAndTrigger!(rp)` stops the outputs with a ramp and then switches the trigger off; the [next section](#How-the-Outputs-Stop) lists the ways to stop an output.
 
 ## How the Outputs Stop
 There are three ways to stop the outputs from a program:
@@ -47,7 +47,7 @@ There are three ways to stop the outputs from a program:
 | Function | Outputs | Recording | Returns |
 | :--- | :--- | :--- | :--- |
 | `stopOutputs!(rp)` | channels with ramping ramp down, the others and the slow outputs stop at once; all stay off until the trigger goes off | goes on | at once |
-| `rampDownAndStop!(rp)` | as `stopOutputs!`, then the trigger goes off when the ramp is done | stops with the trigger | when everything has stopped |
+| `stopOutputsAndTrigger!(rp)` | as `stopOutputs!`, then the trigger goes off when the ramp is done | stops with the trigger | when everything has stopped |
 | `masterTrigger!(rp, false)` | all stop at once, without a ramp | stops at once | at once |
 
 `stopOutputs!` does the same as the instant reset at `DIO3_P` and the watchdog, so a stop behaves the same whatever its cause. A channel without ramping has no ramp in any of these cases, so enable ramping on every channel that drives a current through a coil. `outputsStopped(rp)` tells whether the outputs are stopped; it is reset when the trigger goes off. All three work with and without a sequence. `startRampDown!(rp, channel)` starts the ramp of a single channel only and leaves everything else running. `waitSequenceStopped(rp)` stops nothing: it waits until a sequence is over, which means that its last step was played and the ramp-down after it is done, or that the trigger is off.
@@ -59,7 +59,7 @@ There are three ways to stop the outputs from a program:
 | `masterTrigger!(rp, false)`, external trigger goes low | stop at once | stop at once |
 | SATA cable of a secondary pulled (that board and those behind it) | stop at once | stop at once |
 | `stopOutputs!` | ramp down | stop at once |
-| `rampDownAndStop!` | ramp down, then the trigger goes off | stop at once |
+| `stopOutputsAndTrigger!` | ramp down, then the trigger goes off | stop at once |
 | `startRampDown!`, ramp-down step of a sequence | ramp down | continue |
 | End of a sequence | ramp down, with the fast outputs of the sequence holding their last step | stop at once |
 | Client disconnects, or another client connects | ramp down | stop after the ramp |
@@ -69,9 +69,9 @@ There are three ways to stop the outputs from a program:
 
 An external controller that wants a smooth stop uses the instant reset first and switches the trigger off when the ramp has finished. With an external trigger, low levels shorter than 64 ns are ignored.
 
-In a cluster the trigger of the primary stops all boards at once. `stopOutputs!(rpc)` and `rampDownAndStop!(rpc)` send the stop to every board, a few milliseconds apart. An instant reset, the watchdog or `stopOutputs!` of one board only stops this board; with `instantResetForwarding!(rpc, true)` the boards behind it in the SATA chain stop in the same clock cycle.
+In a cluster the trigger of the primary stops all boards at once. `stopOutputs!(rpc)` and `stopOutputsAndTrigger!(rpc)` send the stop to every board, a few milliseconds apart. An instant reset, the watchdog or `stopOutputs!` of one board only stops this board; with `instantResetForwarding!(rpc, true)` the boards behind it in the SATA chain stop in the same clock cycle.
 
-After a session the master trigger stays on, because switching it off would stop the other boards of a cluster without a ramp. `RedPitayaCluster` switches it off, with a warning, once all boards are connected. After connecting with `RedPitaya`, call `rampDownAndStop!(rp)`; until then the configuration mode is refused. A new connection waits up to 3.5 s for a ramp of the last session, and is refused after that: connect again when the ramp has finished.
+After a session the master trigger stays on, because switching it off would stop the other boards of a cluster without a ramp. `RedPitayaCluster` switches it off, with a warning, once all boards are connected. After connecting with `RedPitaya`, call `stopOutputsAndTrigger!(rp)`; until then the configuration mode is refused. A new connection waits up to 3.5 s for a ramp of the last session, and is refused after that: connect again when the ramp has finished.
 
 ## Sequences
 A sequence changes the outputs step by step while the measurement runs. It is a table with one value per step and output, and a number of repetitions. The first two outputs are the fast ones, where the value is added to the waveforms; the others are the slow outputs.

@@ -468,7 +468,7 @@ scpiReturn(::typeof(rampingDAC)) = Float64
     enableRamping!(rp::RedPitaya, channel, value::Bool)
 
 Enable or disable ramping for `channel`. With ramping, the output rises from zero when the trigger goes on,
-and falls to zero when it is stopped by [`rampDownAndStop!`](@ref), [`stopOutputs!`](@ref) or the end of a
+and falls to zero when it is stopped by [`stopOutputsAndTrigger!`](@ref), [`stopOutputs!`](@ref) or the end of a
 sequence. Only in `CONFIGURATION` mode. [`rampingDAC!`](@ref) sets the duration.
 """
 function enableRamping!(rp::RedPitaya, channel, value)
@@ -607,7 +607,7 @@ scpiReturn(::typeof(instantResetPinStatus)) = Bool
 Stop the outputs of `rp` like the instant reset at `DIO3_P`, also when the instant reset is not
 enabled: channels with ramping enabled ramp down, the others and the slow outputs stop at once. The
 outputs stay off until the master trigger goes off; the recording goes on. Returns at once, see
-[`rampDownDone`](@ref) to wait for the ramp and [`rampDownAndStop!`](@ref) to also end the recording.
+[`rampDownDone`](@ref) to wait for the ramp and [`stopOutputsAndTrigger!`](@ref) to also end the recording.
 With [`instantResetForwarding!`](@ref), the boards behind `rp` in the SATA chain stop as well. Works in
 every server mode.
 """
