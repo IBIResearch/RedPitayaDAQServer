@@ -17,7 +17,7 @@ serverMode!(rp, CONFIGURATION)
 # and samples exist within the buffer for around 2 seconds before being overwritten.
 dec = 8
 streamTime = 10
-modulus = 12500
+modulus = 12480
 base_frequency = 125000000
 samples_per_period = div(modulus, dec)
 periods_per_frame = 2
@@ -141,7 +141,7 @@ else
     # Wait for the consumer since otherwise Julia just terminates in non-interactive mode.
     wait(consumer)
 
-    # Frame dimensions are [samples, chan, periods, frames]
-    plot = lines(vec(buffer[:, 1, :, :]))
+    # Frame dimensions are [samples, chan, periods, frames]; the whole stream is too large for a plot
+    plot = lines(vec(buffer[:, 1, :, end-4:end]))
     save(joinpath(@__DIR__(), "images", "producerConsumer.png"), plot)
 end
