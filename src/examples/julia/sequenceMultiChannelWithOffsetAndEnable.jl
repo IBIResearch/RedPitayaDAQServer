@@ -22,14 +22,14 @@ periodsPerFrame!(rp, periods_per_frame)
 stepsPerFrame!(rp, steps_per_frame)
 triggerMode!(rp, INTERNAL)
 
-# Square waveform on first channel
+# Sine waveform on first channel
 frequencyDAC!(rp,1,1, base_frequency / modulus)
 waveformDAC!(rp, 1, 1, SINE)
 phaseDAC!(rp, 1, 1, 0.0)
 amplitudeDAC!(rp, 1, 1, 0.1)
 
 # No waveform on second channel
-amplitudeDAC!(rp, 2, 1, 0.2 )
+amplitudeDAC!(rp, 2, 1, 0.0)
 
 clearSequence!(rp)
 

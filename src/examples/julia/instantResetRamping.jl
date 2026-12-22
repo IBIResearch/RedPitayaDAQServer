@@ -50,7 +50,7 @@ masterTrigger!(rp, true)
 # Now one should connect the instant reset DIO3_P with 3.3 Volt (i.e. set it to high)
 # and the result will be a ramp down that can be seen on an oscilloscope
 
-while !instantResetTriggered(rp)
+while !outputsStopped(rp)
     @info "Instant Reset not triggered yet."
     sleep(1)
 end

@@ -13,7 +13,7 @@ This and all other examples are located in the ```examples``` [directory](https:
 using Markdown
 Markdown.parse("""
 ```julia
-$(open(f->read(f, String), "../../../src/examples/julia/sequence.jl"))
+$(open(f->read(f, String), "../../../src/examples/julia/sequenceMultiChannelWithOffsetAndEnable.jl"))
 ```
 """)
 ````

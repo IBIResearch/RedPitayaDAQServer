@@ -42,7 +42,7 @@ uCurrentPeriod = readFrames(rp, currentFrame(rp), 6)
 
 # Start ramp down asynchronously
 # Note that we might not see the actual ramping in this example, see seqRamping.jl for that
-enableRampDown!(rp, 1, true)
+startRampDown!(rp, 1)
 
 uLastPeriod = readFrames(rp, currentFrame(rp), 6)
 
