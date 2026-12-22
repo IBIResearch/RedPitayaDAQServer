@@ -191,8 +191,7 @@ selection is stored in the EEPROM.
 """
 function inputRangeADC!(rp::RedPitaya, channel::Integer, range)
   Symbol(range) in (:LV, :HV) || throw(ArgumentError("range must be :LV or :HV, not $range"))
-  1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
-  result = query(rp, string("RP:CALib:ADC:CH", channel - 1, ":RANGe ", range), Bool)
+  result = query(rp, string("RP:CALib:ADC:CH", channelIndex(channel), ":RANGe ", range), Bool)
   updateCalib!(rp)
   return result
 end
@@ -203,8 +202,7 @@ end
 Return the selected input range of receive `channel`, `:LV` or `:HV`.
 """
 function inputRangeADC(rp::RedPitaya, channel::Integer)
-  1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
-  reply = query(rp, string("RP:CALib:ADC:CH", channel - 1, ":RANGe?"))
+  reply = query(rp, string("RP:CALib:ADC:CH", channelIndex(channel), ":RANGe?"))
   occursin("LV", reply) && return :LV
   occursin("HV", reply) && return :HV
   error("RP $(rp.host): unexpected reply \"$reply\"")
@@ -217,8 +215,7 @@ Store the input filter coefficients of receive `channel` for its input range in 
 them into the filter. The server scales `kk` down while loading if the gain exceeds 1.
 """
 function calibInputFilter!(rp::RedPitaya, channel::Integer, c::InputFilterCoefficients)
-  1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
-  result = query(rp, string("RP:CALib:ADC:CH", channel - 1, ":FILTer ", c.aa, ",", c.bb, ",", c.kk, ",", c.pp), Bool)
+  result = query(rp, string("RP:CALib:ADC:CH", channelIndex(channel), ":FILTer ", c.aa, ",", c.bb, ",", c.kk, ",", c.pp), Bool)
   updateCalib!(rp)
   return result
 end
@@ -229,15 +226,14 @@ end
 Return the input filter coefficients stored in the EEPROM for receive `channel` and its input range.
 """
 function calibInputFilter(rp::RedPitaya, channel::Integer)
-  1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
-  return parseFilterCoefficients(rp, query(rp, string("RP:CALib:ADC:CH", channel - 1, ":FILTer?")))
+  return parseFilterCoefficients(rp, query(rp, string("RP:CALib:ADC:CH", channelIndex(channel), ":FILTer?")))
 end
 
 # Cluster versions: channel counts the receive channels of the cluster, two per RedPitaya.
-inputRangeADC!(rpc::RedPitayaCluster, channel::Integer, range) = inputRangeADC!(rpc[div(channel - 1, 2) + 1], mod1(channel, 2), range)
-inputRangeADC(rpc::RedPitayaCluster, channel::Integer) = inputRangeADC(rpc[div(channel - 1, 2) + 1], mod1(channel, 2))
-calibInputFilter!(rpc::RedPitayaCluster, channel::Integer, c::InputFilterCoefficients) = calibInputFilter!(rpc[div(channel - 1, 2) + 1], mod1(channel, 2), c)
-calibInputFilter(rpc::RedPitayaCluster, channel::Integer) = calibInputFilter(rpc[div(channel - 1, 2) + 1], mod1(channel, 2))
+inputRangeADC!(rpc::RedPitayaCluster, channel::Integer, range) = inputRangeADC!(boardChannel(rpc, channel)..., range)
+inputRangeADC(rpc::RedPitayaCluster, channel::Integer) = inputRangeADC(boardChannel(rpc, channel)...)
+calibInputFilter!(rpc::RedPitayaCluster, channel::Integer, c::InputFilterCoefficients) = calibInputFilter!(boardChannel(rpc, channel)..., c)
+calibInputFilter(rpc::RedPitayaCluster, channel::Integer) = calibInputFilter(boardChannel(rpc, channel)...)
 
 """
     updateCalib!(rp::RedPitaya)

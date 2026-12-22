@@ -57,9 +57,8 @@ maximum code), `filter` (the input filter output reached its limit), `output` (t
 chain limited a value to 16 bit). FPGA image 12 and later.
 """
 function saturated(rp::RedPitaya, channel::Integer)
-  1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
   requireImage(rp, 12)
-  raw = query(rp, string("RP:ADC:CH", channel - 1, ":SATurated?"), Int)
+  raw = query(rp, string("RP:ADC:CH", channelIndex(channel), ":SATurated?"), Int)
   return (adc = (raw & 1) == 1, filter = (raw >> 1) & 1 == 1, output = (raw >> 2) & 1 == 1)
 end
 
@@ -68,7 +67,7 @@ end
 
 As with a single RedPitaya; `channel` counts the receive channels of the cluster, two per RedPitaya.
 """
-saturated(rpc::RedPitayaCluster, channel::Integer) = saturated(rpc[div(channel - 1, 2) + 1], mod1(channel, 2))
+saturated(rpc::RedPitayaCluster, channel::Integer) = saturated(boardChannel(rpc, channel)...)
 
 """
     clearStatusFlags!(rp::RedPitaya)

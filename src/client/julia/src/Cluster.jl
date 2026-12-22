@@ -332,11 +332,9 @@ for op in [:waveformDAC, :signalTypeDAC, :amplitudeDAC, :frequencyDAC, :phaseDAC
     For example channel `4` would refer to the second channel of the second `RedPitaya`.
     """
     function $op(rpc::RedPitayaCluster, chan::Integer, component::Integer)
-      idxRP = div(chan-1, 2) + 1
-      chanRP = mod1(chan, 2)
-      return $op(rpc[idxRP], chanRP, component)
+      return $op(boardChannel(rpc, chan)..., component)
     end
-    batchIndices(::typeof($op), rpc::RedPitayaCluster, chan, component) = [div(chan -1, 2) + 1]
+    batchIndices(::typeof($op), rpc::RedPitayaCluster, chan, component) = [boardIndex(rpc, chan)]
     batchTransformArgs(::typeof($op), rpc::RedPitayaCluster, idx, chan, component) = (mod1(chan, 2), component)
   end
 end
@@ -349,11 +347,9 @@ for op in [:waveformDAC!, :signalTypeDAC!, :amplitudeDAC!, :frequencyDAC!, :phas
     For example channel `4` would refer to the second channel of the second `RedPitaya`.
     """
     function $op(rpc::RedPitayaCluster, chan::Integer, component::Integer, value)
-      idxRP = div(chan-1, 2) + 1
-      chanRP = mod1(chan, 2)
-      return $op(rpc[idxRP], chanRP, component, value)
+      return $op(boardChannel(rpc, chan)..., component, value)
     end
-    batchIndices(::typeof($op), rpc::RedPitayaCluster, chan, component, value) = [div(chan -1, 2) + 1]
+    batchIndices(::typeof($op), rpc::RedPitayaCluster, chan, component, value) = [boardIndex(rpc, chan)]
     batchTransformArgs(::typeof($op), rpc::RedPitayaCluster, idx, chan, component, value) = (mod1(chan, 2), component, value)
   end
 end
@@ -367,11 +363,9 @@ for op in [:offsetDAC, :rampingDAC, :enableRamping, :enableRampDown, :startRampD
     For example channel `4` would refer to the second channel of the second `RedPitaya`.
     """
     function $op(rpc::RedPitayaCluster, chan::Integer)
-      idxRP = div(chan-1, 2) + 1
-      chanRP = mod1(chan, 2)
-      return $op(rpc[idxRP], chanRP)
+      return $op(boardChannel(rpc, chan)...)
     end
-    batchIndices(::typeof($op), rpc::RedPitayaCluster, chan) = [div(chan -1, 2) + 1]
+    batchIndices(::typeof($op), rpc::RedPitayaCluster, chan) = [boardIndex(rpc, chan)]
     batchTransformArgs(::typeof($op), rpc::RedPitayaCluster, idx, chan) = (mod1(chan, 2))
   end
 end
@@ -384,11 +378,9 @@ for op in [:offsetDAC!, :rampingDAC!, :enableRamping!, :enableRampDown!]
     For example channel `4` would refer to the second channel of the second `RedPitaya`.
     """
     function $op(rpc::RedPitayaCluster, chan::Integer, value)
-      idxRP = div(chan-1, 2) + 1
-      chanRP = mod1(chan, 2)
-      return $op(rpc[idxRP], chanRP, value)
+      return $op(boardChannel(rpc, chan)..., value)
     end
-    batchIndices(::typeof($op), rpc::RedPitayaCluster, chan, value) = [div(chan -1, 2) + 1]
+    batchIndices(::typeof($op), rpc::RedPitayaCluster, chan, value) = [boardIndex(rpc, chan)]
     batchTransformArgs(::typeof($op), rpc::RedPitayaCluster, idx, chan, value) = (mod1(chan, 2), value)
   end
 end
@@ -396,14 +388,17 @@ end
 for op in [:waveformDAC!, :scaleWaveformDAC!]
   @eval begin
     function $op(rpc::RedPitayaCluster, channel::Integer, value)
-      idxRP = div(channel-1, 2) + 1
-      chan = mod1(channel, 2)
-      return $op(rpc[idxRP], chan, value)
+      return $op(boardChannel(rpc, channel)..., value)
     end
   end
 end
 
-boardChannel(rpc::RedPitayaCluster, chan::Integer) = (rpc[div(chan - 1, 2) + 1], mod1(chan, 2))
+# Board of channel `chan` of the cluster, two per RedPitaya
+function boardIndex(rpc::RedPitayaCluster, chan::Integer)
+  1 <= chan <= numChan(rpc) || throw(ArgumentError("channel must be between 1 and $(numChan(rpc)) (two per RedPitaya), not $chan"))
+  return div(chan - 1, 2) + 1
+end
+boardChannel(rpc::RedPitayaCluster, chan::Integer) = (rpc[boardIndex(rpc, chan)], mod1(chan, 2))
 
 function rampingStatus(rpc::RedPitayaCluster)
   result = Array{RampingStatus}(undef, length(rpc))

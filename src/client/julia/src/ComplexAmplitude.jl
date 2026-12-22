@@ -82,7 +82,7 @@ Return the complex amplitude of sine `component` in volts. See [`complexAmplitud
 """
 function complexAmplitudeDAC(rp::RedPitaya, channel::Integer, component::Integer)
   requireImage(rp, 12)
-  reply = query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":CAMPlitude?"))
+  reply = query(rp, string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":CAMPlitude?"))
   values = tryparse.(Float64, split(reply, ","))
   length(values) == 2 && !any(isnothing, values) ||
     error("RP $(rp.host): no complex amplitude (reply \"$reply\"), see complexAmplitudeMode!")

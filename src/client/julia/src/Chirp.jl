@@ -17,14 +17,14 @@ frequency is not limited. [`checkChirp`](@ref) checks a planned chirp.
 function chirpDAC!(rp::RedPitaya, channel::Integer, component::Integer, rate; endFrequency = nothing)
   isnothing(endFrequency) || 0 < endFrequency < 62.5e6 ||
     throw(ArgumentError("endFrequency must be between 0 and 62.5 MHz, not $endFrequency"))
-  cmd = string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":CHIRP")
+  cmd = string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":CHIRP")
   # The end first: a running chirp does not pass it
   return query(rp, string(cmd, ":END ", Float64(something(endFrequency, 0))), Bool) &&
          query(rp, string(cmd, " ", Float64(rate)), Bool)
 end
 function chirpDAC(rp::RedPitaya, channel::Integer, component::Integer)
   requireImage(rp, 12)
-  return query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":CHIRP?"), Float64)
+  return query(rp, string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":CHIRP?"), Float64)
 end
 chirpDAC!(rpc::RedPitayaCluster, chan::Integer, component::Integer, rate; kwargs...) = chirpDAC!(boardChannel(rpc, chan)..., component, rate; kwargs...)
 chirpDAC(rpc::RedPitayaCluster, chan::Integer, component::Integer) = chirpDAC(boardChannel(rpc, chan)..., component)
@@ -37,7 +37,7 @@ end. See [`chirpDAC!`](@ref).
 """
 function chirpEndDAC(rp::RedPitaya, channel::Integer, component::Integer)
   requireImage(rp, 12)
-  f = query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":CHIRP:END?"), Float64)
+  f = query(rp, string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":CHIRP:END?"), Float64)
   return f == 0 ? nothing : f
 end
 chirpEndDAC(rpc::RedPitayaCluster, chan::Integer, component::Integer) = chirpEndDAC(boardChannel(rpc, chan)..., component)

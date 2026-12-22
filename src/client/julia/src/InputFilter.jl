@@ -39,8 +39,7 @@ After a start of the server the coefficients are those stored for the input rang
 ([`calibInputFilter!`](@ref), [`inputRangeADC!`](@ref)) scaled to a maximum gain of 1. See [`inputFilterBypass!`](@ref) to switch the filter off.
 """
 function inputFilter!(rp::RedPitaya, channel::Integer, c::InputFilterCoefficients)
-  1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
-  result = query(rp, string("RP:ADC:CH", channel - 1, ":FILTer:COEFficients ", c.aa, ",", c.bb, ",", c.kk, ",", c.pp), Bool)
+  result = query(rp, string("RP:ADC:CH", channelIndex(channel), ":FILTer:COEFficients ", c.aa, ",", c.bb, ",", c.kk, ",", c.pp), Bool)
   updateCalib!(rp)
   return result
 end
@@ -57,9 +56,8 @@ end
 Return the input filter coefficients of receive `channel` (1 or 2).
 """
 function inputFilter(rp::RedPitaya, channel::Integer)
-  1 <= channel <= 2 || throw(ArgumentError("channel must be 1 or 2"))
   requireImage(rp, 12)
-  return parseFilterCoefficients(rp, query(rp, string("RP:ADC:CH", channel - 1, ":FILTer:COEFficients?")))
+  return parseFilterCoefficients(rp, query(rp, string("RP:ADC:CH", channelIndex(channel), ":FILTer:COEFficients?")))
 end
 
 """

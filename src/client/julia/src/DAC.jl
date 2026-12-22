@@ -60,14 +60,14 @@ function waveformDAC(rp::RedPitaya, channel, component)
   reply == "ARBITRARY" || return stringToEnum(SignalType, reply)
   samples = Vector{Float32}(undef, _awgBufferSize)
   lock(rp.lock) do
-    cmd = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":AWG?")
+    cmd = string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":AWG?")
     send(rp, cmd)
     read!(rp.dataSocket, samples)
     checkReply(rp, cmd, receive(rp))
   end
   return ArbitraryWaveform(samples)
 end
-scpiCommand(::typeof(waveformDAC), channel, component) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":SIGnaltype?")
+scpiCommand(::typeof(waveformDAC), channel, component) = string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":SIGnaltype?")
 scpiReturn(::typeof(waveformDAC)) = SignalType
 parseReturn(::typeof(waveformDAC), ret) = stringToEnum(SignalType, strip(ret, '\"'))
 
@@ -99,11 +99,11 @@ function waveformDAC!(rp::RedPitaya, channel::Integer, component::Integer, wave:
 end
 function waveformDAC!(rp::RedPitaya, channel::Integer, component::Integer, wave::ArbitraryWaveform)
   component == 4 || throw(ArgumentError("only component 4 can play samples, not component $component"))
-  return uploadWaveform!(rp, string("RP:DAC:CH", channel-1, ":COMP3:AWG"), wave)
+  return uploadWaveform!(rp, string("RP:DAC:CH", channelIndex(channel), ":COMP3:AWG"), wave)
 end
 waveformDAC!(rp::RedPitaya, channel::Integer, component::Integer, samples::AbstractVector{<:Real}) =
   waveformDAC!(rp, channel, component, ArbitraryWaveform(convert(Vector{Float32}, samples)))
-scpiCommand(::typeof(waveformDAC!), channel, component, wave::SignalType) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":SIGnaltype ", wave)
+scpiCommand(::typeof(waveformDAC!), channel, component, wave::SignalType) = string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":SIGnaltype ", wave)
 scpiCommand(::typeof(waveformDAC!), channel, component, wave::AbstractString) = scpiCommand(waveformDAC!, channel, component, stringToEnum(SignalType, wave))
 scpiReturn(::typeof(waveformDAC!)) = Bool
 
@@ -116,7 +116,7 @@ waveform to zero.
 """
 function waveformDAC!(rp::RedPitaya, channel::Integer, wave::ArbitraryWaveform)
   Base.depwarn("waveformDAC!(rp, channel, wave) is deprecated, use waveformDAC!(rp, channel, 4, wave) and amplitudeDAC!(rp, channel, 4, amplitude)", :waveformDAC!)
-  return uploadWaveform!(rp, string("RP:DAC:CH", channel-1, ":AWG"), wave)
+  return uploadWaveform!(rp, string("RP:DAC:CH", channelIndex(channel), ":AWG"), wave)
 end
 waveformDAC!(rp::RedPitaya, channel::Integer, samples::Vector{T}) where T <: AbstractFloat = waveformDAC!(rp, channel, ArbitraryWaveform(samples))
 waveformDAC!(rp::RedPitaya, channel::Integer, ::Nothing) = waveformDAC!(rp, channel, ArbitraryWaveform(zeros(Float32, _awgBufferSize)))
@@ -192,7 +192,7 @@ function amplitudeDAC(rp::RedPitaya, channel, component)
   command = scpiCommand(amplitudeDAC, channel, component)
   return query(rp, command, Float64)
 end
-scpiCommand(::typeof(amplitudeDAC), channel, component) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":AMP?")
+scpiCommand(::typeof(amplitudeDAC), channel, component) = string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":AMP?")
 scpiReturn(::typeof(amplitudeDAC)) = Float64
 
 """
@@ -215,7 +215,7 @@ function amplitudeDAC!(rp::RedPitaya, channel, component, value)
   command = scpiCommand(amplitudeDAC!, channel, component, value)
   return query(rp, command, Bool)
 end
-scpiCommand(::typeof(amplitudeDAC!), channel, component, value) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":AMP ", Float64(value))
+scpiCommand(::typeof(amplitudeDAC!), channel, component, value) = string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":AMP ", Float64(value))
 scpiReturn(::typeof(amplitudeDAC!)) = Bool
 
 """
@@ -265,7 +265,7 @@ function offsetDAC(rp::RedPitaya, channel)
   command = scpiCommand(offsetDAC, channel)
   return query(rp, command, Float64)
 end
-scpiCommand(::typeof(offsetDAC), channel) = string("RP:DAC:CH", Int(channel)-1, ":OFF?")
+scpiCommand(::typeof(offsetDAC), channel) = string("RP:DAC:CH", channelIndex(channel), ":OFF?")
 scpiReturn(::typeof(offsetDAC)) = Float64
 """
     offsetDAC!(rp::RedPitaya, channel, value)
@@ -287,7 +287,7 @@ function offsetDAC!(rp::RedPitaya, channel, value)
   command = scpiCommand(offsetDAC!, channel, value)
   return query(rp, command, Bool)
 end
-scpiCommand(::typeof(offsetDAC!), channel, value) = string("RP:DAC:CH", Int(channel)-1, ":OFF ", Float64(value))
+scpiCommand(::typeof(offsetDAC!), channel, value) = string("RP:DAC:CH", channelIndex(channel), ":OFF ", Float64(value))
 scpiReturn(::typeof(offsetDAC!)) = Bool
 
 """
@@ -310,7 +310,7 @@ function frequencyDAC(rp::RedPitaya, channel, component)
   command = scpiCommand(frequencyDAC, channel, component)
   return query(rp, command, Float64)
 end
-scpiCommand(::typeof(frequencyDAC), channel, component) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":FREQ?")
+scpiCommand(::typeof(frequencyDAC), channel, component) = string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":FREQ?")
 scpiReturn(::typeof(frequencyDAC)) = Float64
 """
     frequencyDAC!(rp::RedPitaya, channel, component, value)
@@ -332,7 +332,7 @@ function frequencyDAC!(rp::RedPitaya, channel, component, value)
   command = scpiCommand(frequencyDAC!, channel, component, value)
   return query(rp, command, Bool)
 end
-scpiCommand(::typeof(frequencyDAC!), channel, component, value) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":FREQ ", Float64(value))
+scpiCommand(::typeof(frequencyDAC!), channel, component, value) = string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":FREQ ", Float64(value))
 scpiReturn(::typeof(frequencyDAC!)) = Bool
 
 """
@@ -355,7 +355,7 @@ function phaseDAC(rp::RedPitaya, channel, component)
   command = scpiCommand(phaseDAC, channel, component)
   return query(rp, command, scpiReturn(phaseDAC))
 end
-scpiCommand(::typeof(phaseDAC), channel, component) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":PHA?")
+scpiCommand(::typeof(phaseDAC), channel, component) = string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":PHA?")
 scpiReturn(::typeof(phaseDAC)) = Float64
 """
     phaseDAC!(rp::RedPitaya, channel, component, value)
@@ -377,7 +377,7 @@ function phaseDAC!(rp::RedPitaya, channel, component, value)
   command = scpiCommand(phaseDAC!, channel, component, value)
   return query(rp, command, Bool)
 end
-scpiCommand(::typeof(phaseDAC!), channel, component, value) = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":PHA ", Float64(value))
+scpiCommand(::typeof(phaseDAC!), channel, component, value) = string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":PHA ", Float64(value))
 scpiReturn(::typeof(phaseDAC!)) = Bool 
 
 """
@@ -419,7 +419,7 @@ function rampingDAC!(rp::RedPitaya, channel, value)
   command = scpiCommand(rampingDAC!, channel, value)
   return query(rp, command, scpiReturn(rampingDAC!))
 end
-scpiCommand(::typeof(rampingDAC!), channel, value) = string("RP:DAC:CH", Int(channel)-1, ":RAMP ", Float64(value))
+scpiCommand(::typeof(rampingDAC!), channel, value) = string("RP:DAC:CH", channelIndex(channel), ":RAMP ", Float64(value))
 scpiReturn(::typeof(rampingDAC!)) = Bool
 
 # Must stay below respawn_delay in scripts/daq_server_scpi (after a crash the ramp-down starts when the
@@ -437,18 +437,18 @@ function rampingDAC(rp::RedPitaya, channel)
   command = scpiCommand(rampingDAC, channel)
   return query(rp, command, scpiReturn(rampingDAC))
 end
-scpiCommand(::typeof(rampingDAC), channel) = string("RP:DAC:CH", Int(channel)-1, ":RAMP?")
+scpiCommand(::typeof(rampingDAC), channel) = string("RP:DAC:CH", channelIndex(channel), ":RAMP?")
 scpiReturn(::typeof(rampingDAC)) = Float64
 
 function enableRamping!(rp::RedPitaya, channel, value)
   return query(rp, scpiCommand(enableRamping!, channel, value), scpiReturn(enableRamping!))
 end
 scpiCommand(::typeof(enableRamping!), channel, val::Bool) = scpiCommand(enableRamping!, channel, val ? "ON" : "OFF")
-scpiCommand(::typeof(enableRamping!), channel, val::String) = string("RP:DAC:CH", Int(channel)-1, ":RAMPing:ENaBle ", val)
+scpiCommand(::typeof(enableRamping!), channel, val::String) = string("RP:DAC:CH", channelIndex(channel), ":RAMPing:ENaBle ", val)
 scpiReturn(::typeof(enableRamping!)) = Bool
 
 enableRamping(rp::RedPitaya, channel) = occursin("ON", query(rp, scpiCommand(enableRamping, channel)))
-scpiCommand(::typeof(enableRamping), channel) = string("RP:DAC:CH", Int(channel)-1, ":RAMPing:ENaBle?")
+scpiCommand(::typeof(enableRamping), channel) = string("RP:DAC:CH", channelIndex(channel), ":RAMPing:ENaBle?")
 scpiReturn(::typeof(enableRamping)) = String
 parseReturn(::typeof(enableRamping), ret) = occursin("ON", ret)
 
@@ -457,21 +457,21 @@ function enableRampDown!(rp::RedPitaya, channel, value)
   return query(rp, scpiCommand(enableRampDown!, channel, value), scpiReturn(enableRampDown!))
 end
 scpiCommand(::typeof(enableRampDown!), channel, val::Bool) = scpiCommand(enableRampDown!, channel, val ? "ON" : "OFF")
-scpiCommand(::typeof(enableRampDown!), channel, val::String) = string("RP:DAC:CH", Int(channel)-1, ":RAMPing:DoWN ", val)
+scpiCommand(::typeof(enableRampDown!), channel, val::String) = string("RP:DAC:CH", channelIndex(channel), ":RAMPing:DoWN ", val)
 scpiReturn(::typeof(enableRampDown!)) = Bool
 
 function enableRampDown(rp::RedPitaya, channel) 
   Base.depwarn("enableRampDown is deprecated and will potentially be removed in a future release. Please check if your call to enableRampDown is intended and if yes file an issue",:enableRampDown)
   occursin("ON", query(rp, scpiCommand(enableRampDown, channel)))
 end
-scpiCommand(::typeof(enableRampDown), channel) = string("RP:DAC:CH", Int(channel)-1, ":RAMPing:DoWN?")
+scpiCommand(::typeof(enableRampDown), channel) = string("RP:DAC:CH", channelIndex(channel), ":RAMPing:DoWN?")
 scpiReturn(::typeof(enableRampDown)) = String
 parseReturn(::typeof(enableRampDown), ret) = occursin("ON", ret)
 
 function startRampDown!(rp::RedPitaya, channel)
   return query(rp, scpiCommand(startRampDown!, channel), scpiReturn(startRampDown!))
 end
-scpiCommand(::typeof(startRampDown!), channel) = string("RP:DAC:CH", Int(channel)-1, ":RAMPing:DoWN ON")
+scpiCommand(::typeof(startRampDown!), channel) = string("RP:DAC:CH", channelIndex(channel), ":RAMPing:DoWN ON")
 scpiReturn(::typeof(startRampDown!)) = Bool
 
 

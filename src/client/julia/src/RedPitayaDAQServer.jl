@@ -208,6 +208,9 @@ function parseReturn(T::DataType, ret)
   end
 end
 
+# Channel and component numbers of the client start at 1, those of the server at 0.
+channelIndex(channel) = 1 <= channel <= 2 ? Int(channel) - 1 : throw(ArgumentError("channel must be 1 or 2, not $channel"))
+componentIndex(component) = 1 <= component <= 4 ? Int(component) - 1 : throw(ArgumentError("component must be between 1 and 4, not $component"))
 
 """
     query(rp::RedPitaya, cmd, T::Type [timeout = 5.0, N = 100])

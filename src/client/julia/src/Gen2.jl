@@ -25,7 +25,7 @@ end
 Return the load set for the output of `channel`, `:HighZ` or `:Ohm50`. See [`outputLoad!`](@ref).
 """
 function outputLoad(rp::RedPitaya, channel::Integer)
-  reply = query(rp, string("RP:DAC:CH", channel - 1, ":LOAD?"))
+  reply = query(rp, string("RP:DAC:CH", channelIndex(channel), ":LOAD?"))
   occursin("HIGHZ", reply) && return :HighZ
   occursin("OHM50", reply) && return :Ohm50
   error("RP $(rp.host): unexpected reply \"$reply\"")
