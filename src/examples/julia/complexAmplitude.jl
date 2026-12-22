@@ -37,7 +37,7 @@ u = readPeriods(rp, 0, numPeriods; useCalibration = true)[:, 1, :]
 masterTrigger!(rp, false)
 
 serverMode!(rp, CONFIGURATION)
-complexAmplitudeMode!(rp, 1, 1, OFF)
+complexAmplitudeMode!(rp, 1, 1, false)
 clearTx!(rp)
 
 # Complex amplitude of every period: its Fourier coefficient at the frequency of the sine

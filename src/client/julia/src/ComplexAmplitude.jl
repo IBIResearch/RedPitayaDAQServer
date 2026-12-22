@@ -1,13 +1,13 @@
-export ComplexAmplitudeMode, OFF, COSINE, complexAmplitudeMode, complexAmplitudeMode!, complexAmplitudeDAC, complexAmplitudeDAC!
+export ComplexAmplitudeMode, COSINE, complexAmplitudeMode, complexAmplitudeMode!, complexAmplitudeDAC, complexAmplitudeDAC!
 
 # FPGA image 12 and later: complex amplitude of the sine components 1 to 3.
 
 """
     ComplexAmplitudeMode
 
-`OFF` and `COSINE`, the values of [`complexAmplitudeMode!`](@ref) besides the [`SignalType`](@ref) `SINE`.
+`COSINE`, the reference of [`complexAmplitudeMode!`](@ref) besides the [`SignalType`](@ref) `SINE`.
 """
-@enum ComplexAmplitudeMode OFF COSINE
+@enum ComplexAmplitudeMode COSINE
 
 """
     complexAmplitudeMode!(rp::RedPitaya, channel, component, reference)
@@ -21,16 +21,16 @@ frequency `f`, with the time `t` since the start of the waveform:
 |:--- |:--- |
 | `SINE` | `abs(c) * sin(2pi * f * t + angle(c))` |
 | `COSINE` | `abs(c) * cos(2pi * f * t + angle(c))` |
-| `OFF` or `false` | back to `amplitudeDAC!` and `phaseDAC!` |
+| `false` | back to `amplitudeDAC!` and `phaseDAC!` |
 
 Amplitude and phase change together with one register write. With `COSINE`, `c` is the FFT
 coefficient of the output: for `N` samples over whole periods the bin is `N/2 * c`; with `SINE` it
 is `-im * N/2 * c`.
 
 Only in configuration mode. Switching keeps the signal: an amplitude `A` and a phase `p` become
-`c = A * cis(p)` with `SINE` and `c = -im * A * cis(p)` with `COSINE`, and the reverse for `OFF`. An
+`c = A * cis(p)` with `SINE` and `c = -im * A * cis(p)` with `COSINE`, and the reverse for `false`. An
 amplitude of 0 has no phase, so the phase is 0 afterwards. [`amplitudeDAC`](@ref) and
-[`phaseDAC`](@ref) return the values the component would have with `OFF`.
+[`phaseDAC`](@ref) return the values the component would have with `false`.
 
 The server refuses the mode on a channel whose H-bridge is on (`DIOHBridge!`), and the reverse.
 The waveform of the component must be `SINE` ([`waveformDAC!`](@ref)) for both references.
@@ -39,21 +39,21 @@ function complexAmplitudeMode!(rp::RedPitaya, channel::Integer, component::Integ
   return query(rp, scpiCommand(complexAmplitudeMode!, channel, component, reference), scpiReturn(complexAmplitudeMode!))
 end
 function scpiCommand(::typeof(complexAmplitudeMode!), channel::Integer, component::Integer, reference::Union{SignalType, ComplexAmplitudeMode, Bool})
-  reference === false && (reference = OFF)
-  reference in (SINE, COSINE, OFF) || throw(ArgumentError("the reference must be SINE, COSINE, OFF or false, not $reference"))
-  return string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":CAMPlitude:MODe ", reference)
+  reference in (SINE, COSINE, false) || throw(ArgumentError("the reference must be SINE, COSINE or false, not $reference"))
+  return string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":CAMPlitude:MODe ", reference == false ? "OFF" : reference)
 end
 scpiReturn(::typeof(complexAmplitudeMode!)) = Bool
 
 """
     complexAmplitudeMode(rp::RedPitaya, channel, component)
 
-Return `SINE`, `COSINE` or `OFF`. See [`complexAmplitudeMode!`](@ref).
+Return `SINE`, `COSINE` or, without a complex amplitude, `false`. See [`complexAmplitudeMode!`](@ref).
 """
 function complexAmplitudeMode(rp::RedPitaya, channel::Integer, component::Integer)
   requireImage(rp, 12)
-  reply = query(rp, string("RP:DAC:CH", Int(channel) - 1, ":COMP", Int(component) - 1, ":CAMPlitude:MODe?"))
-  for reference in (SINE, COSINE, OFF)
+  reply = query(rp, string("RP:DAC:CH", channelIndex(channel), ":COMP", componentIndex(component), ":CAMPlitude:MODe?"))
+  strip(reply, '\"') == "OFF" && return false
+  for reference in (SINE, COSINE)
     strip(reply, '\"') == string(reference) && return reference
   end
   error("RP $(rp.host): unexpected reply \"$reply\"")

@@ -160,7 +160,7 @@ const ERROR_CODES = Dict(
   -15=>"Only the outputs of Gen 2 boards support this load",
   -16=>"A complex amplitude and the H-bridge cannot be used on the same channel",
   -17=>"A complex amplitude needs the waveform SINE",
-  -18=>"amplitudeDAC! and phaseDAC! need complexAmplitudeMode! OFF, complexAmplitudeDAC! needs it with SINE or COSINE",
+  -18=>"amplitudeDAC! and phaseDAC! need complexAmplitudeMode! false, complexAmplitudeDAC! needs it with SINE or COSINE",
 )
 
 """
