@@ -38,6 +38,7 @@ Three corrections of FPGA image 12 are on by default. Each can be switched off i
 - The design fits the xc7z010 with all functions; fewer resources for the memory and register paths, the FIR filter uses 14 instead of 26 DSP slices.
 
 ### Client
+- **Breaking:** a command that the server refuses throws a `CommandRefusedError` with the board, the command and the reason. Before, the client logged an error and returned `false`, and programs that did not check it continued with the wrong settings. Programs with `|| error(...)` work as before; those that test for `false` need `try`/`catch`. A `ScpiBatch` or a cluster carries out all other commands first and then throws one error that lists all refused ones.
 - **Changed behavior:** `rp.calib` and the calibration functions use `Float64`, and calibration values are sent with all digits; before, they were rounded to 6 digits.
 - **Changed behavior:** the conversion to volts takes the gain of the input filter into account.
 - **Changed behavior:** `calibReset!` restores the factory calibration of the board instead of ideal values.

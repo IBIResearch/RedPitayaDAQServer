@@ -4,7 +4,7 @@ For communication betten the server and the client an [SCPI](https://en.wikipedi
 
 As a safe guard the server has different communcation modes and certain commands are only available in certain modes. To give an example, during an acquisition changing the sampling rate would result in unclear behaviour. To stop such a scenario the decimation can only be set in the `CONFIGURATION` mode and an acquisition can only be triggered in the `ACQUISITION` mode. The available modes are `CONFIGURATION`, `ACQUISITION` and `TRANSMISSION` (C, A, T, 😺). The former two are set by the client and the latter is set by the server during sample transmission.
 
-After each SCPI command the server replies with `true` or `false` on the command socket depending on whether the given command was successfully excecuted. The exception to this rule are the commands which themselves just query values from the server.
+After each SCPI command the server replies on the command socket with `1` if it carried out the command, and with `0` or a negative error code if not. The exception to this rule are the commands which themselves just query values from the server.
 
 ## ADC Configuration
 

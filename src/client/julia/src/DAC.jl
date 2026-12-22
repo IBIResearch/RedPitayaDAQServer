@@ -34,7 +34,7 @@ function uploadWaveform!(rp::RedPitaya, cmd::String, wave::ArbitraryWaveform)
   lock(rp.lock) do
     send(rp, cmd)
     write(rp.dataSocket, wave.samples)
-    return parseErrorCodes(receive(rp), cmd)
+    return checkReply(rp, cmd, receive(rp))
   end
 end
 
@@ -63,7 +63,7 @@ function waveformDAC(rp::RedPitaya, channel, component)
     cmd = string("RP:DAC:CH", Int(channel)-1, ":COMP", Int(component)-1, ":AWG?")
     send(rp, cmd)
     read!(rp.dataSocket, samples)
-    parseErrorCodes(receive(rp), cmd) || error("RP $(rp.host) refused to send the waveform")
+    checkReply(rp, cmd, receive(rp))
   end
   return ArbitraryWaveform(samples)
 end

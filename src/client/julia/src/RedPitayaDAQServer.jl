@@ -12,7 +12,7 @@ import LinearAlgebra: normalize
 
 import Base: reset, iterate, length, push!, pop!
 
-export RedPitaya, send, receive, query, disconnect, ServerMode, serverMode, serverMode!, CONFIGURATION, ACQUISITION, TRANSMISSION, getLog, ScpiBatch, execute!, clear!, @add_batch
+export RedPitaya, CommandRefusedError, send, receive, query, disconnect, ServerMode, serverMode, serverMode!, CONFIGURATION, ACQUISITION, TRANSMISSION, getLog, ScpiBatch, execute!, clear!, @add_batch
 
 # TODO: The update stuff increases load times quite a bit. Should we move this to a script?
 # using ProgressMeter
@@ -142,6 +142,7 @@ function query(rp::RedPitaya, cmd::String, timeout::Number=getTimeout())
 end
 
 const ERROR_CODES = Dict(
+  0=>"The command failed",
   -1=>"Unspecified Error",
   -2=>"Value invalid or out of range!",
   -3=>"Channel index out of range!",
@@ -162,39 +163,63 @@ const ERROR_CODES = Dict(
   -18=>"amplitudeDAC! and phaseDAC! need complexAmplitudeMode! OFF, complexAmplitudeDAC! needs it with SINE or COSINE",
 )
 
-parseReturn(f::Function, ret) = parseReturn(scpiReturn(f), ret, f)
-function parseReturn(T::DataType, ret, cmd=nothing)
+"""
+    CommandRefusedError
+
+Thrown if a server refuses commands, for example a setting that needs `CONFIGURATION` mode during a
+measurement. `refusals` holds the `host`, the `command` and the error `code` of each refused command;
+a [`ScpiBatch`](@ref) or a cluster can have several. All other commands of the batch, and those to the
+other boards of a cluster, have been carried out.
+"""
+struct CommandRefusedError <: Exception
+  refusals::Vector{NamedTuple{(:host, :command, :code), Tuple{String, String, Int}}}
+end
+CommandRefusedError(rp::RedPitaya, command, code) = CommandRefusedError([(host = rp.host, command = command, code = code)])
+
+function Base.showerror(io::IO, e::CommandRefusedError)
+  lines = map(e.refusals) do r
+    "RP $(r.host) refused \"$(r.command)\": " * get(ERROR_CODES, r.code, "Unknown error code $(r.code)")
+  end
+  print(io, "CommandRefusedError: ", join(lines, "\n"))
+end
+
+# The error code if the server refused `command`, otherwise `nothing`. A query (with ?) can reply 0 for
+# false, all other commands reply 1 if they were carried out.
+function refusalCode(command, reply)
+  code = parse(Int, reply)
+  return code < 0 || (code == 0 && !occursin('?', command)) ? code : nothing
+end
+
+# Bool reply of `command`; throws if the server refused it.
+function checkReply(rp::RedPitaya, command, reply)
+  code = refusalCode(command, reply)
+  isnothing(code) || throw(CommandRefusedError(rp, command, code))
+  return parseReturn(Bool, reply)
+end
+
+parseReturn(f::Function, ret) = parseReturn(scpiReturn(f), ret)
+function parseReturn(T::DataType, ret)
   if T == String
     return ret[2:end-1] # Strings are wrapped like this: "\"OUT\""
   elseif T == Bool
-    return parseErrorCodes(ret, cmd)
+    return parse(Int, ret) > 0
   else
     parse(T, ret)
   end
 end
 
-function parseErrorCodes(reply, cmd=nothing)
-  res = parse(Int, reply)
-    if res <= 0
-      if res < 0
-        @error get(ERROR_CODES, res, "Unknown error code $res") cmd=cmd
-      end
-      return false
-    else
-      return true
-    end
-end
 
 """
     query(rp::RedPitaya, cmd, T::Type [timeout = 5.0, N = 100])
 
-Send a query to the RedPitaya. Parse reply as `T`.
+Send a query to the RedPitaya. Parse reply as `T`. With `Bool`, throw a [`CommandRefusedError`](@ref) if the
+server refuses the command.
 
 Waits for `timeout` seconds and checks every `timeout/N` seconds.
 """
 function query(rp::RedPitaya, cmd::String, T::Type, timeout::Number=getTimeout())
   reply = query(rp, cmd, timeout)
-  return parseReturn(T, reply, cmd)
+  return T == Bool ? checkReply(rp, cmd, reply) : parseReturn(T, reply)
 end
 
 # connect with timeout implementation
@@ -358,6 +383,9 @@ scpiReturn(::typeof(serverversion)) = UInt32
 
 Represent the different modes the server can be in. Valid values are `CONFIGURATION`, `ACQUISITION` and `TRANSMISSION`.
 
+Many settings can only be changed in `CONFIGURATION` mode. In another mode the server refuses them, and the
+client throws a [`CommandRefusedError`](@ref).
+
 See also [`serverMode`](@ref), [`serverMode!`](@ref).
 """
 @enum ServerMode CONFIGURATION ACQUISITION TRANSMISSION
@@ -485,13 +513,16 @@ updateLocalCopy!(rp::RedPitaya, f::Function, args, result) = nothing
 
 Executes all commands of the given batch. Returns an array of the results in the order of the commands.
 An element is `nothing` if the command has no return value.
+
+Throws a [`CommandRefusedError`](@ref) that lists all commands the server refused. The others have been
+carried out then.
 """
 function execute!(rp::RedPitaya, batch::ScpiBatch)
   foreach(((f, args),) -> warnLongRamp(f, args...), batch.cmds)
   lock(rp.lock) do
     # Send everything first
-    cmds = join([scpiCommand(f, args...) for (f, args) in batch.cmds], rp.delim)
-    send(rp, cmds)
+    cmds = [scpiCommand(f, args...) for (f, args) in batch.cmds]
+    send(rp, join(cmds, rp.delim))
     # Then receive every reply before parsing any, so a failed parse leaves no reply of this
     # batch in the socket for the following queries
     Sockets.quickack(rp.socket, true)
@@ -503,12 +534,19 @@ function execute!(rp::RedPitaya, batch::ScpiBatch)
       end
     end
     result = Array{Any}(nothing, length(batch.cmds))
+    refused = CommandRefusedError([])
     for (i, (f, args)) in enumerate(batch.cmds)
       if !isnothing(replies[i])
-        result[i] = parseReturn(f, replies[i])
-        updateLocalCopy!(rp, f, args, result[i])
+        code = scpiReturn(f) == Bool ? refusalCode(cmds[i], replies[i]) : nothing
+        if isnothing(code)
+          result[i] = parseReturn(f, replies[i])
+          updateLocalCopy!(rp, f, args, result[i])
+        else
+          append!(refused.refusals, CommandRefusedError(rp, cmds[i], code).refusals)
+        end
       end
     end
+    isempty(refused.refusals) || throw(refused)
     return result
   end
 end

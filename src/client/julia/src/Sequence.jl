@@ -313,7 +313,7 @@ function transmitLUT!(rp::RedPitaya, lut::Array{Float32}, cmd::String, repetitio
   lock(rp.lock) do
     send(rp, string(cmd, " ", size(lut, 2), ",", repetitions))
     write(rp.dataSocket, lut)
-    return parseErrorCodes(receive(rp), cmd)
+    return checkReply(rp, cmd, receive(rp))
   end
 end
 
@@ -353,7 +353,7 @@ function enableLUT!(rp::RedPitaya, lut::Array)
     @debug "Writing enable DAC LUT"
     write(rp.dataSocket, lutBool)
     reply = receive(rp)
-    return parseErrorCodes(reply, "RP:DAC:SEQ:LUT:ENaBle")
+    return checkReply(rp, "RP:DAC:SEQ:LUT:ENaBle", reply)
   end
 end
 
@@ -371,7 +371,7 @@ function resyncLUT!(rp::RedPitaya, lut::Array)
     @debug "Writing resync DAC LUT"
     write(rp.dataSocket, lutBool)
     reply = receive(rp)
-    return parseErrorCodes(reply, "RP:DAC:SEQ:LUT:ReSYNC")
+    return checkReply(rp, "RP:DAC:SEQ:LUT:ReSYNC", reply)
   end
 end
 

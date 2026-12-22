@@ -10,6 +10,7 @@ RedPitayaDAQServer.RedPitaya(::String, ::Int64, ::Int64, ::Bool)
 RedPitayaDAQServer.send(::RedPitaya, ::String)
 RedPitayaDAQServer.query
 RedPitayaDAQServer.receive
+RedPitayaDAQServer.CommandRefusedError
 RedPitayaDAQServer.ServerMode
 RedPitayaDAQServer.serverMode
 RedPitayaDAQServer.serverMode!

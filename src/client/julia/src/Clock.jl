@@ -48,14 +48,15 @@ set by software, a board is `PRIMARY` if `DIO0_N` is low. The role does not surv
 """
 function boardRole!(rp::RedPitaya, role::BoardRole)
   requireImage(rp, 12)
-  code = query(rp, string("RP:CLOCK:ROLE ", role), Int)
+  command = string("RP:CLOCK:ROLE ", role)
+  code = query(rp, command, Int)
   if code == -12
     hint = role == SECONDARY ? "no SATA clock: is the cable plugged in and the previous board running?" :
            role == PRIMARY ? "is this board modified as a secondary? Then use STANDALONE" :
            "the clock of the processor could not be used"
     error("RP $(rp.host): no PL clock as $role ($hint)")
   elseif code < 0
-    error("RP $(rp.host) refused the role $role: $(get(ERROR_CODES, code, "unknown error code $code"))")
+    throw(CommandRefusedError(rp, command, code))
   end
   updateLocalCopies!(rp)
   return true
@@ -70,7 +71,7 @@ function prepareClusterClock!(rp::RedPitaya, i::Integer, n::Integer)
   if boardRole(rp) != role || status.plClockMissing || status.plConfigLost
     enterConfiguration!(rp)
     boardRole!(rp, role)
-    clearClockStatus!(rp) || error("RedPitaya $(rp.host) could not apply its default configuration")
+    clearClockStatus!(rp)
   end
   return nothing
 end

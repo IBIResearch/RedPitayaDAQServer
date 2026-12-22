@@ -23,6 +23,8 @@ frames = readFrames(rp, 0, 10; useCalibration = true)
 masterTrigger!(rp, false)
 ```
 
+If the server refuses a command, for example a new decimation while the measurement runs, the function throws a `CommandRefusedError` with the reason. Programs do not have to check the return values.
+
 `frames` has the dimensions samples, channels, periods, frames, so `frames[:, 1, 1, 1]` is the first millisecond of input 1. The [examples](examples/simple.md) show complete programs.
 
 ## Frames, Periods and Voltage

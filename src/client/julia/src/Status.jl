@@ -77,7 +77,7 @@ Clear the latched saturation flags and the latched watchdog trip. The FPGA clear
 trigger of the board rises as well.
 """
 clearStatusFlags!(rp::RedPitaya) = query(rp, "RP:STATus:FLAGs:CLEar", Bool)
-clearStatusFlags!(rpc::RedPitayaCluster) = foreach(clearStatusFlags!, rpc)
+clearStatusFlags!(rpc::RedPitayaCluster) = onAll(clearStatusFlags!, rpc)
 
 const _saturationCheck = Ref(:warn)
 

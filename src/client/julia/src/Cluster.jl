@@ -79,13 +79,11 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
     modes[1] = EXTERNAL
   end
 
-  @sync for (i, rp) ∈ enumerate(rps)
-    @async begin
-      enterConfiguration!(rp)
-      triggerMode!(rp, modes[i]) || error("RedPitaya $(rp.host) refused trigger mode $(modes[i])")
-      triggerPropagation!(rp, true) || error("RedPitaya $(rp.host) refused to enable trigger propagation")
-      (imgversion(rp) >= 12 || (!isnothing(triggerWait) && waits[i] != 0)) && setTriggerWait!(rp, waits[i])
-    end
+  onAll(enumerate(rps)) do (i, rp)
+    enterConfiguration!(rp)
+    triggerMode!(rp, modes[i])
+    triggerPropagation!(rp, true)
+    (rp.imageVersion >= 12 || (!isnothing(triggerWait) && waits[i] != 0)) && triggerWait!(rp, waits[i])
   end
 
   triggerPropagation!(rps[end], false)
@@ -93,16 +91,36 @@ function RedPitayaCluster(hosts::Vector{String}, port::Int64=5025, dataPort::Int
   return RedPitayaCluster(rps)
 end
 
+# Call f with every item (a board, or a tuple with one) at the same time and return the results. All calls
+# are made also if some fail; refused commands of several boards give one error.
+function onAll(f, items)
+  items = collect(items)
+  results = Vector{Any}(undef, length(items))
+  errors = Vector{Any}(nothing, length(items))
+  @sync for (i, item) in enumerate(items)
+    @async try
+      results[i] = f(item)
+    catch e
+      errors[i] = e
+    end
+  end
+  filter!(!isnothing, errors)
+  isempty(errors) && return identity.(results)
+  other = findfirst(e -> !(e isa CommandRefusedError), errors)
+  isnothing(other) || throw(errors[other])
+  throw(CommandRefusedError(reduce(vcat, [e.refusals for e in errors])))
+end
+
 # Stop a trigger that an earlier session left on and switch to CONFIGURATION mode. The trigger
 # can only be switched off in ACQUISITION mode, and CONFIGURATION is refused while it is on.
 function enterConfiguration!(rp::RedPitaya)
   if masterTrigger(rp)
     @warn "RedPitaya $(rp.host): the master trigger was left on by an earlier session, stopping it"
-    serverMode!(rp, ACQUISITION) || error("RedPitaya $(rp.host) refused ACQUISITION mode")
+    serverMode!(rp, ACQUISITION)
     rampDownAndStop!(rp)
-    masterTrigger(rp) && error("RedPitaya $(rp.host) refused to switch the master trigger off")
+    masterTrigger(rp) && error("RedPitaya $(rp.host): the master trigger could not be switched off")
   end
-  serverMode!(rp, CONFIGURATION) || error("RedPitaya $(rp.host) refused CONFIGURATION mode")
+  serverMode!(rp, CONFIGURATION)
   return nothing
 end
 
@@ -191,13 +209,7 @@ for op in [:periodsPerFrame!, :samplesPerPeriod!, :decimation!, :triggerMode!, :
 
     As with single RedPitaya, but applied to all RedPitayas in a cluster.
     """
-    function $op(rpc::RedPitayaCluster, value)
-      result = [false for i = 1:length(rpc)]
-      @sync for (i, rp) in enumerate(rpc)
-        @async result[i] = $op(rp, value)
-      end
-      return result
-    end
+    $op(rpc::RedPitayaCluster, value) = onAll(rp -> $op(rp, value), rpc)
     batchIndices(::typeof($op), rpc::RedPitayaCluster, value) = collect(1:length(rpc))
   end
 end
@@ -211,9 +223,7 @@ When the server of a RedPitaya dies, its watchdog also stops the RedPitayas behi
 If the instant reset is active when the trigger rises, the secondaries do not get the trigger.
 """
 function instantResetForwarding!(rpc::RedPitayaCluster, val::Bool)
-  if val
-    all(enableInstantReset!(rpc, true)) || return fill(false, length(rpc))
-  end
+  val && enableInstantReset!(rpc, true)
   return [instantResetForwarding!(rp, val) for rp in rpc]
 end
 
@@ -224,11 +234,6 @@ function triggerWaits(cyclesPerLink::Real, n::Integer)
   all(w -> 0 <= w <= MAX_TRIGGER_WAIT, waits) ||
     throw(ArgumentError("a trigger wait of $cyclesPerLink cycles per link is out of range for $n RedPitayas (the first may wait 0 to $MAX_TRIGGER_WAIT cycles)"))
   return round.(Int, waits)
-end
-
-function setTriggerWait!(rp::RedPitaya, cycles::Integer)
-  triggerWait!(rp, cycles) || error("RedPitaya $(rp.host) refused a trigger wait of $cycles cycles")
-  return true
 end
 
 """
@@ -263,13 +268,7 @@ for op in [:clearSequence!, :clearTx!, :stopOutputs!, :sequence!, :stopTransmiss
 
     As with single RedPitaya, but applied to all RedPitayas in a cluster.
     """
-    function $op(rpc::RedPitayaCluster)
-      result = [false for i = 1:length(rpc)]
-      @sync for (i, rp) in enumerate(rpc)
-        @async result[i] = $op(rp)
-      end
-      return result
-    end
+    $op(rpc::RedPitayaCluster) = onAll($op, rpc)
     batchIndices(::typeof($op), rpc::RedPitayaCluster) = collect(1:length(rpc))
   end
 end
@@ -434,6 +433,9 @@ Executes all commands of the given batch. Returns an array of the results in the
 
 Each element of the result array is again an array containing the return values of the RedPitayas.
 An element of an inner array is `nothing` if the command has no return value.
+
+Throws a [`CommandRefusedError`](@ref) that lists all refused commands of all RedPitayas. The others have been
+carried out then.
 """
 function execute!(rpc::RedPitayaCluster, batch::ScpiBatch)
   foreach(((f, args),) -> warnLongRamp(f, args...), batch.cmds)
@@ -467,23 +469,32 @@ function execute_!(rpc::RedPitayaCluster, batch::ScpiBatch, cmds::Vector{Vector{
     end
   end
   results = []
+  refused = CommandRefusedError([])
+  position = zeros(Int, length(rpc))
   # Retrieve results from each "affected" RedPitaya for each cmd
   for (f, args) in batch.cmds
     # Untyped: parseReturn can return a different type than scpiReturn(f).
     result = Array{Any}(nothing, length(rpc))
     indices = batchIndices(f, rpc, args...)
     @sync for idx in indices
+      cmd = cmds[idx][position[idx] += 1]
       @async begin
         if !isnothing(scpiReturn(f))
-          ret = parseReturn(f, receive(rpc[idx], getTimeout()))
+          reply = receive(rpc[idx], getTimeout())
           Sockets.quickack(rpc[idx].socket, true)
-          updateLocalCopy!(rpc[idx], f, args, ret)
-          result[idx] = ret
+          code = scpiReturn(f) == Bool ? refusalCode(cmd, reply) : nothing
+          if isnothing(code)
+            result[idx] = parseReturn(f, reply)
+            updateLocalCopy!(rpc[idx], f, args, result[idx])
+          else
+            append!(refused.refusals, CommandRefusedError(rpc[idx], cmd, code).refusals)
+          end
         end
       end
     end
     push!(results, result)
   end
+  isempty(refused.refusals) || throw(refused)
   return results
 end
 
