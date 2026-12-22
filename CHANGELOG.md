@@ -42,6 +42,7 @@ Three corrections of FPGA image 12 are on by default. Each can be switched off i
 - **Changed behavior:** for a cluster, `decimation`, `samplesPerStep`, `samplesPerPeriod`, `periodsPerFrame`, `firEnabled` and the settings of the counter trigger throw an error if the boards differ; before, they returned the value of the primary.
 - **Changed behavior:** `masterTrigger!(rpc, false)` returns `true` if it was successful, like for a single board; before, it returned the state of the trigger, so `false`. It switches the trigger off also if another board refuses its part.
 - Channels and components outside the valid range throw an `ArgumentError`. Before, some getters returned meaningless numbers, and channel 0 of a cluster was taken as channel 2.
+- `DIO!`, `DIO`, `DIODirection!`, `DIOHBridge!` and `DIOHBridge` take the pin also as a string, like `DIODirection`.
 - **Changed behavior:** `rp.calib` and the calibration functions use `Float64`, and calibration values are sent with all digits; before, they were rounded to 6 digits.
 - **Changed behavior:** the conversion to volts takes the gain of the input filter into account.
 - **Changed behavior:** `calibReset!` restores the factory calibration of the board instead of ideal values.

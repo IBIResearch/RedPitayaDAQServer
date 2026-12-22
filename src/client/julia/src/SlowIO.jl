@@ -3,7 +3,7 @@ export slowADC
 slowADC(rp::RedPitaya, channel::Int64)
 
 Get the voltage of the slow analog input `channel` (0 to 3, AI0 to AI3 on the extension
-connector E2).
+connector E2). Unlike the other channel numbers, these start at 0, like the names of the pins.
 
 # Example
 ```julia
@@ -33,7 +33,7 @@ export DIOPins, DIO7_P, DIO7_N, DIO6_P, DIO6_N, DIO5_N, DIO4_N, DIO3_N, DIO2_N
     DIOPins
 
 Represent the different DIO pins. Valid value are `DIO7_P`, `DIO7_N`, `DIO6_P`,
-`DIO6_N`, `DIO5_N`, `DIO4_N`, `DIO3_N` and `DIO2_N`.
+`DIO6_N`, `DIO5_N`, `DIO4_N`, `DIO3_N` and `DIO2_N`. The functions for the pins also take the name as a string.
 
 See [`DIODirection`](@ref), [`DIODirection!`](@ref), [`DIO`](@ref), [`DIO`](@ref).
 """
@@ -48,6 +48,7 @@ See [`DIODirection`](@ref), [`DIODirection!`](@ref), [`DIO`](@ref), [`DIO`](@ref
   DIO2_N
 end
 
+DIOPinToCommand(pin::AbstractString) = DIOPinToCommand(stringToEnum(DIOPins, pin))
 DIOPinToCommand(pin::DIOPins) = replace(join(split(string(pin), "_"), ":Side"), "DIO" => "PIN")
 
 export isValidDIOPin
@@ -74,7 +75,7 @@ DIO_OUT
 ```
 """
 DIODirection!(rp::RedPitaya, pin, direction) = query(rp, scpiCommand(DIODirection!, pin, direction), scpiReturn(DIODirection!))
-scpiCommand(::typeof(DIODirection!), pin::DIOPins, direction::DIODirectionType) = string("RP:DIO:", DIOPinToCommand(pin), ":DIR ", (direction == DIO_IN ? "IN" : "OUT"))
+scpiCommand(::typeof(DIODirection!), pin, direction::DIODirectionType) = string("RP:DIO:", DIOPinToCommand(pin), ":DIR ", (direction == DIO_IN ? "IN" : "OUT"))
 scpiReturn(::typeof(DIODirection!)) = Bool
 
 export DIODirection
@@ -91,8 +92,7 @@ DIO_OUT
 ```
 """
 DIODirection(rp::RedPitaya, pin) = parseReturn(DIODirection, query(rp, scpiCommand(DIODirection, pin), scpiReturn(DIODirection)))
-scpiCommand(::typeof(DIODirection), pin) = scpiCommand(DIODirection, stringToEnum(DIOPins, pin))
-scpiCommand(::typeof(DIODirection), pin::DIOPins) = string("RP:DIO:", DIOPinToCommand(pin), ":DIR?")
+scpiCommand(::typeof(DIODirection), pin) = string("RP:DIO:", DIOPinToCommand(pin), ":DIR?")
 scpiReturn(::typeof(DIODirection)) = String
 parseReturn(::typeof(DIODirection), ret) = stringToEnum(DIODirectionType, "DIO_"*ret)
 
@@ -113,7 +113,7 @@ function DIO!(rp::RedPitaya, pin, val)
   end
   return query(rp, scpiCommand(DIO!, pin, val), scpiReturn(DIO!))
 end
-scpiCommand(::typeof(DIO!), pin::DIOPins, val::Bool) = string("RP:DIO:", DIOPinToCommand(pin), " ", (val ? "ON" : "OFF"))
+scpiCommand(::typeof(DIO!), pin, val::Bool) = string("RP:DIO:", DIOPinToCommand(pin), " ", (val ? "ON" : "OFF"))
 scpiReturn(::typeof(DIO!)) = Bool
 
 export DIO
@@ -156,7 +156,7 @@ true
 function DIOHBridge!(rp::RedPitaya, pin, val)
   return query(rp, scpiCommand(DIOHBridge!, pin, val), scpiReturn(DIOHBridge!))
 end
-scpiCommand(::typeof(DIOHBridge!), pin::DIOPins, val::Bool) = string("RP:DIO:", DIOPinToCommand(pin), ":HBRIDGE ", (val ? "ON" : "OFF"))
+scpiCommand(::typeof(DIOHBridge!), pin, val::Bool) = string("RP:DIO:", DIOPinToCommand(pin), ":HBRIDGE ", (val ? "ON" : "OFF"))
 scpiReturn(::typeof(DIOHBridge!)) = Bool
 
 export DIOHBridge
