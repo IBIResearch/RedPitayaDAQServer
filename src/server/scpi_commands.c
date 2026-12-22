@@ -1341,10 +1341,14 @@ static scpi_result_t RP_ADC_GetFIREnabled(scpi_t * context) {
 }
 
 static scpi_result_t RP_ADC_SetFIREnabled(scpi_t * context) {
+	if (getServerMode() != CONFIGURATION) {
+		return returnSCPIStatus(context, INVALID_MODE);
+	}
+
 	int32_t fir_enabled_selection;
 
 	if (!SCPI_ParamChoice(context, onoff_modes, &fir_enabled_selection, TRUE)) {
-		return returnSCPIBool(context, false);
+		return returnSCPIStatus(context, INVALID_SCPI);
 	}
 
 	printf("set fir enabled: %d\n", fir_enabled_selection);
@@ -1373,9 +1377,8 @@ static scpi_result_t RP_SetMasterTrigger(scpi_t * context) {
 		return returnSCPIStatus(context, INVALID_SCPI);
 	}
 
-	// Stopping the output must also be possible during a data transfer.
-	serverMode_t mode = getServerMode();
-	if (mode != ACQUISITION && !(mode == TRANSMISSION && master_trigger_selection == OFF)) {
+	// Stopping must be possible in every mode, also during a data transfer.
+	if (master_trigger_selection == ON && getServerMode() != ACQUISITION) {
 		return returnSCPIStatus(context, INVALID_MODE);
 	}
 
@@ -1489,11 +1492,8 @@ static scpi_result_t RP_GetKeepAliveReset(scpi_t * context) {
 	return SCPI_RES_OK;
 }
 
+// In every mode: a client needs it to switch the trigger of a cluster off.
 static scpi_result_t RP_SetKeepAliveReset(scpi_t * context) {
-	if (getServerMode() != ACQUISITION) {
-		return returnSCPIStatus(context, INVALID_MODE);
-	}
-
 	int32_t param;
 
 	if (!SCPI_ParamChoice(context, onoff_modes, &param, TRUE)) {

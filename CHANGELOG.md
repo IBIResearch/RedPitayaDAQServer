@@ -78,6 +78,8 @@ Three corrections of FPGA image 12 are on by default. Each can be switched off i
 ### Server
 - Fix slow outputs that kept old values: `RP:DAC:SEQ:CLEAR` did not set the slow outputs 3 and 4 to zero, the end of a session not the slow output 4, so the next trigger put them out again. A sequence with fewer channels than an earlier one that was not played left the values of the others.
 - **Changed behavior:** a change of the decimation keeps the samples per step of the sequence and of the counter; before, `samplesPerStep!` had to be called again after `decimation!`. A decimation that makes a step too long for the FPGA is refused.
+- **Changed behavior:** `RP:ADC:FIREnabled` (`firEnabled!`) needs the configuration mode; before, it could change the filter during a recording.
+- `RP:TRIGger OFF` and `RP:TRIGger:ALiVe` are accepted in every mode.
 - Fix a board without PL clock at the start of the server, such as a modified secondary without jumper: it reported image version 0 and refused the commands of image 12, also `RP:CLOCK:ROLE`, which gives it a clock.
 - **Changed behavior:** the server loads the FPGA image when it starts, also at boot, and no longer at the first connection. With FPGA images before 12, a secondary board that starts without SATA clock hangs then.
 - A damaged bitfile is detected and no longer hangs the board.

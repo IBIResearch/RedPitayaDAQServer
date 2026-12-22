@@ -12,6 +12,8 @@ After each SCPI command the server replies with `true` or `false` on the command
 | :--- | :--- | :--- | :---: | :--- |
 | RP:ADC:DECimation | decimation value [8, ..., n]| Set the decimation factor of the base sampling rate. The samples per step of the sequence and of the counter stay the same | C | RP:ADC:DEC 8 | 
 | RP:ADC:DECimation? | | Return the decimation factor | Any | RP:ADC:DEC? |
+| RP:ADC:FIREnabled | ON, OFF | Switch the FIR filter on or off (ON when the server starts); the decimation stays the same | C | RP:ADC:FIRE ON |
+| RP:ADC:FIREnabled? | | Return whether the FIR filter is on | Any | RP:ADC:FIRE? |
 | RP:TRIGger:MODe | trigger mode (EXTERNAL, INTERNAL) | Set the trigger mode, which trigger the RedPitaya listens to | C | RP:TRIG:MOD INTERNAL |
 | RP:TRIGger:MODe? |  | Return the trigger mode | Any | RP:TRIG:MOD? |
 
@@ -74,14 +76,14 @@ During an active trigger the buffer is periodically updated by the server. If th
 ## Acquisition and Transmission
 | Command | Arguments | Description | Mode | Example |
 | :--- | :--- | :--- | :---: | :--- |
-| RP:TRIGger | trigger status (OFF, ON) | Set the internal trigger status. With OFF, the reply comes after the sequence has stopped; it is `false` if the sequence is still running after 1 s | A, T (only OFF) | RP:TRIG ON |
+| RP:TRIGger | trigger status (OFF, ON) | Set the internal trigger status. With OFF, the reply comes after the sequence has stopped; it is the error −7 if the sequence is still running after 1 s | ON: A, OFF: Any | RP:TRIG ON |
 | RP:TRIGger? |  | Return the trigger status | Any | RP:TRIG? |
 | RP:TRIGger:WAIT | clock cycles of 8 ns (0 to 127) | Set how long the board waits after its trigger before it starts output and recording; the trigger is passed on over SATA without the wait (image 12) | C | RP:TRIG:WAIT 4 |
 | RP:TRIGger:WAIT? |  | Return the trigger wait | Any | RP:TRIG:WAIT? |
 | RP:TRIGger:LEADin | ON, OFF | Start the outputs and the sequence 32 samples after the recording, so that the receive filters have settled; `RP:DELay:DAC?` includes the lead-in (image 12; ON when the server starts) | C | RP:TRIG:LEAD ON |
 | RP:TRIGger:LEADin? |  | Return whether the lead-in is on | Any | RP:TRIG:LEAD? |
-| RP:TRIGger:ALiVe | keep alive status (OFF, ON) | Hold off the reset of the RAM writer and the sequence memory while the trigger is off, see [Keep-Alive Reset](internals.md#Keep-Alive-Reset) | A | RP:TRIG:ALV OFF |
-| RP:TRIGger:ALiVe? |  | Return the keep alive status | Any | RP:TRIG:ALV? |
+| RP:TRIGger:ALiVe | keep alive status (OFF, ON) | Hold off the reset of the RAM writer and the sequence memory while the trigger is off, see [Keep-Alive Reset](internals.md#Keep-Alive-Reset) | Any | RP:TRIG:AL OFF |
+| RP:TRIGger:ALiVe? |  | Return the keep alive status | Any | RP:TRIG:AL? |
 | RP:ADC:WP:CURRent? |  | Return the current writepointer | A, T | RP:ADC:WP? |
 | RP:ADC:DATa? | readpointer, number of samples | Transmit number of samples from the buffer component of the readpointer over the data socket. Return true on the command socket if transmission is started. | A | RP:ADC:DATa? 400,1024 |
 | RP:ADC:DATa:PIPElined? | readpointer, number of samples, chunksize | Transmit number of samples from the readpointer on in chunks of chunksize over the data socket. After every chunk status and performance data is transmitted over the data socket. Return true if pipeline was started. | A | RP:ADC:DAT:PIPE? 400,1024,128 |
