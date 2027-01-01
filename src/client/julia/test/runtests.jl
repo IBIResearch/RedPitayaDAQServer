@@ -27,6 +27,12 @@ using Random
     @test_throws "amplitudeDAC! does not accept the arguments (1::Int64, 1::Int64)" indices(amplitudeDAC!, cluster, 1, 1)
   end
 
+  @testset "Gain of the CIC filter" begin
+    gain(dec) = RedPitayaDAQServer.gain_cic(div(dec, 2), 1, 6)
+    exact(dec) = Float64(big(div(dec, 2))^6 // big(2)^ceil(Int, 6 * log2(div(dec, 2))))
+    @test all(dec -> gain(dec) ≈ exact(dec), 8:2:8192)
+  end
+
   @testset "Tables of a sequence" begin
     check = RedPitayaDAQServer.checkSequence
     lut = ones(3, 4)

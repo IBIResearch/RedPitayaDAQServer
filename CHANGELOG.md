@@ -93,6 +93,7 @@ The deprecated functions still work; start Julia with `--depwarn=yes` to see whe
 - The FPGA design fits the xc7z010 with all functions; the FIR filter uses 14 instead of 26 DSP slices.
 
 ### Bug fixes
+- Fix wrong voltages from decimation 2898 on: the gain of the CIC filter exceeded the range of 64-bit integers.
 - Fix timeouts of all later clients after a probe of the data port 5026: the closed connection stayed in the queue and was paired with the next client.
 - Fix voltages that were `NaN` if `decimation!` was not called after connecting, or wrong if the server refused it or it was called in a batch.
 - Fix `masterTrigger!(rp, false)` not stopping the output while `readSamples` was running. `RP:TRIGger OFF` is accepted in every mode and replies after the sequence has stopped.

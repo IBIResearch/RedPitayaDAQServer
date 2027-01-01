@@ -118,7 +118,8 @@ sampleDelay(rpcv::RedPitayaClusterView) = sampleDelay(rpcv.rpc)
 gain_cic(rp::RedPitaya) = gain_cic(div(rp.decimation, 2), 1, 6) # M and N are fixed due to the FPGA image settings
 gain_cic(rpc::RedPitayaCluster) = gain_cic(master(rpc))
 gain_cic(rpcv::RedPitayaClusterView) = gain_cic(rpcv.rpc)
-gain_cic(R::Int64, M::Int64, N::Int64) = ((R * M)^N) / 2^(ceil(N * log2(R * M)))
+# In floating point: (R * M)^N exceeds Int64 from decimation 2898 on
+gain_cic(R::Int64, M::Int64, N::Int64) = Float64(R * M)^N / 2.0^ceil(N * log2(R * M))
 
 """
     readSamples(rpu::Union{RedPitaya,RedPitayaCluster, RedPitayaClusterView}, wpStart::Int64, numOfRequestedSamples::Int64; chunkSize::Int64 = 25000, rpInfo=nothing, cancel=nothing)
