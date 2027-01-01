@@ -1783,8 +1783,12 @@ int setTriggerPropagation(int mode) {
 	return 0;
 }
 
+// Without PL clock the status registers read as a placeholder; the trigger cannot be on then.
 int getMasterTrigger() {
 	int value;
+
+	if (!isPLClockOK())
+		return OFF;
 
 	value = ((int)(*((uint8_t *)(reset_sts + 1))) & 0x01);
 
@@ -1909,6 +1913,8 @@ double getRampingFrequency(int channel) {
 }
 
 uint8_t getRampingState() {
+	if (!isPLClockOK())
+		return 0;
 	uint8_t value = *((uint8_t *)(reset_sts + 2));
 	return value;
 }
@@ -2034,6 +2040,8 @@ int getWatchdogStatus() {
 }
 
 int getInstantResetStatus() {
+	if (!isPLClockOK())
+		return 0;
 	int value = (((int)(*((uint8_t *)(reset_sts + 0))) & 0x80) >> 7);
 
 	return value;

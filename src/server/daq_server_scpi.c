@@ -418,10 +418,13 @@ int main(int argc, char** argv) {
 			// Wait up to 3 s for the data connection, and notice at once when the command
 			// connection closes meanwhile (a bare probe of the port): its waiting time would block
 			// the next client.
-			bool closedEarly = false, gotData = false;
+			// A data connection that its client has already closed is a leftover (a probe of the data port,
+			// or a client that gave up): it must not be paired with this command connection.
+			bool closedEarly = false;
+			int datafdTmp = -1;
 			struct timespec start, nowTs;
 			clock_gettime(CLOCK_MONOTONIC, &start);
-			while (!gotData && !closedEarly) {
+			while (datafdTmp < 0 && !closedEarly) {
 				feedWatchdogBetweenSessions();
 				clock_gettime(CLOCK_MONOTONIC, &nowTs);
 				if (nowTs.tv_sec - start.tv_sec >= 3) break;
@@ -434,26 +437,30 @@ int main(int argc, char** argv) {
 					char peek;
 					if (FD_ISSET(clifdTmp, &rd) && recv(clifdTmp, &peek, 1, MSG_PEEK | MSG_DONTWAIT) == 0)
 						closedEarly = true;
-					else if (FD_ISSET(datasockfd, &rd))
-						gotData = true;
+					else if (FD_ISSET(datasockfd, &rd)) {
+						newdatasocklen = sizeof(newdatasockaddr);
+						datafdTmp = accept(datasockfd, (struct sockaddr *) &newdatasockaddr, &newdatasocklen);
+						if (datafdTmp < 0)
+							LOG_WARN("Error accepting data socket: %s\r\n", strerror(errno));
+						else if (recv(datafdTmp, &peek, 1, MSG_PEEK | MSG_DONTWAIT) == 0) {
+							LOG_INFO("Leftover data connection dropped\r\n");
+							close(datafdTmp);
+							datafdTmp = -1;
+						}
+					}
 					else
 						usleep(10000);               // commands already sent: wait for the data connection
 				}
 			}
-			if (!gotData || closedEarly) {
+			if (datafdTmp < 0 || closedEarly) {
 				LOG_INFO(closedEarly ? "Command connection closed before its data connection: skipped\r\n"
 				                     : "No data connection after the command connection: closed\r\n");
+				if (datafdTmp >= 0)
+					close(datafdTmp);
 				close(clifdTmp);
 				continue;
 			}
 
-			newdatasocklen = sizeof(newdatasockaddr);
-			int datafdTmp = accept(datasockfd, (struct sockaddr *) &newdatasockaddr, &newdatasocklen);
-			if (datafdTmp < 0) {
-				LOG_WARN("Error accepting data socket: %s\r\n", strerror(errno));
-				close(clifdTmp);
-				continue;
-			}
 			// data and command connection come from the same client; a leftover data connection
 			// of another host is dropped
 			if (newdatasockaddr.sin_addr.s_addr != cliaddr.sin_addr.s_addr) {
